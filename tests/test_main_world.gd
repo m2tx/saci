@@ -143,6 +143,7 @@ func test_day_night_lighting() -> void:
 	cycle.call(&"apply_hour", 0.0)
 	check_eq(cycle.get(&"daylight"), 0.0, "no daylight at midnight")
 	check(sun.light_energy < noon_energy * 0.25, "moonlight is dim")
+	_check_sky_path(world, cycle, sun)
 	var lights: Array[Node] = world.find_children("NightLight*", "OmniLight3D", true, false)
 	check(lights.size() >= 5, "street, tavern and guard lights exist (got %d)" % lights.size())
 	for light: Node in lights:
@@ -154,6 +155,36 @@ func test_day_night_lighting() -> void:
 
 
 # --- helpers ------------------------------------------------------------------------
+
+
+## Stage 11: sun arc east → west, moon by night with phases, shader sky driven by the cycle.
+func _check_sky_path(world: Node, cycle: Node, sun: DirectionalLight3D) -> void:
+	var moon: DirectionalLight3D = world.get_node(^"Moon")
+	# A directional light shines along -Z, so +Z points to the sun or moon.
+	cycle.call(&"apply_hour", 12.0, 1)
+	check(sun.basis.z.y > 0.8, "sun is high at noon")
+	check(not moon.visible, "moon light off by day")
+	cycle.call(&"apply_hour", 7.0, 1)
+	check(sun.basis.z.x > 0.5 and sun.basis.z.y > 0.0, "morning sun in the east")
+	cycle.call(&"apply_hour", 17.0, 1)
+	check(sun.basis.z.x < -0.5 and sun.basis.z.y > 0.0, "afternoon sun in the west")
+	cycle.call(&"apply_hour", 0.0, 2)
+	check(sun.basis.z.y < 0.0 and not sun.visible, "sun below the horizon at midnight")
+	check(moon.visible and moon.basis.z.y > 0.5, "moon is up at midnight")
+	check(moon.shadow_enabled and moon.light_energy > 0.0, "moon casts shadows at night")
+	var full_energy: float = moon.light_energy
+	check(cycle.get(&"moon_illumination") > 0.9, "near full moon on the second night")
+	cycle.call(&"apply_hour", 0.0, 6)
+	check(cycle.get(&"moon_illumination") < 0.1, "near new moon on the sixth night")
+	check(moon.light_energy < full_energy * 0.5, "new moon is darker than full moon")
+	var env: Environment = (world.get_node(^"WorldEnvironment") as WorldEnvironment).environment
+	var sky_material: ShaderMaterial = env.sky.sky_material as ShaderMaterial
+	check(sky_material != null and sky_material.shader != null, "sky uses the village sky shader")
+	if sky_material != null:
+		check_eq(sky_material.get_shader_parameter(&"daylight"), 0.0, "sky shader gets night daylight")
+		cycle.call(&"apply_hour", 12.0, 1)
+		check(float(sky_material.get_shader_parameter(&"daylight")) > 0.95, "sky shader gets noon daylight")
+
 
 
 func _load_world() -> Node:

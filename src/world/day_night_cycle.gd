@@ -1,56 +1,121 @@
-## Drives the sun/moon light and the sky from TimeManager (GDD §2 pillar 2).
+## Drives the sun, the moon and the sky shader from TimeManager (GDD §2 pillar 2).
+## The sun crosses the sky east → west by day (leaning north: southern hemisphere); the
+## moon crosses it by night and goes through its phases over MOON_CYCLE_DAYS game days.
 class_name DayNightCycle
 extends Node
 
 const SUNRISE_HOUR: float = 6.0
 const SUNSET_HOUR: float = 18.0
-const SUN_AZIMUTH_DEGREES: float = -35.0
+const SUN_PEAK_DEGREES: float = 70.0
+const MOON_PEAK_DEGREES: float = 60.0
 const SUN_ENERGY: float = 1.2
-const MOON_ENERGY: float = 0.12
+const MOON_ENERGY_MIN: float = 0.04
+const MOON_ENERGY_MAX: float = 0.15
+## Game days for a full lunar cycle (short, so players see the phases change).
+const MOON_CYCLE_DAYS: float = 8.0
+## Phase on day 1 at noon (0 new, 0.5 full): waxing gibbous, full on the second night.
+const MOON_PHASE_OFFSET: float = 0.375
 const SUN_COLOR: Color = Color(1.0, 0.95, 0.85)
 const LOW_SUN_COLOR: Color = Color(1.0, 0.6, 0.35)
 const MOON_COLOR: Color = Color(0.55, 0.65, 1.0)
-const DAY_SKY_TOP: Color = Color(0.35, 0.55, 0.9)
-const DAY_SKY_HORIZON: Color = Color(0.7, 0.8, 0.9)
-const NIGHT_SKY_TOP: Color = Color(0.01, 0.02, 0.06)
-const NIGHT_SKY_HORIZON: Color = Color(0.05, 0.07, 0.12)
+const DAY_SKY_HORIZON: Color = Color(0.72, 0.82, 0.92)
+const NIGHT_SKY_HORIZON: Color = Color(0.04, 0.06, 0.11)
 const DAY_AMBIENT: float = 0.8
-const NIGHT_AMBIENT: float = 0.15
+const NIGHT_AMBIENT: float = 0.12
+## Extra night ambient under a full moon.
+const MOONLIT_AMBIENT: float = 0.08
 const DAY_AMBIENT_COLOR: Color = Color(0.8, 0.76, 0.68)
 const NIGHT_AMBIENT_COLOR: Color = Color(0.25, 0.3, 0.45)
 
 @export var sun: DirectionalLight3D
+@export var moon: DirectionalLight3D
 @export var world_environment: WorldEnvironment
 
 ## 0 at night, 1 at noon; exposed for tests and other systems.
 var daylight: float = 0.0
+## 0 = new moon, 0.5 = full moon.
+var moon_phase: float = 0.0
+## Lit fraction of the moon disc (0 new, 1 full).
+var moon_illumination: float = 0.0
 
 
 func _process(_delta: float) -> void:
 	apply_hour(TimeManager.get_hour_float())
 
 
-func apply_hour(hour: float) -> void:
+## Unit vector pointing to the sun; below the horizon (y < 0) at night.
+static func sun_direction_for_hour(hour: float) -> Vector3:
+	var angle: float = (hour - SUNRISE_HOUR) / (SUNSET_HOUR - SUNRISE_HOUR) * PI
+	return _arc_direction(angle, SUN_PEAK_DEGREES)
+
+
+## Unit vector pointing to the moon: rises in the east at sunset, sets in the west at dawn.
+static func moon_direction_for_hour(hour: float) -> Vector3:
+	var angle: float = fposmod(hour - SUNSET_HOUR, 24.0) / (24.0 - SUNSET_HOUR + SUNRISE_HOUR) * PI
+	return _arc_direction(angle, MOON_PEAK_DEGREES)
+
+
+## Moon phase (0 new, 0.5 full), continuous in time so it never jumps during a night.
+static func moon_phase_at(day: int, hour: float) -> float:
+	var days: float = float(day - 1) + (hour - 12.0) / 24.0
+	return fposmod(days / MOON_CYCLE_DAYS + MOON_PHASE_OFFSET, 1.0)
+
+
+static func illumination_for_phase(phase: float) -> float:
+	return 0.5 - 0.5 * cos(phase * TAU)
+
+
+## East (+X) at angle 0, overhead-north at PI/2, west (-X) at PI; below the horizon after.
+static func _arc_direction(angle: float, peak_degrees: float) -> Vector3:
+	var peak: float = deg_to_rad(peak_degrees)
+	return Vector3(cos(angle), sin(angle) * sin(peak), -sin(angle) * cos(peak))
+
+
+func apply_hour(hour: float, day: int = -1) -> void:
+	if day < 0:
+		day = TimeManager.get_day()
 	var day_t: float = inverse_lerp(SUNRISE_HOUR, SUNSET_HOUR, hour)
 	var is_day: bool = day_t > 0.0 and day_t < 1.0
 	daylight = sin(day_t * PI) if is_day else 0.0
 	var twilight: float = smoothstep(0.0, 0.25, daylight)
+	moon_phase = moon_phase_at(day, hour)
+	moon_illumination = illumination_for_phase(moon_phase)
+
+	var sun_dir: Vector3 = sun_direction_for_hour(hour)
+	var moon_dir: Vector3 = moon_direction_for_hour(hour)
+	var sun_up: float = smoothstep(-0.02, 0.15, sun_dir.y)
+	var moon_up: float = smoothstep(-0.02, 0.15, moon_dir.y) * (1.0 - sun_up)
 	if sun != null:
-		if is_day:
-			sun.rotation_degrees = Vector3(-day_t * 180.0, SUN_AZIMUTH_DEGREES, 0.0)
-			sun.light_color = LOW_SUN_COLOR.lerp(SUN_COLOR, twilight)
-			sun.light_energy = lerpf(MOON_ENERGY, SUN_ENERGY, twilight)
-		else:
-			sun.rotation_degrees = Vector3(-60.0, SUN_AZIMUTH_DEGREES + 180.0, 0.0)
-			sun.light_color = MOON_COLOR
-			sun.light_energy = MOON_ENERGY
-	if world_environment != null and world_environment.environment != null:
-		var env: Environment = world_environment.environment
-		env.ambient_light_energy = lerpf(NIGHT_AMBIENT, DAY_AMBIENT, twilight)
-		env.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, twilight)
-		env.fog_light_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight)
-		var sky_material: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
-		if sky_material != null:
-			sky_material.sky_top_color = NIGHT_SKY_TOP.lerp(DAY_SKY_TOP, twilight)
-			sky_material.sky_horizon_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight)
-			sky_material.ground_horizon_color = sky_material.sky_horizon_color
+		_aim(sun, sun_dir)
+		sun.light_color = LOW_SUN_COLOR.lerp(SUN_COLOR, twilight)
+		sun.light_energy = SUN_ENERGY * sun_up
+		sun.visible = sun_up > 0.0
+	if moon != null:
+		_aim(moon, moon_dir)
+		moon.light_color = MOON_COLOR
+		moon.light_energy = lerpf(MOON_ENERGY_MIN, MOON_ENERGY_MAX, moon_illumination) * moon_up
+		moon.visible = moon_up > 0.0
+		# Only one directional shadow at a time.
+		moon.shadow_enabled = sun_up <= 0.0
+
+	if world_environment == null or world_environment.environment == null:
+		return
+	var env: Environment = world_environment.environment
+	var night_ambient: float = NIGHT_AMBIENT + MOONLIT_AMBIENT * moon_illumination
+	env.ambient_light_energy = lerpf(night_ambient, DAY_AMBIENT, twilight)
+	env.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, twilight)
+	env.fog_light_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight)
+	var sky_material: ShaderMaterial = env.sky.sky_material as ShaderMaterial if env.sky != null else null
+	if sky_material != null:
+		sky_material.set_shader_parameter(&"sun_direction", sun_dir)
+		sky_material.set_shader_parameter(&"moon_direction", moon_dir)
+		sky_material.set_shader_parameter(&"daylight", daylight)
+		sky_material.set_shader_parameter(&"twilight", twilight)
+		sky_material.set_shader_parameter(&"moon_phase", moon_phase)
+		sky_material.set_shader_parameter(&"star_rotation", hour / 24.0 * TAU)
+
+
+## Points a directional light so that it shines from `direction` (towards the body).
+func _aim(light: DirectionalLight3D, direction: Vector3) -> void:
+	var up: Vector3 = Vector3.UP if absf(direction.y) < 0.99 else Vector3.BACK
+	light.basis = Basis.looking_at(-direction, up)

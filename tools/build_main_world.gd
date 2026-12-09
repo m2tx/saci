@@ -36,6 +36,7 @@ const STUMP_SCENE: String = "res://assets/models/props/tree_stump.glb"
 # Scripts that use autoloads are loaded at runtime: autoload names are not registered
 # yet when the --script main script compiles, so class_name references would fail.
 const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
+const SKY_SHADER: String = "res://assets/shaders/village_sky.gdshader"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
 const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
@@ -245,9 +246,13 @@ func _build_world() -> Node3D:
 
 
 func _build_environment(world: Node3D) -> void:
-	var sky_material: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
+	var sky_material: ShaderMaterial = ShaderMaterial.new()
+	sky_material.shader = load(SKY_SHADER) as Shader
 	var sky: Sky = Sky.new()
 	sky.sky_material = sky_material
+	# The sky changes every frame (sun path, clouds): keep its radiance small and live.
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -258,15 +263,24 @@ func _build_environment(world: Node3D) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_density = 0.002
+	# The sky shader draws its own horizon haze; fog would wash out sun, moon and clouds.
+	env.fog_sky_affect = 0.0
 	var world_env: WorldEnvironment = _add(world, WorldEnvironment.new(), "WorldEnvironment")
 	world_env.environment = env
 
 	var sun: DirectionalLight3D = _add(world, DirectionalLight3D.new(), "Sun")
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-50, -35, 0)
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+
+	var moon: DirectionalLight3D = _add(world, DirectionalLight3D.new(), "Moon")
+	moon.shadow_enabled = true
+	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	moon.visible = false
 
 	var cycle: Node = _add(world, _new_node(DAY_NIGHT_CYCLE_SCRIPT), "DayNightCycle")
 	cycle.set(&"sun", sun)
+	cycle.set(&"moon", moon)
 	cycle.set(&"world_environment", world_env)
 
 
