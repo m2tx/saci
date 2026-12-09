@@ -1,24 +1,97 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/world/building.gd" id="1_0qo7o"]
-[ext_resource type="PackedScene" path="res://assets/models/buildings/bakery.glb" id="2_um725"]
-[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_h6j3c"]
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_um725"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/bakery.glb" id="2_h6j3c"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_gr2wp"]
+[ext_resource type="Script" path="res://src/world/window_area.gd" id="4_vjj5d"]
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_gr2wp"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_wesld"]
 size = Vector3(8.6, 3, 6.6)
 
-[node name="Bakery" type="Node3D" unique_id=1566582679]
-script = ExtResource("1_0qo7o")
+[sub_resource type="BoxShape3D" id="BoxShape3D_gkkdc"]
+size = Vector3(1.8, 2, 1.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_yglbc"]
+size = Vector3(1.8, 2, 1.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_f4066"]
+size = Vector3(1.4, 2, 1.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4ufiv"]
+size = Vector3(1.4, 2, 1.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_5ppma"]
+size = Vector3(1.4, 2, 1.2)
+
+[node name="Bakery" type="Node3D" unique_id=822920642]
+script = ExtResource("1_um725")
 building_id = &"bakery"
 
-[node name="Model" type="Node3D" parent="." unique_id=181435140 instance=ExtResource("2_um725")]
+[node name="Model" type="Node3D" parent="." unique_id=181435140 instance=ExtResource("2_h6j3c")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=1167876232]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1799550693]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
-script = ExtResource("3_h6j3c")
+script = ExtResource("3_gr2wp")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1395244694]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1781906234]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-shape = SubResource("BoxShape3D_gr2wp")
+shape = SubResource("BoxShape3D_wesld")
+
+[node name="Windows" type="Node3D" parent="." unique_id=612961798]
+
+[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=457419104]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.5, 1.35, -4.1)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_vjj5d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=328048199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
+shape = SubResource("BoxShape3D_gkkdc")
+
+[node name="WindowArea_1" type="Area3D" parent="Windows" unique_id=2040948093]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.8, 1.35, -4.1)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_vjj5d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_1" unique_id=213322121]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
+shape = SubResource("BoxShape3D_yglbc")
+
+[node name="WindowArea_2" type="Area3D" parent="Windows" unique_id=1708261355]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 4.1)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_vjj5d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_2" unique_id=47389858]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
+shape = SubResource("BoxShape3D_f4066")
+
+[node name="WindowArea_3" type="Area3D" parent="Windows" unique_id=1923992210]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.1, 1.35, -1.5)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_vjj5d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_3" unique_id=228184087]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
+shape = SubResource("BoxShape3D_4ufiv")
+
+[node name="WindowArea_4" type="Area3D" parent="Windows" unique_id=2127358143]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5.1, 1.35, 0)
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_vjj5d")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_4" unique_id=1627987076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
+shape = SubResource("BoxShape3D_5ppma")

@@ -23,6 +23,13 @@ const STUMP_SCENE: String = "res://assets/models/props/tree_stump.glb"
 const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
+const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
+## Outward direction of each wall in building-local Godot coordinates (front = -Z).
+const WALL_OUTWARD: Dictionary = {
+	"north": Vector3.FORWARD, "south": Vector3.BACK, "east": Vector3.RIGHT, "west": Vector3.LEFT,
+}
+## How far outside the wall the window peek spot sits.
+const WINDOW_PEEK_OFFSET: float = 0.7
 
 const LAYER_WORLD_STATIC: int = 1 << 0
 const LAYER_PLAYER: int = 1 << 1
@@ -127,11 +134,39 @@ func _save_wrapper(id: String, entry: Dictionary) -> void:
 	zone.add_child(shape)
 	shape.owner = building
 
+	var windows: Node3D = Node3D.new()
+	windows.name = "Windows"
+	building.add_child(windows)
+	windows.owner = building
+	for opening: Dictionary in entry["openings"]:
+		if opening["kind"] == "window":
+			_add_window_area(windows, building, opening)
+
 	var packed: PackedScene = PackedScene.new()
 	packed.pack(building)
 	var path: String = "%s/%s.tscn" % [WRAPPER_DIR, id]
 	_check(ResourceSaver.save(packed, path), path)
 	building.free()
+
+
+## Interactable spot outside a window; its -Z looks into the building.
+func _add_window_area(parent: Node3D, building: Node, opening: Dictionary) -> void:
+	var area: Area3D = _new_node(WINDOW_AREA_SCRIPT)
+	area.name = "WindowArea_" + String(opening["node"]).get_slice("_window_", 1)
+	var outward: Vector3 = WALL_OUTWARD[opening["wall"]]
+	area.position = _vec3(opening["position"]) + outward * WINDOW_PEEK_OFFSET
+	area.basis = Basis.looking_at(-outward)
+	parent.add_child(area)
+	area.owner = building
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.name = "CollisionShape3D"
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(float(opening["width"]) + 0.4, 2.0, 1.2)
+	shape.shape = box
+	# The area node sits at the window's centre height; reach down to the ground.
+	shape.position = Vector3(0.0, 1.0 - area.position.y, 0.0)
+	area.add_child(shape)
+	shape.owner = building
 
 
 # --- world layout -------------------------------------------------------------------
@@ -169,6 +204,9 @@ func _build_environment(world: Node3D) -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	# Interiors keep the hidden roof's shadow (GDD §8.3): a mostly neutral ambient keeps
+	# them readable instead of tinted sky-blue.
+	env.ambient_light_sky_contribution = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_density = 0.002

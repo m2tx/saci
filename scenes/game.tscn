@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main_world.tscn" id="1_world"]
+[ext_resource type="PackedScene" path="res://src/player/saci.tscn" id="2_saci"]
+[ext_resource type="Script" path="res://src/world/stealable_item.gd" id="3_item"]
+[ext_resource type="Script" path="res://src/world/cave_drop_zone.gd" id="4_drop"]
+[ext_resource type="Resource" path="res://assets/data/items/lumberjack_axe.tres" id="5_axe"]
+[ext_resource type="Resource" path="res://assets/data/items/bread.tres" id="6_bread"]
+[ext_resource type="Resource" path="res://assets/data/items/fruit_crate.tres" id="7_crate"]
+[ext_resource type="Resource" path="res://assets/data/items/fruit_scale.tres" id="8_scale"]
+[ext_resource type="Resource" path="res://assets/data/items/guard_lantern.tres" id="9_lantern"]
+
+[node name="Game" type="Node3D"]
+
+[node name="World" parent="." instance=ExtResource("1_world")]
+
+[node name="Saci" parent="." instance=ExtResource("2_saci")]
+
+[node name="Items" type="Node3D" parent="."]
+
+[node name="LumberjackAxe" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("5_axe")
+anchor_marker = &"lumberjack_house_spot_axe_rack"
+
+[node name="Bread" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("6_bread")
+anchor_marker = &"bakery_spot_counter"
+anchor_offset = Vector3(0, 0.95, 0.55)
+
+[node name="FruitCrate" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("7_crate")
+anchor_marker = &"fruit_stand_spot_stock"
+
+[node name="FruitScale" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("8_scale")
+anchor_marker = &"fruit_stand_spot_scale"
+
+[node name="GuardLantern" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("9_lantern")
+anchor_marker = &"guard_post_spot_lantern"
+
+[node name="CaveDropZone" type="Area3D" parent="."]
+script = ExtResource("4_drop")

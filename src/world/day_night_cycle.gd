@@ -14,8 +14,10 @@ const DAY_SKY_TOP: Color = Color(0.35, 0.55, 0.9)
 const DAY_SKY_HORIZON: Color = Color(0.7, 0.8, 0.9)
 const NIGHT_SKY_TOP: Color = Color(0.01, 0.02, 0.06)
 const NIGHT_SKY_HORIZON: Color = Color(0.05, 0.07, 0.12)
-const DAY_AMBIENT: float = 0.6
+const DAY_AMBIENT: float = 0.8
 const NIGHT_AMBIENT: float = 0.15
+const DAY_AMBIENT_COLOR: Color = Color(0.8, 0.76, 0.68)
+const NIGHT_AMBIENT_COLOR: Color = Color(0.25, 0.3, 0.45)
 
 @export var sun: DirectionalLight3D
 @export var world_environment: WorldEnvironment
@@ -45,6 +47,7 @@ func apply_hour(hour: float) -> void:
 	if world_environment != null and world_environment.environment != null:
 		var env: Environment = world_environment.environment
 		env.ambient_light_energy = lerpf(NIGHT_AMBIENT, DAY_AMBIENT, twilight)
+		env.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, twilight)
 		env.fog_light_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight)
 		var sky_material: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
 		if sky_material != null:
