@@ -25,6 +25,31 @@ func is_sleep_time(hour: float) -> bool:
 	return block != null and block.action_state == RoutineBlock.Action.SLEEP
 
 
+## Marker of the (first) SLEEP block: the NPC's bed or resting seat.
+func get_sleep_marker() -> StringName:
+	for block: RoutineBlock in blocks:
+		if block.action_state == RoutineBlock.Action.SLEEP:
+			return block.target_marker
+	return &""
+
+
+## Start hour of the first block at or after `hour` (wrapping) whose action is in
+## `actions`; -1 when none. Returned hours may be < `hour` (next day).
+func next_start_of(actions: Array, hour: float) -> float:
+	if blocks.is_empty():
+		return -1.0
+	var best: float = -1.0
+	var best_delta: float = INF
+	for block: RoutineBlock in blocks:
+		if block.action_state not in actions:
+			continue
+		var delta: float = fposmod(block.start_hour - hour, 24.0)
+		if delta < best_delta:
+			best_delta = delta
+			best = block.start_hour
+	return best
+
+
 ## Every marker name this routine can send the NPC to.
 func get_marker_names() -> Array[StringName]:
 	var names: Array[StringName] = []
