@@ -7,27 +7,27 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_fg83j"]
 size = Vector3(8.4, 3.2, 6.4)
 
-[node name="Cave" type="Node3D" unique_id=318780440]
+[node name="Cave" type="Node3D" unique_id=953040936]
 script = ExtResource("1_mnnui")
 building_id = &"cave"
 
 [node name="Model" type="Node3D" parent="." unique_id=1282584 instance=ExtResource("2_whqls")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=1660838880]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1125384127]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
 script = ExtResource("3_7wb56")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1852748782]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1429725773]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 shape = SubResource("BoxShape3D_fg83j")
 
-[node name="Windows" type="Node3D" parent="." unique_id=1297270990]
+[node name="Windows" type="Node3D" parent="." unique_id=700713592]
 
-[node name="Doors" type="Node3D" parent="." unique_id=404558031]
+[node name="Doors" type="Node3D" parent="." unique_id=882305641]
 
-[node name="CaveDarkness" type="ReflectionProbe" parent="." unique_id=1540197443]
+[node name="CaveDarkness" type="ReflectionProbe" parent="." unique_id=1168999569]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.1500001)
 blend_distance = 0.5
 size = Vector3(14, 8, 12.3)

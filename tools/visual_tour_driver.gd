@@ -31,6 +31,7 @@ func _run() -> void:
 
 	await _step_day_and_night()
 	await _step_camera_and_interiors()
+	await _step_landscape()
 	await _step_window_peek()
 	await _step_doors_near_and_far()
 	await _step_sabotage()
@@ -99,6 +100,44 @@ func _step_camera_and_interiors() -> void:
 	_check(not _hidden(bakery), "bakery restored after leaving")
 	_check(_hidden(cave), "cave, 3rd person: top removed")
 	await _shot("05_cave_third_person")
+
+
+# --- Stage 12: lake, forest all round, closed map border, distant mountains --------------
+
+
+func _step_landscape() -> void:
+	await _set_hour(16.0)
+	var lake: Node3D = game.find_child("Lake", true, false) as Node3D
+	var lake_view: Vector3 = lake.global_position + Vector3(16, 0.1, -12)
+	await _place(lake_view)
+	var to_lake: Vector3 = lake.global_position - lake_view
+	saci.camera_rig.yaw.global_rotation.y = atan2(-to_lake.x, -to_lake.z)
+	saci.camera_rig._set_pitch(-20.0)
+	await _shot("05b_lake")
+
+	# Walk south through the thickening forest: the thicket and the wall stop the Saci.
+	var south: CollisionShape3D = game.find_child("WorldBoundary", true, false).get_node(^"South")
+	var wall_z: float = south.global_position.z - (south.shape as BoxShape3D).size.z / 2.0
+	await _place(Vector3(4, 0.1, wall_z - 12.0))
+	saci.camera_rig.yaw.global_rotation.y = PI
+	for i: int in 600:
+		saci.simulate(1.0 / 60.0, Vector2(0, -1), false, false)
+		await get_tree().physics_frame
+	print("  border: walked to z %.1f (wall at %.1f), %d fps" % [saci.global_position.z, wall_z,
+		Engine.get_frames_per_second()])
+	_check(saci.global_position.z < wall_z, "border: the Saci cannot pass the thicket")
+	await _shot("05c_forest_border")
+	saci.camera_rig._set_pitch(saci.camera_rig.third_person_pitch)
+
+	# Across the meadow's long side, over the forest, to the mountains.
+	var camera: Camera3D = Camera3D.new()
+	game.add_child(camera)
+	camera.global_position = Vector3(-50, 4.0, 8)
+	camera.look_at(Vector3(200, 25, -40))
+	camera.current = true
+	await _shot("05d_mountains")
+	camera.queue_free()
+	saci.camera_rig.camera.current = true
 
 
 func _step_window_peek() -> void:

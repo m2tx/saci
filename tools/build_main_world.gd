@@ -4,9 +4,11 @@
 ##
 ## 1. Generates building wrapper scenes src/world/buildings/<id>.tscn
 ##    (imported .glb + InteriorZone sized from buildings.json).
-## 2. Lays out scenes/main_world.tscn: textured ground, roads, buildings, a mixed forest
-##    with undergrowth (the cave mountain rises deep inside it, with no road leading there),
-##    forest edge, lights, day/night cycle and the routine markers.
+## 2. Lays out scenes/main_world.tscn: textured ground, roads, buildings, a lake, a mixed
+##    forest with undergrowth all round the village (the cave mountain rises deep inside it,
+##    with no road leading there), a thicket that closes the map behind an invisible wall,
+##    distant forest and mountains, forest edge, lights, day/night cycle and route markers.
+##    The thicket and distant forest are saved apart, in scenes/main_world_thicket.scn.
 ## 3. Bakes one NavigationMesh from the static colliders (roofs excluded) into
 ##    scenes/main_world_navmesh.res.
 ## Gameplay nodes (player, NPCs, UI) do NOT belong here: instance main_world.tscn
@@ -17,6 +19,8 @@ const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const WRAPPER_DIR: String = "res://src/world/buildings"
 const WORLD_PATH: String = "res://scenes/main_world.tscn"
 const NAVMESH_PATH: String = "res://scenes/main_world_navmesh.res"
+## Thicket and distant forest (instanced into the world; binary, compressed).
+const THICKET_PATH: String = "res://scenes/main_world_thicket.scn"
 ## Tree variants and their relative weights in the forest.
 const TREE_SCENES: Dictionary = {
 	"res://assets/models/props/tree_broadleaf.glb": 5.0,
@@ -33,6 +37,14 @@ const UNDERGROWTH_SCENES: Dictionary = {
 	"res://assets/models/props/fern.glb": 3.0,
 }
 const STUMP_SCENE: String = "res://assets/models/props/tree_stump.glb"
+const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
+const LAKE_SCENE: String = "res://assets/models/scenery/lake.glb"
+const LAKE_WATER_SHADER: String = "res://assets/shaders/lake_water.gdshader"
+const MOUNTAIN_SCENES: Array[String] = [
+	"res://assets/models/scenery/mountain_a.glb",
+	"res://assets/models/scenery/mountain_b.glb",
+	"res://assets/models/scenery/mountain_c.glb",
+]
 # Scripts that use autoloads are loaded at runtime: autoload names are not registered
 # yet when the --script main script compiles, so class_name references would fail.
 const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
@@ -79,8 +91,55 @@ const LAYOUT: Dictionary = {
 }
 
 const GROUND_CENTER: Vector3 = Vector3(0, 0, -30)
-const GROUND_SIZE: Vector2 = Vector2(160, 160)
+## Reaches past the distant mountains, so the horizon never shows the ground's edge.
+const GROUND_SIZE: Vector2 = Vector2(900, 900)
 const FOREST_SOUTH_Z: float = -30.0
+## Walkable area (x, z, width, depth). Its border is the WorldBoundary wall, hidden in
+## the thicket; the navmesh stops where the thicket starts.
+const PLAYABLE_RECT: Rect2 = Rect2(-100, -128, 200, 220)
+const BOUNDARY_HEIGHT: float = 20.0
+## Village meadow (world x/z): no forest grows inside. Its north side is the forest
+## line; it holds the houses, the farm and the lake.
+const VILLAGE_CLEARING: Array[Vector2] = [
+	Vector2(-58, -30), Vector2(54, -30), Vector2(57, 0), Vector2(55, 24), Vector2(46, 44),
+	Vector2(16, 50), Vector2(-24, 52), Vector2(-52, 46), Vector2(-60, 20),
+]
+## The meadow's grass reaches a little under the first trees.
+const MEADOW_MARGIN: float = 5.0
+## South-west of the village; the Saci cannot enter the water (lake_col).
+const LAKE_PLACEMENT: Array = [Vector3(-34, 0, 26), 12.0]
+const LAKE_TREE_MARGIN: float = 4.0
+## Forest density: the last THICKET_INSIDE metres before the wall thicken from
+## THICKET_SPACING.x to .y between trunks; beyond the wall a band THICKET_OUTSIDE deep
+## stays as thick, then the distant forest thins out to DISTANT_SPACING over DISTANT_REACH.
+const THICKET_INSIDE: float = 18.0
+const THICKET_OUTSIDE: float = 14.0
+const THICKET_SPACING: Vector2 = Vector2(3.2, 1.2)
+const THICKET_OUTSIDE_SPACING: float = 1.5
+const DISTANT_REACH: float = 170.0
+const DISTANT_SPACING: Vector2 = Vector2(2.6, 6.0)
+const SCATTER_CELL: float = 1.2
+## Thicket plants are drawn with MultiMeshes per CHUNK_SIZE square: full trees up to
+## DETAIL_RANGE from the camera, low-poly canopy blobs beyond.
+const CHUNK_SIZE: float = 32.0
+const DETAIL_RANGE: float = 100.0
+const DETAIL_RANGE_MARGIN: float = 10.0
+const TRUNK_RADIUS: float = 0.3
+## Distant mountains: ring round MOUNTAIN_RING_CENTER, out of reach.
+const MOUNTAIN_COUNT: int = 10
+const MOUNTAIN_RING_CENTER: Vector3 = Vector3(0, 0, -20)
+const MOUNTAIN_RING_RADIUS: Vector2 = Vector2(250, 320)
+## Canopy blob colour per tree variant (thicket trees seen from afar).
+const CANOPY_COLORS: Dictionary = {
+	"res://assets/models/props/tree_broadleaf.glb": Color(0.13, 0.3, 0.09),
+	"res://assets/models/props/tree_embauba.glb": Color(0.33, 0.4, 0.3),
+	"res://assets/models/props/tree_araucaria.glb": Color(0.08, 0.2, 0.07),
+	"res://assets/models/props/tree_palm.glb": Color(0.2, 0.35, 0.1),
+	"res://assets/models/props/tree_ipe.glb": Color(0.75, 0.6, 0.08),
+	"res://assets/models/props/tree_ipe_pink.glb": Color(0.7, 0.35, 0.48),
+}
+## Cell of the spatial hash used for spacing checks (>= the largest spacing).
+const NEIGHBOUR_CELL: float = 5.0
 ## The Saci's hidden way through the trees from the village side to the cave. There is
 ## no road: it only sets the edge-tree cut order (trees nearest it fall last, GDD §4.2)
 ## and where the lumberjack's footpath ends at the forest edge.
@@ -90,9 +149,10 @@ const CAVE_CLEARING_CENTER: Vector3 = Vector3(-10, 0, -75.5)
 const CAVE_CLEARING_RADIUS: float = 4.0
 const EDGE_BAND_Z: Vector2 = Vector2(-42, -31)
 const EDGE_BAND_X: Vector2 = Vector2(-30, 10)
-const FOREST_TREE_COUNT: int = 260
+## Walkable forest (inside the thicket): same density as the original north forest.
+const FOREST_TREE_COUNT: int = 430
 const FOREST_SPACING: Vector2 = Vector2(2.8, 4.5)
-const UNDERGROWTH_COUNT: int = 260
+const UNDERGROWTH_COUNT: int = 440
 const FOREST_SEED: int = 1907
 
 const WORLD_MARKERS: Dictionary = {
@@ -113,6 +173,11 @@ var _frame: int = 0
 var _cave_outline: PackedVector2Array
 ## `_cave_outline` grown by a margin, per margin.
 var _grown_cave_outlines: Dictionary[float, Array] = {}
+var _clearing: PackedVector2Array = PackedVector2Array(VILLAGE_CLEARING)
+## Lake waterline (local x/z from scenery.json) and the same in world x/z, grown by
+## LAKE_TREE_MARGIN.
+var _lake: Dictionary
+var _lake_keep_out: PackedVector2Array
 
 
 func _initialize() -> void:
@@ -121,6 +186,10 @@ func _initialize() -> void:
 	for id: String in metadata:
 		_save_wrapper(id, metadata[id])
 	_cave_outline = _world_outline(metadata["cave"]["outline"], LAYOUT["cave"])
+	var scenery: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCENERY_JSON))
+	_lake = scenery["lake"]
+	_lake_keep_out = Geometry2D.offset_polygon(
+		_world_outline(_lake["outline"], LAKE_PLACEMENT), LAKE_TREE_MARGIN)[0]
 	_world = _build_world()
 	root.add_child.call_deferred(_world)
 	process_frame.connect(_on_process_frame)
@@ -261,9 +330,13 @@ func _build_world() -> Node3D:
 		_add(buildings, instance, instance.name, world)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = FOREST_SEED
+	_build_lake(world)
 	var trees: Array[Vector3] = _build_forest(world, rng)
 	_build_undergrowth(world, rng, trees)
 	_build_forest_edge(world, rng)
+	_build_thicket(world, rng)
+	_build_world_boundary(world)
+	_build_mountains(world, rng)
 	_build_markers(world)
 	_build_street_lamps(world)
 	var region: NavigationRegion3D = _add(world, NavigationRegion3D.new(), "Navigation")
@@ -323,14 +396,15 @@ func _build_ground(world: Node3D) -> void:
 	box.size = Vector3(GROUND_SIZE.x, 1.0, GROUND_SIZE.y)
 	shape.shape = box
 	shape.position.y = -0.5
-	_add_plane(ground, "Grass", Vector3.ZERO, GROUND_SIZE, _ground_material(
-		Color(0.36, 0.5, 0.22), Color(0.26, 0.4, 0.16), Color(0.48, 0.58, 0.28), 14.0), world)
-
-	var forest_depth: float = FOREST_SOUTH_Z - (GROUND_CENTER.z - GROUND_SIZE.y / 2.0)
-	var forest_center: Vector3 = Vector3(0, 0.01, FOREST_SOUTH_Z - forest_depth / 2.0) - GROUND_CENTER
-	# Forest floor: dark green moss mixed with brown leaf litter.
-	_add_plane(ground, "ForestFloor", forest_center, Vector2(GROUND_SIZE.x, forest_depth),
-		_ground_material(Color(0.2, 0.3, 0.13), Color(0.12, 0.2, 0.08), Color(0.32, 0.25, 0.14), 9.0), world)
+	# Forest floor everywhere: dark green moss mixed with brown leaf litter.
+	_add_plane(ground, "ForestFloor", Vector3.ZERO, GROUND_SIZE, _ground_material(
+		Color(0.2, 0.3, 0.13), Color(0.12, 0.2, 0.08), Color(0.32, 0.25, 0.14), 9.0), world)
+	# The village meadow on top of it, reaching a little under the first trees.
+	var meadow: PackedVector2Array = Geometry2D.offset_polygon(_clearing, MEADOW_MARGIN)[0]
+	var grass: MeshInstance3D = _add(ground, MeshInstance3D.new(), "Grass", world)
+	grass.mesh = _polygon_mesh(meadow, 0.01, Vector2(GROUND_CENTER.x, GROUND_CENTER.z))
+	grass.material_override = _ground_material(
+		Color(0.36, 0.5, 0.22), Color(0.26, 0.4, 0.16), Color(0.48, 0.58, 0.28), 14.0)
 
 	var dirt: StandardMaterial3D = _ground_material(
 		Color(0.5, 0.4, 0.28), Color(0.4, 0.31, 0.21), Color(0.6, 0.5, 0.36), 6.0)
@@ -369,16 +443,21 @@ func _ground_material(base: Color, dark: Color, light: Color, tile_metres: float
 	return material
 
 
+## Walkable forest all round the village meadow, up to the thicket.
 func _build_forest(world: Node3D, rng: RandomNumberGenerator) -> Array[Vector3]:
 	var forest: Node3D = _add(world, Node3D.new(), "Forest")
 	var picker: Callable = _weighted_picker(TREE_SCENES)
+	var area: Rect2 = PLAYABLE_RECT.grow(-THICKET_INSIDE)
 	var placed: Array[Vector3] = []
+	var grid: Dictionary[Vector2i, Array] = {}
 	var attempts: int = 0
-	while placed.size() < FOREST_TREE_COUNT and attempts < 40000:
+	while placed.size() < FOREST_TREE_COUNT and attempts < 60000:
 		attempts += 1
-		var p: Vector3 = Vector3(rng.randf_range(-76, 76), 0, rng.randf_range(-106, EDGE_BAND_Z.x - 1.0))
-		if not _is_free_forest_spot(p, placed, rng.randf_range(FOREST_SPACING.x, FOREST_SPACING.y)):
+		var p: Vector3 = _random_point(rng, area)
+		var spacing: float = rng.randf_range(FOREST_SPACING.x, FOREST_SPACING.y)
+		if not _is_forest_ground(p, 1.0, 12.0) or _has_neighbour(grid, p, spacing):
 			continue
+		_grid_insert(grid, p)
 		placed.append(p)
 		var tree: Node3D = (picker.call(rng.randf()) as PackedScene).instantiate()
 		tree.position = p
@@ -391,14 +470,16 @@ func _build_forest(world: Node3D, rng: RandomNumberGenerator) -> Array[Vector3]:
 func _build_undergrowth(world: Node3D, rng: RandomNumberGenerator, trees: Array[Vector3]) -> void:
 	var undergrowth: Node3D = _add(world, Node3D.new(), "Undergrowth")
 	var picker: Callable = _weighted_picker(UNDERGROWTH_SCENES)
+	var area: Rect2 = PLAYABLE_RECT.grow(-THICKET_INSIDE)
+	var grid: Dictionary[Vector2i, Array] = {}
+	for tree: Vector3 in trees:
+		_grid_insert(grid, tree)
 	var count: int = 0
 	var attempts: int = 0
-	while count < UNDERGROWTH_COUNT and attempts < 20000:
+	while count < UNDERGROWTH_COUNT and attempts < 30000:
 		attempts += 1
-		var p: Vector3 = Vector3(rng.randf_range(-76, 76), 0, rng.randf_range(-106, EDGE_BAND_Z.x - 0.5))
-		if _in_cave_area(p, 0.0) or p.distance_to(LAYOUT["healer_house"][0]) < 10.0:
-			continue
-		if trees.any(func(t: Vector3) -> bool: return p.distance_to(t) < 1.0):
+		var p: Vector3 = _random_point(rng, area)
+		if not _is_forest_ground(p, 0.0, 10.0) or _has_neighbour(grid, p, 1.0):
 			continue
 		count += 1
 		var plant: Node3D = (picker.call(rng.randf()) as PackedScene).instantiate()
@@ -407,16 +488,52 @@ func _build_undergrowth(world: Node3D, rng: RandomNumberGenerator, trees: Array[
 		_add(undergrowth, plant, "Plant%03d" % count, world)
 
 
-func _is_free_forest_spot(p: Vector3, placed: Array[Vector3], spacing: float) -> bool:
-	if _in_cave_area(p, 1.0):
+func _random_point(rng: RandomNumberGenerator, area: Rect2) -> Vector3:
+	return Vector3(rng.randf_range(area.position.x, area.end.x), 0,
+		rng.randf_range(area.position.y, area.end.y))
+
+
+## Where forest may grow: off the meadow, the lake, the edge band (its trees are the
+## ForestEdge slots), the cave area grown by `cave_margin` and the healer's herb garden.
+func _is_forest_ground(p: Vector3, cave_margin: float, healer_radius: float) -> bool:
+	var flat: Vector2 = Vector2(p.x, p.z)
+	if Geometry2D.is_point_in_polygon(flat, _clearing) or Geometry2D.is_point_in_polygon(flat, _lake_keep_out):
 		return false
-	var healer: Vector3 = LAYOUT["healer_house"][0]
-	if p.distance_to(healer) < 12.0:
+	if p.z > EDGE_BAND_Z.x - 1.0 and p.z < FOREST_SOUTH_Z + 1.0 \
+			and p.x > EDGE_BAND_X.x - 2.0 and p.x < EDGE_BAND_X.y + 3.0:
 		return false
-	for other: Vector3 in placed:
-		if p.distance_to(other) < spacing:
-			return false
-	return true
+	if p.distance_to(LAYOUT["healer_house"][0]) < healer_radius:
+		return false
+	return not _in_cave_area(p, cave_margin)
+
+
+## Signed distance from `p` to the WorldBoundary wall: negative inside the playable area.
+func _wall_distance(p: Vector3) -> float:
+	var center: Vector2 = PLAYABLE_RECT.get_center()
+	var q: Vector2 = Vector2(absf(p.x - center.x), absf(p.z - center.y)) - PLAYABLE_RECT.size / 2.0
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+
+
+func _grid_key(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / NEIGHBOUR_CELL), floori(p.z / NEIGHBOUR_CELL))
+
+
+func _grid_insert(grid: Dictionary[Vector2i, Array], p: Vector3) -> void:
+	var key: Vector2i = _grid_key(p)
+	if not grid.has(key):
+		grid[key] = []
+	grid[key].append(p)
+
+
+## True if a point in `grid` is closer than `spacing` (at most NEIGHBOUR_CELL) to `p`.
+func _has_neighbour(grid: Dictionary[Vector2i, Array], p: Vector3, spacing: float) -> bool:
+	var key: Vector2i = _grid_key(p)
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			for other: Vector3 in grid.get(key + Vector2i(dx, dz), []):
+				if p.distance_to(other) < spacing:
+					return true
+	return false
 
 
 ## On the cave mountain (base outline grown by `margin`) or in its entrance clearing.
@@ -497,6 +614,235 @@ func _build_forest_edge(world: Node3D, rng: RandomNumberGenerator) -> void:
 		stump.process_mode = Node.PROCESS_MODE_DISABLED
 
 
+## Lake model (bank, bed, reeds, collision block), a shader water surface over the
+## waterline and an obstacle that keeps the lake off the navmesh.
+func _build_lake(world: Node3D) -> void:
+	var lake: Node3D = _add(world, Node3D.new(), "Lake")
+	lake.position = LAKE_PLACEMENT[0]
+	lake.rotation_degrees.y = LAKE_PLACEMENT[1]
+	_add(lake, (load(LAKE_SCENE) as PackedScene).instantiate(), "Model", world)
+	var outline: PackedVector2Array = PackedVector2Array()
+	for point: Array in _lake["outline"]:
+		outline.append(Vector2(point[0], point[1]))
+	# The surface runs on under the bank (which rises above the water level): no seam.
+	var water: MeshInstance3D = _add(lake, MeshInstance3D.new(), "Water", world)
+	water.mesh = _polygon_mesh(Geometry2D.offset_polygon(outline, 0.6)[0], float(_lake["water_level"]))
+	water.material_override = _water_material()
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var obstacle: NavigationObstacle3D = _add(lake, NavigationObstacle3D.new(), "NavigationObstacle", world)
+	var vertices: PackedVector3Array = PackedVector3Array()
+	for point: Vector2 in outline:
+		vertices.append(Vector3(point.x, 0.0, point.y))
+	obstacle.vertices = vertices
+	obstacle.height = 3.0
+	obstacle.avoidance_enabled = false
+	obstacle.affect_navigation_mesh = true
+
+
+func _water_material() -> ShaderMaterial:
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = FOREST_SEED
+	noise.frequency = 0.05
+	var ripples: NoiseTexture2D = NoiseTexture2D.new()
+	ripples.width = 256
+	ripples.height = 256
+	ripples.seamless = true
+	ripples.as_normal_map = true
+	ripples.bump_strength = 4.0
+	ripples.noise = noise
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = load(LAKE_WATER_SHADER) as Shader
+	material.set_shader_parameter(&"ripple_noise", ripples)
+	return material
+
+
+## Dense trees and bushes over the last THICKET_INSIDE metres before the wall, a wall of
+## trees beyond it, then the distant forest thinning out to the horizon. Drawn with
+## MultiMeshes per chunk (full trees near the camera, canopy blobs farther away);
+## trunks inside the wall collide (ThicketTrunks), everything beyond is scenery.
+func _build_thicket(world: Node3D, rng: RandomNumberGenerator) -> void:
+	# Built as its own scene: tens of thousands of instances would bloat main_world.tscn.
+	var thicket: Node3D = Node3D.new()
+	thicket.name = "Thicket"
+	var trunks: StaticBody3D = _add(thicket, StaticBody3D.new(), "ThicketTrunks", thicket)
+	trunks.collision_layer = LAYER_WORLD_STATIC
+	var trunk_shape: CylinderShape3D = CylinderShape3D.new()
+	trunk_shape.radius = TRUNK_RADIUS
+	trunk_shape.height = 6.0
+
+	var variants: Array[String] = []
+	variants.append_array(TREE_SCENES.keys())
+	variants.append_array(UNDERGROWTH_SCENES.keys())
+	var meshes: Array[Mesh] = []
+	for path: String in variants:
+		meshes.append(_visual_mesh(path))
+	var tree_picker: Callable = _weighted_picker(TREE_SCENES)
+	var bush_picker: Callable = _weighted_picker(UNDERGROWTH_SCENES)
+
+	var detail: Dictionary[Vector3i, Array] = {}  # (chunk x, chunk z, variant) -> transforms
+	var near_blobs: Dictionary[Vector2i, Array] = {}  # stand-ins for the detail trees
+	var far_blobs: Dictionary[Vector2i, Array] = {}
+	var outer: Rect2 = PLAYABLE_RECT.grow(THICKET_OUTSIDE + DISTANT_REACH)
+	var trunk_count: int = 0
+	for i: int in ceili(outer.size.x / SCATTER_CELL):
+		for j: int in ceili(outer.size.y / SCATTER_CELL):
+			var p: Vector3 = Vector3(outer.position.x + (i + rng.randf_range(0.1, 0.9)) * SCATTER_CELL, 0,
+				outer.position.y + (j + rng.randf_range(0.1, 0.9)) * SCATTER_CELL)
+			var d: float = _wall_distance(p)
+			var spacing: float = _thicket_spacing(d)
+			if spacing <= 0.0 or rng.randf() > pow(SCATTER_CELL / spacing, 2.0):
+				continue
+			if d < 0.0 and not _is_forest_ground(p, 1.0, 12.0):
+				continue
+			var path: String = (tree_picker.call(rng.randf()) as PackedScene).resource_path
+			var xform: Transform3D = _random_transform(rng, p, Vector2(0.85, 1.25))
+			var chunk: Vector2i = Vector2i(floori(p.x / CHUNK_SIZE), floori(p.z / CHUNK_SIZE))
+			var mesh: Mesh = meshes[variants.find(path)]
+			var blob: Array = [xform * _blob_transform(mesh.get_aabb()),
+				(CANOPY_COLORS[path] as Color) * rng.randf_range(0.8, 1.1)]
+			if d >= THICKET_OUTSIDE:
+				_append(far_blobs, chunk, blob)
+				continue
+			_append(detail, Vector3i(chunk.x, chunk.y, variants.find(path)), xform)
+			_append(near_blobs, chunk, blob)
+			if d < 0.0:
+				trunk_count += 1
+				var trunk: CollisionShape3D = _add(trunks, CollisionShape3D.new(), "Trunk%d" % trunk_count, thicket)
+				trunk.shape = trunk_shape
+				trunk.position = p + Vector3.UP * trunk_shape.height / 2.0
+			if rng.randf() < 0.6:  # a bush or fern beside most thicket trees
+				var bush_path: String = (bush_picker.call(rng.randf()) as PackedScene).resource_path
+				var offset: Vector3 = Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6))
+				_append(detail, Vector3i(chunk.x, chunk.y, variants.find(bush_path)),
+					_random_transform(rng, p + offset, Vector2(0.9, 1.5)))
+
+	var blob_mesh: SphereMesh = SphereMesh.new()
+	blob_mesh.radial_segments = 8
+	blob_mesh.rings = 4
+	var blob_material: StandardMaterial3D = StandardMaterial3D.new()
+	blob_material.vertex_color_use_as_albedo = true
+	blob_material.roughness = 1.0
+	blob_mesh.material = blob_material
+	for key: Vector3i in detail:
+		var mmi: ScatterMultiMesh = _multimesh(thicket, "Detail_%d_%d_%d" % [key.x, key.y, key.z],
+			variants[key.z], detail[key], thicket)
+		mmi.visibility_range_end = DETAIL_RANGE
+		mmi.visibility_range_end_margin = DETAIL_RANGE_MARGIN
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	for key: Vector2i in near_blobs:
+		var mmi: ScatterMultiMesh = _multimesh(thicket, "Canopy_%d_%d" % [key.x, key.y],
+			blob_mesh, near_blobs[key], thicket)
+		mmi.visibility_range_begin = DETAIL_RANGE
+		mmi.visibility_range_begin_margin = DETAIL_RANGE_MARGIN
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	var distant: Node3D = _add(thicket, Node3D.new(), "DistantForest", thicket)
+	for key: Vector2i in far_blobs:
+		_multimesh(distant, "Canopy_%d_%d" % [key.x, key.y], blob_mesh, far_blobs[key], thicket)
+	var packed: PackedScene = PackedScene.new()
+	var err: Error = packed.pack(thicket)
+	assert(err == OK, "pack failed")
+	_check(ResourceSaver.save(packed, THICKET_PATH, ResourceSaver.FLAG_COMPRESS), THICKET_PATH)
+	thicket.free()
+	var saved: PackedScene = ResourceLoader.load(THICKET_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
+	_add(world, saved.instantiate(), "Thicket", world)
+
+
+## Trunk spacing at signed distance `d` from the wall; 0 where the thicket does not grow.
+func _thicket_spacing(d: float) -> float:
+	if d < -THICKET_INSIDE or d > THICKET_OUTSIDE + DISTANT_REACH:
+		return 0.0
+	if d < 0.0:
+		return lerpf(THICKET_SPACING.x, THICKET_SPACING.y, (d + THICKET_INSIDE) / THICKET_INSIDE)
+	if d < THICKET_OUTSIDE:
+		return THICKET_OUTSIDE_SPACING
+	return lerpf(DISTANT_SPACING.x, DISTANT_SPACING.y, (d - THICKET_OUTSIDE) / DISTANT_REACH)
+
+
+## The first MeshInstance3D of a model (its `_col` body has no mesh after import).
+func _visual_mesh(path: String) -> Mesh:
+	var instance: Node = (load(path) as PackedScene).instantiate()
+	var mesh: Mesh = (instance.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	instance.free()
+	return mesh
+
+
+## Unit sphere scaled into the tree's bounding box (slightly narrower): its canopy mass.
+func _blob_transform(aabb: AABB) -> Transform3D:
+	var half: Vector3 = aabb.size / 2.0 * Vector3(0.85, 1.0, 0.85)
+	return Transform3D(Basis.from_scale(half), aabb.get_center())
+
+
+## Same variation as `_vary_transform`, as a Transform3D at `p`.
+func _random_transform(rng: RandomNumberGenerator, p: Vector3, size_range: Vector2) -> Transform3D:
+	var yaw: float = rng.randf_range(0, TAU)
+	var s: float = rng.randf_range(size_range.x, size_range.y)
+	var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(s, s * rng.randf_range(0.9, 1.15), s))
+	return Transform3D(basis, p)
+
+
+func _append(groups: Dictionary, key: Variant, value: Variant) -> void:
+	if not groups.has(key):
+		groups[key] = []
+	groups[key].append(value)
+
+
+## `source` is a model path or a Mesh; `items` are Transform3D, or [Transform3D, Color]
+## pairs for per-instance colours (canopy blobs, which cast no shadow).
+func _multimesh(parent: Node3D, mmi_name: String, source: Variant, items: Array, owner_node: Node) -> ScatterMultiMesh:
+	var mmi: ScatterMultiMesh = _add(parent, ScatterMultiMesh.new(), mmi_name, owner_node)
+	if source is String:
+		mmi.source_scene = source
+	else:
+		mmi.mesh = source
+	var colored: bool = items[0] is Array
+	mmi.use_colors = colored
+	var buffer: PackedFloat32Array = PackedFloat32Array()
+	for item: Variant in items:
+		if colored:
+			buffer.append_array(ScatterMultiMesh.instance_floats(item[0], item[1]))
+		else:
+			buffer.append_array(ScatterMultiMesh.instance_floats(item))
+	mmi.buffer = buffer
+	if colored:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
+
+
+## Invisible wall round PLAYABLE_RECT, inside the thicket: nobody walks off the map.
+func _build_world_boundary(world: Node3D) -> void:
+	var body: StaticBody3D = _add(world, StaticBody3D.new(), "WorldBoundary")
+	body.collision_layer = LAYER_WORLD_STATIC
+	var r: Rect2 = PLAYABLE_RECT
+	var t: float = 2.0
+	var y: float = BOUNDARY_HEIGHT / 2.0
+	var sides: Dictionary = {
+		"North": [Vector3(r.get_center().x, y, r.position.y - t / 2.0), Vector3(r.size.x + 2.0 * t, BOUNDARY_HEIGHT, t)],
+		"South": [Vector3(r.get_center().x, y, r.end.y + t / 2.0), Vector3(r.size.x + 2.0 * t, BOUNDARY_HEIGHT, t)],
+		"West": [Vector3(r.position.x - t / 2.0, y, r.get_center().y), Vector3(t, BOUNDARY_HEIGHT, r.size.y)],
+		"East": [Vector3(r.end.x + t / 2.0, y, r.get_center().y), Vector3(t, BOUNDARY_HEIGHT, r.size.y)],
+	}
+	for side: String in sides:
+		var shape: CollisionShape3D = _add(body, CollisionShape3D.new(), side, world)
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = sides[side][1]
+		shape.shape = box
+		shape.position = sides[side][0]
+
+
+## Forested mountains in a ring far beyond the wall, their long side towards the village.
+func _build_mountains(world: Node3D, rng: RandomNumberGenerator) -> void:
+	var mountains: Node3D = _add(world, Node3D.new(), "DistantMountains")
+	for i: int in MOUNTAIN_COUNT:
+		var angle: float = TAU * (i + rng.randf_range(-0.2, 0.2)) / MOUNTAIN_COUNT
+		var mountain: Node3D = (load(MOUNTAIN_SCENES[i % MOUNTAIN_SCENES.size()]) as PackedScene).instantiate()
+		mountain.position = MOUNTAIN_RING_CENTER + Vector3(sin(angle), 0, cos(angle)) \
+			* rng.randf_range(MOUNTAIN_RING_RADIUS.x, MOUNTAIN_RING_RADIUS.y)
+		mountain.rotation.y = angle + rng.randf_range(-0.3, 0.3)
+		var s: float = rng.randf_range(0.85, 1.3)
+		mountain.scale = Vector3(s, s * rng.randf_range(0.85, 1.2), s)
+		_add(mountains, mountain, "Mountain%02d" % i, world)
+
+
 func _build_markers(world: Node3D) -> void:
 	var markers: Node3D = _add(world, Node3D.new(), "RouteMarkers")
 	for marker_name: String in WORLD_MARKERS:
@@ -569,21 +915,25 @@ func _new_navmesh() -> NavigationMesh:
 	navmesh.region_min_size = 16.0
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navmesh.geometry_collision_mask = LAYER_WORLD_STATIC
-	navmesh.filter_baking_aabb = AABB(
-		GROUND_CENTER - Vector3(GROUND_SIZE.x / 2.0, 1.0, GROUND_SIZE.y / 2.0),
-		Vector3(GROUND_SIZE.x, 6.0, GROUND_SIZE.y))
+	# NPCs never walk into the thicket: bake up to its inner edge only.
+	var area: Rect2 = PLAYABLE_RECT.grow(-THICKET_INSIDE)
+	navmesh.filter_baking_aabb = AABB(Vector3(area.position.x, -1.0, area.position.y),
+		Vector3(area.size.x, 6.0, area.size.y))
 	return navmesh
 
 
 func _bake_navigation() -> void:
 	# Roofs must not become walkable islands: take them out of the parse. The cave's
 	# "roof" is its mountain: it stays in, so its foot is an obstacle on the navmesh.
-	var roofs: Array[StaticBody3D] = []
+	var excluded: Array[StaticBody3D] = []
 	for body: Node in _world.find_children("*_roof_col", "StaticBody3D", true, false):
-		if body.name == &"cave_roof_col":
-			continue
-		roofs.append(body)
-		(body as StaticBody3D).collision_layer = 0
+		if body.name != &"cave_roof_col":
+			excluded.append(body)
+	# The lake's block would also become an island on top of the water; its
+	# NavigationObstacle3D cuts the lake out of the navmesh instead.
+	excluded.append_array(_world.find_children("lake_col", "StaticBody3D", true, false))
+	for body: StaticBody3D in excluded:
+		body.collision_layer = 0
 	var region: NavigationRegion3D = _world.get_node(^"Navigation")
 	var navmesh: NavigationMesh = region.navigation_mesh
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
@@ -591,7 +941,7 @@ func _bake_navigation() -> void:
 	NavigationServer3D.parse_source_geometry_data(navmesh, source, _world)
 	NavigationServer3D.bake_from_source_geometry_data(navmesh, source)
 	print("navmesh baked: %d polygons in %d ms" % [navmesh.get_polygon_count(), Time.get_ticks_msec() - started])
-	for body: StaticBody3D in roofs:
+	for body: StaticBody3D in excluded:
 		body.collision_layer = LAYER_WORLD_STATIC
 	_check(ResourceSaver.save(navmesh, NAVMESH_PATH, ResourceSaver.FLAG_CHANGE_PATH), NAVMESH_PATH)
 
@@ -618,6 +968,26 @@ func _add_plane(parent: Node3D, plane_name: String, position: Vector3, size: Vec
 	var instance: MeshInstance3D = _add(parent, MeshInstance3D.new(), plane_name, owner_node)
 	instance.mesh = mesh
 	instance.position = position
+
+
+## Flat mesh at height `y` over a polygon given in x/z (minus `origin`), facing up.
+func _polygon_mesh(polygon: PackedVector2Array, y: float, origin: Vector2 = Vector2.ZERO) -> ArrayMesh:
+	var indices: PackedInt32Array = Geometry2D.triangulate_polygon(polygon)
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t: int in range(0, indices.size(), 3):
+		var corners: Array[Vector3] = []
+		for k: int in 3:
+			var point: Vector2 = polygon[indices[t + k]] - origin
+			corners.append(Vector3(point.x, y, point.y))
+		if Plane(corners[0], corners[1], corners[2]).normal.y < 0.0:
+			corners.reverse()
+		for corner: Vector3 in corners:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(corner.x, corner.z))
+			st.add_vertex(corner)
+	st.generate_tangents()
+	return st.commit()
 
 
 func _vec3(values: Array) -> Vector3:
