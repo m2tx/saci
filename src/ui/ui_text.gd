@@ -76,16 +76,46 @@ static func lower_first(text: String) -> String:
 	return text.left(1).to_lower() + text.substr(1)
 
 
-## Key name of the first keyboard event bound to `action` ("E", "Ctrl", "F3").
+## Gamepad button labels (Xbox names, SDL standard layout), by JoyButton.
+const JOY_BUTTON_LABELS: Dictionary = {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start", JOY_BUTTON_LEFT_STICK: "L3",
+	JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "LB",
+	JOY_BUTTON_RIGHT_SHOULDER: "RB",
+}
+const JOY_AXIS_LABELS: Dictionary = {
+	JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT",
+	JOY_AXIS_LEFT_X: "L", JOY_AXIS_LEFT_Y: "L", JOY_AXIS_RIGHT_X: "R", JOY_AXIS_RIGHT_Y: "R",
+}
+
+
+## Label of what triggers `action` on the device last used: a key name ("E", "Ctrl", "F3")
+## or, after gamepad input (InputDevice), a button name ("X", "LB", "LT").
 static func action_key_label(action: StringName) -> String:
 	if not InputMap.has_action(action):
 		return "?"
+	if InputDevice.using_gamepad:
+		var label: String = action_button_label(action)
+		if not label.is_empty():
+			return label
 	for event: InputEvent in InputMap.action_get_events(action):
 		var key: InputEventKey = event as InputEventKey
 		if key != null:
 			var code: Key = key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 			return OS.get_keycode_string(code)
 	return "?"
+
+
+## Gamepad label of the first joypad event bound to `action`; empty when it has none.
+static func action_button_label(action: StringName) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventJoypadButton:
+			return JOY_BUTTON_LABELS.get((event as InputEventJoypadButton).button_index, "?")
+		if event is InputEventJoypadMotion:
+			return JOY_AXIS_LABELS.get((event as InputEventJoypadMotion).axis, "?")
+	return ""
 
 
 ## Prompt for an interactable: "[E] Abrir porta", "[E] Pegar machado do lenhador".

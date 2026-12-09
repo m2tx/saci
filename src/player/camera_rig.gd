@@ -13,6 +13,10 @@ signal mode_changed(first_person: bool)
 @export var third_person_pitch_range: Vector2 = Vector2(-70.0, -20.0)
 @export var first_person_pitch_range: Vector2 = Vector2(-80.0, 80.0)
 @export var mouse_sensitivity: float = 0.15
+## Right-stick turn speed in degrees per second at full deflection.
+@export var stick_sensitivity: float = 150.0
+## Off in tests that move the camera themselves.
+@export var stick_enabled: bool = true
 @export var transition_time: float = 0.25
 @export var eye_height: float = 0.95
 
@@ -36,7 +40,9 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if stick_enabled:
+		apply_stick(Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down"), delta)
 	if peek_window != null and is_instance_valid(peek_window):
 		var flat: Vector3 = global_position - peek_window.global_position
 		flat.y = 0.0
@@ -47,12 +53,25 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion: InputEventMouseMotion = event
-		yaw.rotate_y(deg_to_rad(-motion.relative.x * mouse_sensitivity))
-		_set_pitch(pitch_degrees - motion.relative.y * mouse_sensitivity)
+		apply_look(-motion.relative.x * mouse_sensitivity, -motion.relative.y * mouse_sensitivity)
 	elif event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.is_pressed() and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Turns the view: positive yaw turns left, positive pitch looks up (degrees).
+func apply_look(yaw_degrees: float, pitch_change_degrees: float) -> void:
+	if is_zero_approx(yaw_degrees) and is_zero_approx(pitch_change_degrees):
+		return
+	yaw.rotate_y(deg_to_rad(yaw_degrees))
+	_set_pitch(pitch_degrees + pitch_change_degrees)
+
+
+## Right-stick look for one frame: x right, y down (Input.get_vector order).
+func apply_stick(stick: Vector2, delta: float) -> void:
+	var step: float = stick_sensitivity * delta
+	apply_look(-stick.x * step, -stick.y * step)
 
 
 func is_first_person() -> bool:
