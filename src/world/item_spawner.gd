@@ -1,0 +1,41 @@
+## Parent of the game's StealableItems. Remembers where each item belongs and puts a
+## fresh copy back there when EventBus.item_replaced fires (e.g. Otto forged a new axe).
+class_name ItemSpawner
+extends Node3D
+
+## item_id → [ItemData, anchor_marker, anchor_offset]
+var _anchors: Dictionary = {}
+
+
+func _ready() -> void:
+	for child: Node in get_children():
+		var stealable: StealableItem = child as StealableItem
+		if stealable != null and stealable.item != null:
+			_anchors[stealable.item.id] = [stealable.item, stealable.anchor_marker, stealable.anchor_offset]
+	EventBus.item_replaced.connect(_on_item_replaced)
+
+
+func has_item_in_world(item_id: StringName) -> bool:
+	for child: Node in get_children():
+		var stealable: StealableItem = child as StealableItem
+		if stealable != null and not stealable.is_queued_for_deletion() and stealable.item != null \
+				and stealable.item.id == item_id:
+			return true
+	return false
+
+
+func spawn(item_id: StringName) -> StealableItem:
+	if not _anchors.has(item_id) or has_item_in_world(item_id):
+		return null
+	var entry: Array = _anchors[item_id]
+	var stealable: StealableItem = StealableItem.new()
+	stealable.name = String(item_id).to_pascal_case()
+	stealable.item = entry[0]
+	stealable.anchor_marker = entry[1]
+	stealable.anchor_offset = entry[2]
+	add_child(stealable, true)
+	return stealable
+
+
+func _on_item_replaced(item_id: StringName) -> void:
+	spawn.call_deferred(item_id)

@@ -11,6 +11,16 @@
 [ext_resource type="Resource" path="res://assets/data/items/guard_lantern.tres" id="9_lantern"]
 [ext_resource type="Script" path="res://src/systems/continuous_noise_emitter.gd" id="10_emitter"]
 [ext_resource type="Script" path="res://src/systems/guard_hearing_zone.gd" id="11_guard"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/bento.tscn" id="20_bento"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/joaquim.tscn" id="21_joaquim"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/tiago.tscn" id="22_tiago"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/clara.tscn" id="23_clara"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/otto.tscn" id="24_otto"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/zulmira.tscn" id="25_zulmira"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/tadeu.tscn" id="26_tadeu"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/bia.tscn" id="27_bia"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/ze.tscn" id="28_ze"]
+[ext_resource type="Script" path="res://src/world/item_spawner.gd" id="30_spawner"]
 
 [node name="Game" type="Node3D"]
 
@@ -19,6 +29,7 @@
 [node name="Saci" parent="." instance=ExtResource("2_saci")]
 
 [node name="Items" type="Node3D" parent="."]
+script = ExtResource("30_spawner")
 
 [node name="LumberjackAxe" type="Area3D" parent="Items"]
 script = ExtResource("3_item")
@@ -67,3 +78,23 @@ anchor_marker = &"tavern_spot_bar"
 
 [node name="GuardHearingZone" type="Area3D" parent="Sound"]
 script = ExtResource("11_guard")
+
+[node name="NPCs" type="Node3D" parent="."]
+
+[node name="Bento" parent="NPCs" instance=ExtResource("20_bento")]
+
+[node name="Joaquim" parent="NPCs" instance=ExtResource("21_joaquim")]
+
+[node name="Tiago" parent="NPCs" instance=ExtResource("22_tiago")]
+
+[node name="Clara" parent="NPCs" instance=ExtResource("23_clara")]
+
+[node name="Otto" parent="NPCs" instance=ExtResource("24_otto")]
+
+[node name="Zulmira" parent="NPCs" instance=ExtResource("25_zulmira")]
+
+[node name="Tadeu" parent="NPCs" instance=ExtResource("26_tadeu")]
+
+[node name="Bia" parent="NPCs" instance=ExtResource("27_bia")]
+
+[node name="Ze" parent="NPCs" instance=ExtResource("28_ze")]

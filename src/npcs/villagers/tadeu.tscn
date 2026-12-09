@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/npcs/npc.tscn" id="1_npc"]
+[ext_resource type="Resource" path="res://assets/data/npcs/tadeu.tres" id="2_profile"]
+
+
+[node name="Tadeu" instance=ExtResource("1_npc")]
+profile = ExtResource("2_profile")
+
