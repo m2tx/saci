@@ -88,7 +88,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 6.1. Caverna-Esconderijo (Na Mata)
 
-* **Estrutura:** Entrada estreita ligada à mata, topo removível ao entrar em 3ª pessoa, paredes/rochas internas.
+* **Estrutura:** Uma montanha rochosa bem maior que a caverna, sem aparência de construção; a entrada estreita fica num paredão em recuo, ligada à mata. A câmara do Saci fica dentro da montanha: ao entrar em 3ª pessoa a montanha inteira (o "topo") é removida da visão, mantendo a sombra; paredes/rochas internas irregulares.
 * **Conteúdo:** Área central/cantos para **depositar os itens levados** (1 por vez), espaço de repouso/fumaça do Saci, pontos de observação de saída.
 
 ### 6.2. Depósito / Estoque de Lenha

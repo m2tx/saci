@@ -620,6 +620,20 @@ Notes:
   entrances), all in the same `walls_ns`/`walls_ew` meshes, ≤ 4 cm proud (8 cm window sills).
 - When a building's material changes, Godot leaves the old extracted `*_albedo.jpg`: delete the
   textures no `.glb` references anymore.
+- **Cave as a mountain** (`build_cave`): it was a stone box with a flat roof and read as a house.
+  Now `cave_roof` is a ~46 × 27 m mountain, ~20 m high (polar heightfield: 3 m steep foot so it
+  can't be climbed, cone, ridged noise, summits). Its curved rock face (`rock_cliff`) holds an
+  arched mouth in an alcove, with a 2.4 m passage, and there is a low rock dome over the chamber.
+  `cave_walls_ns` is the lower rock ring (≤ 2.2 m) and `cave_walls_ew` the upper ring, the passage
+  lintel and the stalactites, so in 3rd person inside the whole mountain hides (shadows kept).
+  Spot positions and the InteriorZone size are unchanged. `buildings.json` gives the cave an
+  `outline` (mountain base, local x/z): `build_main_world.gd` keeps trees and undergrowth outside it
+  (`_in_cave_area`) and leaves `cave_roof_col` in the navmesh bake, so the foot is an obstacle.
+  The clearing moved to z = -75.5. The wrapper gets a `CaveDarkness` ReflectionProbe (ambient
+  colour, interior), so the mouth reads dark from outside. Its box reaches 2.5 m below the floor,
+  because a probe's light fades within `blend_distance` of every box face (with a box bottom just
+  under the floor, the floor stayed sky-lit). Tour shot `05a_cave_mountain`; tests
+  `test_models::test_cave_is_a_mountain` and an updated `test_cave_is_hidden_in_the_forest`.
 - Tests: `test_main_world::test_day_night_lighting` covers the sun arc, the moon and its phases and
   the sky shader parameters; `test_models::test_building_walls_have_identity` checks wall normal
   maps and ≥ 5 distinct wall materials.
