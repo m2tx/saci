@@ -1,0 +1,167 @@
+## The Saci (GDD §2, §8.4 B): moves relative to the camera, sneaks, jumps, interacts and
+## emits footstep / landing noise on the EventBus (quieter when sneaking).
+class_name SaciController
+extends CharacterBody3D
+
+enum State { IDLE, WALK, SNEAK, JUMP, INTERACT }
+
+signal state_changed(state: State)
+signal camera_mode_changed(first_person: bool)
+
+const PLAYER_GROUP: StringName = &"player"
+
+@export var walk_speed: float = 4.0
+@export var sneak_speed: float = 1.8
+@export var acceleration: float = 24.0
+@export var jump_velocity: float = 5.0
+@export var turn_speed: float = 12.0
+## Metres walked between two footstep noises.
+@export var footstep_distance: float = 0.9
+@export var footstep_noise_radius: float = 6.0
+@export var footstep_noise_intensity: float = 0.4
+@export var landing_noise_radius: float = 9.0
+@export var landing_noise_intensity: float = 0.6
+## Multiplier applied to noise radius and intensity while sneaking.
+@export_range(0.0, 1.0) var sneak_noise_factor: float = 0.35
+## Movement is locked this long after an interaction.
+@export var interact_duration: float = 0.4
+@export var spawn_marker: StringName = &"SaciSpawn"
+
+@onready var carry: CarryComponent = $CarryComponent
+@onready var camera_rig: CameraRig = $CameraRig
+@onready var interaction_area: Area3D = $InteractionArea
+@onready var visual: Node3D = $Visual
+
+var state: State = State.IDLE
+var input_enabled: bool = true
+var _step_accumulator: float = 0.0
+var _interact_timer: float = 0.0
+var _was_on_floor: bool = true
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+
+
+func _ready() -> void:
+	add_to_group(PLAYER_GROUP)
+	camera_rig.mode_changed.connect(camera_mode_changed.emit)
+	camera_rig.mode_changed.connect(_on_camera_mode_changed)
+	if not spawn_marker.is_empty():
+		MarkerLookup.place_at(self, spawn_marker)
+
+
+func _physics_process(delta: float) -> void:
+	var input_dir: Vector2 = Vector2.ZERO
+	var sneaking: bool = false
+	var jump_pressed: bool = false
+	if input_enabled:
+		input_dir = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+		sneaking = Input.is_action_pressed(&"sneak")
+		jump_pressed = Input.is_action_just_pressed(&"jump")
+	simulate(delta, input_dir, sneaking, jump_pressed)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
+	if event.is_action_pressed(&"interact"):
+		try_interact()
+	elif event.is_action_pressed(&"toggle_camera"):
+		camera_rig.toggle_mode()
+
+
+## One movement step; separated from input so tests can drive it.
+func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bool) -> void:
+	if _interact_timer > 0.0:
+		_interact_timer -= delta
+		input_dir = Vector2.ZERO
+		jump_pressed = false
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	elif jump_pressed:
+		velocity.y = jump_velocity
+	var direction: Vector3 = camera_rig.get_move_basis() * Vector3(input_dir.x, 0.0, input_dir.y)
+	direction = direction.normalized() * minf(input_dir.length(), 1.0)
+	var speed: float = sneak_speed if sneaking else walk_speed
+	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
+	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
+	move_and_slide()
+	if direction.length_squared() > 0.0001 and not camera_rig.is_first_person():
+		var target_yaw: float = atan2(-direction.x, -direction.z)
+		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
+	_update_noise(delta, sneaking)
+	_update_state(sneaking)
+
+
+func is_first_person() -> bool:
+	return camera_rig != null and camera_rig.is_first_person()
+
+
+func get_noise_radius(base_radius: float, sneaking: bool) -> float:
+	return base_radius * (sneak_noise_factor if sneaking else 1.0)
+
+
+func emit_noise(radius: float, intensity: float, source_type: StringName) -> void:
+	EventBus.noise_emitted.emit(global_position, radius, intensity, source_type)
+
+
+## Nearest interactable in reach that accepts the player, or null.
+func get_interaction_target() -> Interactable:
+	var best: Interactable = null
+	var best_distance: float = INF
+	for area: Area3D in interaction_area.get_overlapping_areas():
+		var target: Interactable = area as Interactable
+		if target == null or not target.can_interact(self):
+			continue
+		var distance: float = global_position.distance_squared_to(target.global_position)
+		if distance < best_distance:
+			best = target
+			best_distance = distance
+	return best
+
+
+func try_interact() -> bool:
+	var target: Interactable = get_interaction_target()
+	if target == null:
+		return false
+	_interact_timer = interact_duration
+	target.interact(self)
+	_update_state(false)
+	return true
+
+
+## In first person the camera is inside the head: keep only the body's shadow.
+func _on_camera_mode_changed(first_person: bool) -> void:
+	for mesh: Node in visual.get_children():
+		if mesh is MeshInstance3D:
+			(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
+				if first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _update_noise(delta: float, sneaking: bool) -> void:
+	var on_floor: bool = is_on_floor()
+	if on_floor:
+		_step_accumulator += Vector2(velocity.x, velocity.z).length() * delta
+		if _step_accumulator >= footstep_distance:
+			_step_accumulator = 0.0
+			emit_noise(get_noise_radius(footstep_noise_radius, sneaking),
+				footstep_noise_intensity * (sneak_noise_factor if sneaking else 1.0), &"footstep")
+		if not _was_on_floor:
+			emit_noise(get_noise_radius(landing_noise_radius, sneaking),
+				landing_noise_intensity * (sneak_noise_factor if sneaking else 1.0), &"landing")
+	_was_on_floor = on_floor
+
+
+func _update_state(sneaking: bool) -> void:
+	var new_state: State
+	if _interact_timer > 0.0:
+		new_state = State.INTERACT
+	elif not is_on_floor():
+		new_state = State.JUMP
+	elif sneaking:
+		new_state = State.SNEAK
+	elif Vector2(velocity.x, velocity.z).length() > 0.1:
+		new_state = State.WALK
+	else:
+		new_state = State.IDLE
+	if new_state != state:
+		state = new_state
+		state_changed.emit(state)

@@ -27,3 +27,5 @@ ITEM_BREAD,Pão
 ITEM_FRUIT_CRATE,Caixote de frutas
 ITEM_FRUIT_SCALE,Balança da quitanda
 ITEM_GUARD_LANTERN,Lanterna do vigia
+PROMPT_PICK_UP,Pegar
+PROMPT_PEEK,Espiar pela janela
