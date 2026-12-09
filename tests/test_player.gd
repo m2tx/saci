@@ -101,7 +101,8 @@ func test_camera_rig_switches_modes() -> void:
 	check_eq(rig.spring_arm.spring_length, 0.0, "camera at the eyes")
 	check_eq(saci.get_node(^"Visual/Body").cast_shadow, ONLY_SHADOWS, "body hidden in first person")
 	rig.set_mode(CameraRig.Mode.THIRD_PERSON)
-	await wait_frames(30)
+	# The tween runs in real time; headless frames can be much shorter than 1/60 s.
+	await _tree().create_timer(0.4).timeout
 	check(is_equal_approx(rig.spring_arm.spring_length, rig.third_person_distance), "tween back to third person")
 	check_eq(modes, [true, false] as Array[bool], "camera_mode_changed relayed by the Saci")
 	saci.queue_free()
