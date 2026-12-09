@@ -36,3 +36,11 @@ signal npc_woke_up(npc_id: StringName, cause: StringName)
 
 @warning_ignore("unused_signal")
 signal player_spotted(npc_id: StringName, position: Vector3)
+
+## The guard post heard a suspicious noise and entered alert mode (GDD §4.1).
+@warning_ignore("unused_signal")
+signal guard_alerted(origin: Vector3, source_type: StringName)
+
+## A sleeper was evaluated at dawn (GDD §8.4 C); outcome is SleepComponent.DayOutcome.
+@warning_ignore("unused_signal")
+signal npc_rest_evaluated(npc_id: StringName, rest_quality: float, outcome: int)

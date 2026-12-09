@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 EventBus="*res://src/autoload/event_bus.gd"
 TimeManager="*res://src/autoload/time_manager.gd"
 WorldState="*res://src/autoload/world_state.gd"
+SoundSystem="*res://src/systems/sound_system.gd"
 
 [display]
 
