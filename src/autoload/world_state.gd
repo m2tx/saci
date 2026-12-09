@@ -1,0 +1,101 @@
+## Persistent world state (GDD §4.2, §4.3, §8.4 A). Changes are announced on EventBus.
+extends Node
+
+enum AlertLevel { NORMAL, HEIGHTENED, CAPITAL_GUARDS }
+enum FirewoodLevel { LOW, MEDIUM, FULL }
+
+const FIREWOOD_MAX: int = 100
+const FIREWOOD_START: int = 70
+## Below this the lumberjack goes to the forest (GDD §8.4 A).
+const FIREWOOD_CUT_THRESHOLD: int = 40
+const FIREWOOD_FULL_THRESHOLD: int = 70
+## At this progress the cave's cover is gone (GDD §4.2).
+const CAVE_EXPOSED_PROGRESS: float = 1.0
+
+var firewood_stock: int = FIREWOOD_START:
+	set = set_firewood_stock
+var forest_edge_progress: float = 0.0:
+	set = set_forest_edge_progress
+var security_alert_level: AlertLevel = AlertLevel.NORMAL:
+	set = set_security_alert_level
+var stolen_items: Array[StringName] = []
+
+
+## Restores the start of a new game (emits change signals, so listeners refresh).
+func reset() -> void:
+	firewood_stock = FIREWOOD_START
+	forest_edge_progress = 0.0
+	security_alert_level = AlertLevel.NORMAL
+	stolen_items.clear()
+
+
+func set_firewood_stock(value: int) -> void:
+	var previous: int = firewood_stock
+	firewood_stock = clampi(value, 0, FIREWOOD_MAX)
+	if firewood_stock != previous:
+		EventBus.firewood_changed.emit(firewood_stock, previous)
+
+
+func consume_firewood(amount: int) -> void:
+	firewood_stock -= amount
+
+
+func add_firewood(amount: int) -> void:
+	firewood_stock += amount
+
+
+func needs_firewood() -> bool:
+	return firewood_stock < FIREWOOD_CUT_THRESHOLD
+
+
+func get_firewood_level() -> FirewoodLevel:
+	if firewood_stock >= FIREWOOD_FULL_THRESHOLD:
+		return FirewoodLevel.FULL
+	if firewood_stock >= FIREWOOD_CUT_THRESHOLD:
+		return FirewoodLevel.MEDIUM
+	return FirewoodLevel.LOW
+
+
+func set_forest_edge_progress(value: float) -> void:
+	var was_exposed: bool = is_cave_exposed()
+	var previous: float = forest_edge_progress
+	forest_edge_progress = clampf(value, 0.0, 1.0)
+	if is_equal_approx(forest_edge_progress, previous):
+		return
+	EventBus.forest_edge_changed.emit(forest_edge_progress)
+	if is_cave_exposed() and not was_exposed:
+		EventBus.cave_exposed.emit()
+
+
+func advance_forest_edge(amount: float) -> void:
+	forest_edge_progress += amount
+
+
+func is_cave_exposed() -> bool:
+	return forest_edge_progress >= CAVE_EXPOSED_PROGRESS
+
+
+func set_security_alert_level(value: AlertLevel) -> void:
+	var previous: AlertLevel = security_alert_level
+	security_alert_level = clampi(value, AlertLevel.NORMAL, AlertLevel.CAPITAL_GUARDS) as AlertLevel
+	if security_alert_level != previous:
+		EventBus.alert_level_changed.emit(security_alert_level, previous)
+
+
+func raise_alert() -> void:
+	security_alert_level = (security_alert_level + 1) as AlertLevel
+
+
+func lower_alert() -> void:
+	security_alert_level = (security_alert_level - 1) as AlertLevel
+
+
+func deposit_item(item_id: StringName) -> void:
+	if item_id in stolen_items:
+		return
+	stolen_items.append(item_id)
+	EventBus.item_deposited.emit(item_id)
+
+
+func is_item_stolen(item_id: StringName) -> bool:
+	return item_id in stolen_items

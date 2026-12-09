@@ -1,0 +1,38 @@
+## Global signal hub (GDD §8.4 A). Decouples sound, NPCs, items and world state.
+## Only declares signals; emitters call `EventBus.<signal>.emit(...)`.
+extends Node
+
+## A sound was produced in the world (doors, footsteps, knocks, anvil...).
+@warning_ignore("unused_signal")
+signal noise_emitted(origin: Vector3, radius: float, intensity: float, source_type: StringName)
+
+## The Saci picked an item up (it is now missing from its owner).
+@warning_ignore("unused_signal")
+signal item_stolen(item_id: StringName)
+
+## The Saci dropped the carried item inside the cave.
+@warning_ignore("unused_signal")
+signal item_deposited(item_id: StringName)
+
+## An NPC realised an item is missing.
+@warning_ignore("unused_signal")
+signal item_missing_noticed(item_id: StringName, npc_id: StringName)
+
+@warning_ignore("unused_signal")
+signal firewood_changed(stock: int, previous: int)
+
+@warning_ignore("unused_signal")
+signal forest_edge_changed(progress: float)
+
+## The lumberjack's cutting reached the cave cover (GDD §4.2).
+@warning_ignore("unused_signal")
+signal cave_exposed()
+
+@warning_ignore("unused_signal")
+signal alert_level_changed(level: int, previous: int)
+
+@warning_ignore("unused_signal")
+signal npc_woke_up(npc_id: StringName, cause: StringName)
+
+@warning_ignore("unused_signal")
+signal player_spotted(npc_id: StringName, position: Vector3)
