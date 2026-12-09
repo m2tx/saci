@@ -1,4 +1,4 @@
-"""Generates whitebox props: stealable items, furniture, firewood piles and trees.
+"""Generates props: stealable items, furniture, firewood piles, trees and undergrowth.
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_props.py
 
@@ -11,6 +11,8 @@ Origin is the centre of the base; front faces Godot -Z.
 
 from __future__ import annotations
 
+import math
+import random
 import sys
 from pathlib import Path
 
@@ -92,12 +94,168 @@ def firewood_low(m: MeshBuilder, col: MeshBuilder | None) -> None:
     _firewood(m, col, [3])
 
 
-def tree(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    m.cylinder((0.0, 0.0, 0.0), 0.25, 3.2, "bark", radius_top=0.18)
-    m.sphere((0.0, 0.0, 3.8), 1.6, "leaves", scale=(1.0, 1.0, 0.9))
-    m.sphere((0.8, 0.4, 3.2), 1.0, "leaves")
-    m.sphere((-0.7, -0.5, 3.4), 1.1, "leaves")
-    col.cylinder((0.0, 0.0, 0.0), 0.3, 3.2, "bark", segments=8)
+# --- trees (Atlantic forest inspired) -----------------------------------------------
+# Every tree has a trunk collider of radius 0.3 m at the origin, like tree_stump, so the
+# forest stays walkable between trunks.
+
+
+def _trunk_collider(col: MeshBuilder, height: float) -> None:
+    col.cylinder((0.0, 0.0, 0.0), 0.3, height, "bark", segments=8)
+
+
+def _roots(m: MeshBuilder, rng: random.Random, radius: float, mat: str, count: int = 5) -> None:
+    for i in range(count):
+        a = (i + rng.uniform(-0.25, 0.25)) * math.tau / count
+        reach = radius * rng.uniform(1.8, 2.5)
+        m.limb((math.cos(a) * reach, math.sin(a) * reach, -0.05),
+               (math.cos(a) * radius * 0.3, math.sin(a) * radius * 0.3, radius * 2.2),
+               radius * 0.45, mat, radius_end=radius * 0.2, segments=6)
+
+
+def _crooked_trunk(m: MeshBuilder, rng: random.Random, height: float, radius: float,
+                   mat: str, pieces: int, wobble: float, joint_mat: str | None = None):
+    """Trunk built from tapered pieces that drift sideways; returns the top point.
+    Joints are rounded with a sphere in `joint_mat` (default: the trunk material)."""
+    point = (0.0, 0.0, 0.0)
+    r = radius
+    for i in range(1, pieces + 1):
+        t = i / pieces
+        nxt = (point[0] + rng.uniform(-wobble, wobble), point[1] + rng.uniform(-wobble, wobble),
+               height * t)
+        r_next = radius * (1.0 - 0.45 * t)
+        m.limb(point, nxt, r, mat, radius_end=r_next)
+        m.sphere(nxt, r_next * (1.15 if joint_mat else 1.05), joint_mat or mat)
+        point, r = nxt, r_next
+    return point
+
+
+def tree_broadleaf(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(11)
+    top = _crooked_trunk(m, rng, 3.0, 0.3, "bark", 3, 0.12)
+    _roots(m, rng, 0.3, "bark")
+    clumps = [(top[0], top[1], 4.6, 1.5)]
+    for i in range(3):
+        a = i * math.tau / 3 + rng.uniform(-0.4, 0.4)
+        end = (top[0] + math.cos(a) * 1.4, top[1] + math.sin(a) * 1.4, rng.uniform(3.9, 4.5))
+        m.limb((top[0], top[1], top[2] - 0.4), end, 0.14, "bark", radius_end=0.06)
+        clumps.append((*end[:2], end[2] + 0.3, rng.uniform(1.0, 1.25)))
+    for i in range(3):
+        a = rng.uniform(0, math.tau)
+        clumps.append((top[0] + math.cos(a) * 1.0, top[1] + math.sin(a) * 1.0,
+                       rng.uniform(4.6, 5.3), rng.uniform(0.8, 1.0)))
+    for i, (x, y, z, r) in enumerate(clumps):
+        mat = ("leaves", "leaves_dark", "leaves_light")[i % 3]
+        m.blob((x, y, z), r, mat, scale=(1.0, 1.0, 0.8), seed=i + 1)
+    _trunk_collider(col, 3.0)
+
+
+def _ipe(m: MeshBuilder, col: MeshBuilder | None, flower: str, seed: int) -> None:
+    rng = random.Random(seed)
+    top = _crooked_trunk(m, rng, 3.8, 0.22, "bark", 4, 0.25)
+    _roots(m, rng, 0.22, "bark", 4)
+    for i in range(4):
+        a = i * math.tau / 4 + rng.uniform(-0.3, 0.3)
+        end = (top[0] + math.cos(a) * 1.6, top[1] + math.sin(a) * 1.6, top[2] + rng.uniform(0.5, 1.0))
+        m.limb(top, end, 0.1, "bark", radius_end=0.04, segments=6)
+        m.blob((end[0], end[1], end[2] + 0.3), rng.uniform(0.9, 1.15), flower,
+               scale=(1.2, 1.2, 0.55), seed=seed + i)
+    m.blob((top[0], top[1], top[2] + 1.1), 1.3, flower, scale=(1.2, 1.2, 0.5), seed=seed + 9)
+    m.blob((top[0], top[1], top[2] + 0.5), 0.7, "leaves_light", scale=(1.3, 1.3, 0.5), seed=seed + 7)
+    _trunk_collider(col, 3.8)
+
+
+def tree_ipe(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    _ipe(m, col, "leaves_ipe", 23)
+
+
+def tree_ipe_pink(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    _ipe(m, col, "leaves_ipe_pink", 29)
+
+
+def tree_araucaria(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(31)
+    height = 9.0
+    m.cylinder((0.0, 0.0, 0.0), 0.28, height, "bark", radius_top=0.1, segments=10)
+    _roots(m, rng, 0.28, "bark", 4)
+    # Candelabra crown: whorls of upward-curving branches, longest at the top.
+    for level, (z, reach) in enumerate(((6.4, 1.6), (7.3, 2.1), (8.2, 2.5), (8.9, 1.4))):
+        count = 6 if level < 3 else 4
+        for i in range(count):
+            a = (i + 0.5 * level) * math.tau / count + rng.uniform(-0.2, 0.2)
+            mid = (math.cos(a) * reach * 0.6, math.sin(a) * reach * 0.6, z + 0.1)
+            tip = (math.cos(a) * reach, math.sin(a) * reach, z + 0.6)
+            m.limb((0.0, 0.0, z), mid, 0.07, "bark", radius_end=0.05, segments=5)
+            m.limb(mid, tip, 0.05, "bark", radius_end=0.03, segments=5)
+            m.blob((tip[0], tip[1], tip[2] + 0.15), 0.55, "leaves_dark",
+                   scale=(1.3, 1.3, 0.55), seed=level * 10 + i, subdivisions=1)
+    _trunk_collider(col, height)
+
+
+def tree_embauba(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(41)
+    # Pale trunk with darker rings at the nodes.
+    top = _crooked_trunk(m, rng, 6.0, 0.16, "bark_light", 6, 0.12, joint_mat="bark")
+    for i in range(4):
+        a = i * math.tau / 4 + rng.uniform(-0.3, 0.3)
+        end = (top[0] + math.cos(a) * 0.9, top[1] + math.sin(a) * 0.9, top[2] + 0.7)
+        m.limb((top[0], top[1], top[2] - 0.2), end, 0.06, "bark_light", radius_end=0.04, segments=6)
+        # Umbrella of large palmate leaves.
+        for j in range(5):
+            yaw = a + (j - 2) * 0.55
+            m.frond(end, yaw, 1.5, 0.9, "leaves_silver", rise=0.25, droop=0.8, steps=4)
+    _trunk_collider(col, 6.0)
+
+
+def tree_palm(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(53)
+    height, lean = 6.5, 1.2
+    point = (0.0, 0.0, 0.0)
+    pieces = 9
+    for i in range(1, pieces + 1):
+        t = i / pieces
+        nxt = (lean * t * t, 0.0, height * t)
+        r = 0.2 - 0.05 * t
+        m.limb(point, nxt, r * 1.12, "bark_palm", radius_end=r, segments=8)  # segment ridge
+        point = nxt
+    for i in range(10):
+        yaw = i * math.tau / 10 + rng.uniform(-0.15, 0.15)
+        m.frond(point, yaw, rng.uniform(2.3, 2.8), 0.7,
+                "leaves_light" if i % 2 else "leaves", rise=0.6, droop=1.8, steps=7)
+    m.sphere(point, 0.28, "bark_palm")
+    _trunk_collider(col, height)
+
+
+# Kept for compatibility: the classic broadleaf tree.
+tree = tree_broadleaf
+
+
+# --- undergrowth (visual only, no collision) ------------------------------------------
+
+
+def bush_a(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(61)
+    for i in range(4):
+        a = i * math.tau / 4
+        m.blob((math.cos(a) * 0.4, math.sin(a) * 0.4, rng.uniform(0.35, 0.5)),
+               rng.uniform(0.45, 0.6), ("leaves_dark", "leaves")[i % 2], scale=(1.0, 1.0, 0.8),
+               seed=i + 61)
+
+
+def bush_b(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(67)
+    for i in range(3):
+        a = i * math.tau / 3
+        m.blob((math.cos(a) * 0.3, math.sin(a) * 0.3, 0.55), rng.uniform(0.5, 0.65),
+               "leaves_light" if i else "herbs", scale=(1.0, 1.0, 1.1), seed=i + 67)
+    m.blob((0.0, 0.0, 1.0), 0.4, "leaves", seed=70)
+
+
+def fern(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(71)
+    for i in range(8):
+        yaw = i * math.tau / 8 + rng.uniform(-0.2, 0.2)
+        m.frond((0.0, 0.0, 0.05), yaw, rng.uniform(0.9, 1.2), 0.35, "herbs",
+                rise=0.7, droop=0.8, steps=5)
 
 
 def tree_stump(m: MeshBuilder, col: MeshBuilder | None) -> None:
@@ -119,7 +277,16 @@ PROPS = {
     "firewood_medium": (firewood_medium, True),
     "firewood_low": (firewood_low, True),
     "tree": (tree, True),
+    "tree_broadleaf": (tree_broadleaf, True),
+    "tree_ipe": (tree_ipe, True),
+    "tree_ipe_pink": (tree_ipe_pink, True),
+    "tree_araucaria": (tree_araucaria, True),
+    "tree_embauba": (tree_embauba, True),
+    "tree_palm": (tree_palm, True),
     "tree_stump": (tree_stump, True),
+    "bush_a": (bush_a, False),
+    "bush_b": (bush_b, False),
+    "fern": (fern, False),
 }
 
 

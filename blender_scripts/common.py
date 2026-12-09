@@ -14,16 +14,19 @@ from __future__ import annotations
 
 import json
 import math
+import zlib
 from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Matrix, Vector, noise
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = REPO_ROOT / "assets" / "models"
 
-# Whitebox palette: one flat colour per material (linear RGB).
+# Base colour of each material (linear RGB). material() turns it into a tiling texture
+# whose pattern comes from MATERIAL_PATTERN.
 PALETTE: dict[str, tuple[float, float, float]] = {
     "wall_plaster": (0.90, 0.85, 0.72),
     "wall_wood": (0.55, 0.38, 0.22),
@@ -45,12 +48,38 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "bread": (0.85, 0.60, 0.30),
     "herbs": (0.30, 0.60, 0.25),
     "leaves": (0.20, 0.45, 0.15),
-    "bark": (0.35, 0.22, 0.12),
+    "leaves_dark": (0.09, 0.27, 0.08),
+    "leaves_light": (0.36, 0.58, 0.18),
+    "leaves_ipe": (0.95, 0.75, 0.08),
+    "leaves_ipe_pink": (0.92, 0.42, 0.62),
+    "leaves_silver": (0.55, 0.66, 0.50),
+    "bark": (0.22, 0.14, 0.08),
+    "bark_light": (0.62, 0.58, 0.50),
+    "bark_palm": (0.45, 0.36, 0.26),
     "firewood": (0.55, 0.35, 0.18),
     "straw": (0.85, 0.75, 0.40),
     "fence": (0.50, 0.35, 0.20),
     "lamp_glow": (1.00, 0.85, 0.40),
 }
+
+# Texture pattern per material; anything missing uses "plain".
+MATERIAL_PATTERN: dict[str, str] = {
+    "wall_plaster": "plaster",
+    "wall_wood": "planks", "floor_wood": "planks", "furniture": "planks",
+    "fence": "planks", "firewood": "planks",
+    "roof_tile": "tiles",
+    "roof_thatch": "thatch", "straw": "thatch",
+    "brick": "bricks",
+    "floor_stone": "stones", "stone": "rock", "rock_dark": "rock",
+    "bark": "bark", "bark_light": "bark", "bark_palm": "bark",
+    "leaves": "leaves", "leaves_dark": "leaves", "leaves_light": "leaves",
+    "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
+    "herbs": "leaves",
+    "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster",
+}
+TEXTURE_SIZE = 256
+# World size covered by one texture tile (box-projected UVs, see MeshBuilder.to_object).
+TEXTURE_TILE_METRES = 1.5
 
 DOOR_BOTTOM, DOOR_TOP = 0.0, 2.1
 WINDOW_BOTTOM, WINDOW_TOP = 0.9, 1.8
@@ -61,6 +90,7 @@ def reset_scene() -> None:
 
 
 def material(name: str) -> bpy.types.Material:
+    """Material with a generated, packed albedo texture (exported into the .glb)."""
     mat = bpy.data.materials.get(name)
     if mat is not None:
         return mat
@@ -69,11 +99,145 @@ def material(name: str) -> bpy.types.Material:
     mat.diffuse_color = (*color, 1.0)
     if mat.node_tree is None:
         mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    nodes = mat.node_tree.nodes
+    bsdf = nodes.get("Principled BSDF")
     if bsdf is not None:
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.9
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = _texture_image(name, color)
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
+
+
+# --- procedural textures --------------------------------------------------------------
+
+
+def _tile_noise(rng: np.random.Generator, size: int, cells_u: int, cells_v: int) -> np.ndarray:
+    """Tiling value noise in [0, 1], shape (size, size) indexed [v, u]."""
+    grid = rng.random((cells_v, cells_u))
+    def axis(cells: int):
+        x = np.arange(size) * cells / size
+        i0 = np.floor(x).astype(int)
+        f = x - i0
+        f = f * f * (3.0 - 2.0 * f)
+        return i0 % cells, (i0 + 1) % cells, f
+    v0, v1, fv = axis(cells_v)
+    u0, u1, fu = axis(cells_u)
+    a = grid[v0][:, u0] * (1 - fu) + grid[v0][:, u1] * fu
+    b = grid[v1][:, u0] * (1 - fu) + grid[v1][:, u1] * fu
+    return a * (1 - fv[:, None]) + b * fv[:, None]
+
+
+def _fbm(rng: np.random.Generator, size: int, cells_u: int, cells_v: int,
+         octaves: int = 4) -> np.ndarray:
+    total = np.zeros((size, size))
+    weight, norm = 1.0, 0.0
+    for _ in range(octaves):
+        total += _tile_noise(rng, size, cells_u, cells_v) * weight
+        norm += weight
+        weight *= 0.5
+        cells_u, cells_v = cells_u * 2, cells_v * 2
+    return total / norm
+
+
+def _cells(size: int, rows: int, cols: int, stagger: float):
+    """Row/column index and in-cell coordinates (0..1) for a staggered grid."""
+    v = np.arange(size)[:, None] * rows / size
+    row = np.floor(v).astype(int)
+    u = np.arange(size)[None, :] * cols / size + (row % 2) * stagger
+    col = np.floor(u).astype(int) % cols
+    return row % rows, col, v - row, u - np.floor(u)
+
+
+def _jitter(rng: np.random.Generator, row, col, rows: int, cols: int,
+            amount: float, hue: float) -> np.ndarray:
+    """Per-cell brightness and slight per-channel tint, shape (size, size, 3)."""
+    value = 1.0 + (rng.random((rows, cols)) - 0.5) * 2.0 * amount
+    tint = 1.0 + (rng.random((rows, cols, 3)) - 0.5) * 2.0 * hue
+    return (value[..., None] * tint)[row, col]
+
+
+def _pattern(kind: str, rng: np.random.Generator, n: int):
+    """Returns (brightness (n, n), tint (n, n, 3) or None, accent mix (n, n) or None)."""
+    fine = _fbm(rng, n, 8, 8)
+    if kind == "planks":
+        rows = 8
+        row, _, fv, _ = _cells(n, rows, 1, 0.0)
+        grain = _fbm(rng, n, 2, 48, 3)
+        seam = np.clip(np.minimum(fv, 1 - fv) * 18.0, 0.0, 1.0)
+        bright = (0.82 + 0.3 * grain) * (0.55 + 0.45 * seam)
+        return bright, _jitter(rng, row, np.zeros_like(row), rows, 1, 0.12, 0.05), None
+    if kind in ("bricks", "stones"):
+        rows, cols = (10, 5) if kind == "bricks" else (5, 3)
+        row, col, fv, fu = _cells(n, rows, cols, 0.5)
+        edge = np.minimum(np.minimum(fv, 1 - fv) * rows, np.minimum(fu, 1 - fu) * cols)
+        mortar = np.clip(edge * (14.0 if kind == "bricks" else 7.0) - 0.4, 0.0, 1.0)
+        bright = (0.8 + 0.35 * fine) * (0.45 + 0.55 * mortar)
+        return bright, _jitter(rng, row, col, rows, cols, 0.14, 0.025), None
+    if kind == "rock":
+        # Natural rock: large mottling, branching cracks, warm lichen patches.
+        big = _fbm(rng, n, 3, 3)
+        cracks = np.clip(np.abs(_fbm(rng, n, 5, 5, 3) - 0.5) * 22.0, 0.0, 1.0)
+        bright = (0.7 + 0.5 * big) * (0.5 + 0.5 * cracks) * (0.9 + 0.2 * fine)
+        lichen = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 4.0, 0.0, 0.5)
+        return bright, None, lichen
+    if kind == "tiles":
+        rows, cols = 10, 8
+        row, col, fv, fu = _cells(n, rows, cols, 0.5)
+        curve = 0.75 + 0.25 * np.sin(fu * math.pi)
+        shadow = 0.6 + 0.4 * np.clip(fv * 6.0, 0.0, 1.0)
+        bright = curve * shadow * (0.85 + 0.25 * fine)
+        return bright, _jitter(rng, row, col, rows, cols, 0.12, 0.05), None
+    if kind == "thatch":
+        strands = _fbm(rng, n, 64, 3, 3)
+        row, _, fv, _ = _cells(n, 6, 1, 0.0)
+        bright = (0.65 + 0.55 * strands) * (0.7 + 0.3 * fv)
+        return bright, _jitter(rng, row, np.zeros_like(row), 6, 1, 0.06, 0.04), None
+    if kind == "bark":
+        streaks = _fbm(rng, n, 24, 2, 3)
+        bright = 0.6 + 0.6 * streaks * (0.7 + 0.3 * fine)
+        return bright, None, None
+    if kind == "leaves":
+        blotch = _fbm(rng, n, 6, 6)
+        speck = _tile_noise(rng, n, 48, 48)
+        accent = np.clip((blotch - 0.5) * 5.0, 0.0, 1.0)
+        bright = 0.75 + 0.35 * speck
+        return bright, None, accent
+    if kind == "plaster":
+        return 0.9 + 0.18 * _fbm(rng, n, 4, 4), None, None
+    return 0.94 + 0.12 * fine, None, None
+
+
+def _linear_to_srgb(c: np.ndarray) -> np.ndarray:
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
+
+
+def _texture_image(name: str, color) -> bpy.types.Image:
+    image = bpy.data.images.get(f"{name}_albedo")
+    if image is not None:
+        return image
+    n = TEXTURE_SIZE
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    kind = MATERIAL_PATTERN.get(name, "plain")
+    bright, tint, accent = _pattern(kind, rng, n)
+    base = np.array(color)
+    rgb = np.broadcast_to(base, (n, n, 3)).copy()
+    if accent is not None:
+        # Leaves: blend towards a lighter, yellower variant of the base colour.
+        light = np.clip(base * np.array([1.45, 1.3, 0.9]) + 0.03, 0.0, 1.0)
+        rgb = rgb * (1 - accent[..., None]) + light * accent[..., None]
+    rgb *= bright[..., None]
+    if tint is not None:
+        rgb *= tint
+    pixels = np.ones((n, n, 4), dtype=np.float32)
+    pixels[..., :3] = _linear_to_srgb(rgb)
+    image = bpy.data.images.new(f"{name}_albedo", n, n, alpha=False)
+    image.pixels.foreach_set(pixels.ravel())
+    image.file_format = "PNG"
+    image.pack()
+    return image
 
 
 def _faces_of(verts: list) -> set:
@@ -131,6 +295,45 @@ class MeshBuilder:
             self.bm, subdivisions=subdivisions, radius=radius, matrix=matrix)
         self._assign(_faces_of(result["verts"]), mat)
 
+    def blob(self, center, radius: float, mat: str, scale=(1.0, 1.0, 1.0),
+             roughness: float = 0.25, seed: float = 0.0, subdivisions: int = 2) -> None:
+        """Icosphere pushed in and out by smooth noise: an irregular leaf clump."""
+        matrix = Matrix.Diagonal(Vector(scale)).to_4x4()
+        result = bmesh.ops.create_icosphere(
+            self.bm, subdivisions=subdivisions, radius=radius, matrix=matrix)
+        offset = Vector((seed * 7.31, seed * 3.17, seed * 5.53))
+        for v in result["verts"]:
+            n = noise.noise(v.co * (2.2 / radius) + offset)
+            v.co = v.co * (1.0 + roughness * n) + Vector(center)
+        self._assign(_faces_of(result["verts"]), mat)
+
+    def limb(self, start, end, radius: float, mat: str, radius_end: float | None = None,
+             segments: int = 8) -> None:
+        """Tapered cylinder from `start` to `end`: branches, roots, curved trunks."""
+        a, b = Vector(start), Vector(end)
+        direction = b - a
+        rotation = Vector((0.0, 0.0, 1.0)).rotation_difference(direction.normalized())
+        matrix = Matrix.Translation((a + b) / 2.0) @ rotation.to_matrix().to_4x4()
+        result = bmesh.ops.create_cone(
+            self.bm, cap_ends=True, cap_tris=False, segments=segments, radius1=radius,
+            radius2=radius if radius_end is None else radius_end,
+            depth=direction.length, matrix=matrix)
+        self._assign(_faces_of(result["verts"]), mat)
+
+    def frond(self, base, yaw: float, length: float, width: float, mat: str,
+              rise: float = 0.3, droop: float = 0.9, steps: int = 6) -> None:
+        """Flat drooping leaf strip (rendered double-sided): palm and fern fronds."""
+        forward = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        side = Vector((-forward.y, forward.x, 0.0))
+        verts = []
+        for i in range(steps + 1):
+            t = i / steps
+            p = Vector(base) + forward * length * t + Vector((0.0, 0.0, rise * t - droop * t * t))
+            w = width * math.sin(math.pi * min(0.95, 0.15 + t)) * 0.5
+            verts += [p - side * w, p + side * w]
+        faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)]
+        self.polyhedron(verts, faces, mat)
+
     def polyhedron(self, verts, faces, mat: str) -> None:
         bm_verts = [self.bm.verts.new(v) for v in verts]
         new_faces = [self.bm.faces.new([bm_verts[i] for i in f]) for f in faces]
@@ -138,6 +341,7 @@ class MeshBuilder:
 
     def to_object(self, name: str) -> bpy.types.Object:
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+        self._box_project_uvs()
         mesh = bpy.data.meshes.new(name)
         self.bm.to_mesh(mesh)
         for mat in self.materials:
@@ -145,6 +349,19 @@ class MeshBuilder:
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         return obj
+
+
+    def _box_project_uvs(self) -> None:
+        """Each face takes the UVs of the axis plane it faces most: constant texel
+        density in metres on every model, without hand-made UVs."""
+        uv_layer = self.bm.loops.layers.uv.verify()
+        for face in self.bm.faces:
+            n = face.normal
+            axis = max(range(3), key=lambda i: abs(n[i]))
+            for loop in face.loops:
+                co = loop.vert.co
+                uv = {0: (co.y, co.z), 1: (co.x, co.z), 2: (co.x, co.y)}[axis]
+                loop[uv_layer].uv = (uv[0] / TEXTURE_TILE_METRES, uv[1] / TEXTURE_TILE_METRES)
 
 
 def add_empty(name: str, location, yaw_degrees: float = 0.0) -> bpy.types.Object:
@@ -186,6 +403,8 @@ def export_glb(path: Path) -> None:
         export_apply=True,
         export_yup=True,
         export_materials="EXPORT",
+        export_image_format="JPEG",
+        export_jpeg_quality=88,
         use_selection=False,
     )
     print(f"exported {path.relative_to(REPO_ROOT)}")

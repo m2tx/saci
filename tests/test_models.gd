@@ -10,8 +10,11 @@ const MESH_SUFFIXES: Array[String] = ["_roof", "_walls_ns", "_walls_ew", "_floor
 const BODY_SUFFIXES: Array[String] = ["_col", "_roof_col"]
 const STATIC_PROPS: Array[String] = [
 	"anvil", "bed", "firewood_full", "firewood_medium", "firewood_low", "tree", "tree_stump",
+	"tree_broadleaf", "tree_ipe", "tree_ipe_pink", "tree_araucaria", "tree_embauba", "tree_palm",
 ]
 const STEALABLE_PROPS: Array[String] = ["axe", "bread", "fruit_crate", "scale", "lantern"]
+## Undergrowth: visual only, no collision (like stealables, but never picked up).
+const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
 
 
 func test_buildings_have_required_nodes() -> void:
@@ -47,7 +50,7 @@ func test_buildings_metadata_matches_models() -> void:
 
 
 func test_props_import() -> void:
-	for prop: String in STATIC_PROPS + STEALABLE_PROPS:
+	for prop: String in STATIC_PROPS + STEALABLE_PROPS + DECOR_PROPS:
 		var root: Node = _instantiate("res://assets/models/props/%s.glb" % prop)
 		if root == null:
 			continue
@@ -57,7 +60,25 @@ func test_props_import() -> void:
 		if prop in STATIC_PROPS:
 			check(body is StaticBody3D, "%s: missing StaticBody3D %s_col" % [prop, prop])
 		else:
-			check(body == null, "%s: stealable prop must not have static collision" % prop)
+			check(body == null, "%s: stealable/decor prop must not have static collision" % prop)
+		root.free()
+
+
+func test_materials_are_textured() -> void:
+	var models: Array[String] = [
+		"res://assets/models/buildings/bakery.glb", "res://assets/models/buildings/cave.glb",
+		"res://assets/models/props/tree_broadleaf.glb", "res://assets/models/props/bush_a.glb",
+	]
+	for path: String in models:
+		var root: Node = _instantiate(path)
+		if root == null:
+			continue
+		for mesh_instance: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (mesh_instance as MeshInstance3D).mesh
+			for surface: int in mesh.get_surface_count():
+				var material: BaseMaterial3D = mesh.surface_get_material(surface) as BaseMaterial3D
+				check(material != null and material.albedo_texture != null,
+					"%s: %s surface %d has an albedo texture" % [path, mesh_instance.name, surface])
 		root.free()
 
 
@@ -65,7 +86,7 @@ func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:
 		expected.append("res://assets/models/buildings/%s.glb" % building)
-	for prop: String in STATIC_PROPS + STEALABLE_PROPS:
+	for prop: String in STATIC_PROPS + STEALABLE_PROPS + DECOR_PROPS:
 		expected.append("res://assets/models/props/%s.glb" % prop)
 	var found: Array[String] = _find_glb("res://assets/models")
 	found.sort()
