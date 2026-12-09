@@ -257,6 +257,9 @@ func test_game_scene_doors_emitters_and_guard_reach() -> void:
 	check_eq(doors.size(), expected_doors, "one InteractiveDoor per door opening")
 
 	var guard: GuardHearingZone = game.get_node(^"Sound/GuardHearingZone")
+	# Tiago sleeps at 06:00 and the post is deaf then; keep it listening for this test.
+	game.get_node(^"NPCs/Tiago/NPCBrain").responds_to_guard_alerts = false
+	guard.enabled = true
 	var center: Node3D = game.find_child("guard_post_spot_hearing_center", true, false)
 	check(guard.global_position.distance_to(center.global_position) < 0.01, "guard zone at the post")
 	var anvil: ContinuousNoiseEmitter = game.get_node(^"Sound/AnvilNoise")
