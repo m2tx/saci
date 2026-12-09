@@ -1,0 +1,28 @@
+{
+	// Needs the godot-tools extension (geequlim.godot-tools).
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Run game",
+			"type": "godot",
+			"request": "launch",
+			"project": "${workspaceFolder}",
+			"scene": "main"
+		},
+		{
+			"name": "Run current scene",
+			"type": "godot",
+			"request": "launch",
+			"project": "${workspaceFolder}",
+			"scene": "current"
+		},
+		{
+			"name": "Run game (visible collisions)",
+			"type": "godot",
+			"request": "launch",
+			"project": "${workspaceFolder}",
+			"scene": "main",
+			"debug_collisions": true
+		}
+	]
+}

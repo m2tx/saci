@@ -1,0 +1,50 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "make test",
+			"type": "shell",
+			"command": "make test",
+			"group": { "kind": "test", "isDefault": true },
+			"problemMatcher": []
+		},
+		{
+			"label": "make run",
+			"type": "shell",
+			"command": "make run",
+			"group": { "kind": "build", "isDefault": true },
+			"problemMatcher": []
+		},
+		{
+			"label": "make tour",
+			"type": "shell",
+			"command": "make tour",
+			"problemMatcher": []
+		},
+		{
+			"label": "make import",
+			"type": "shell",
+			"command": "make import",
+			"problemMatcher": []
+		},
+		{
+			"label": "make world",
+			"type": "shell",
+			"command": "make world",
+			"problemMatcher": []
+		},
+		{
+			"label": "make assets",
+			"type": "shell",
+			"command": "make assets && make import",
+			"problemMatcher": []
+		},
+		{
+			"label": "Open Godot editor",
+			"type": "shell",
+			"command": "godot --editor --path .",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
