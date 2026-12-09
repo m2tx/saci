@@ -9,6 +9,7 @@
 class_name SecuritySystem
 extends Node3D
 
+const GROUP: StringName = &"security_system"
 const ITEM_DATA_PATH: String = "res://assets/data/items/%s.tres"
 
 @export var heightened_threshold: float = 5.0
@@ -32,6 +33,7 @@ var guards: Array[Node3D] = []
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	TimeManager.time_advanced.connect(advance)
 	EventBus.item_stolen.connect(_on_item_stolen)
 	EventBus.rumor_spread.connect(_on_rumor_spread)
