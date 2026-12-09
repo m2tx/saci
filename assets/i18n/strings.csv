@@ -27,7 +27,7 @@ ITEM_BREAD,Pão
 ITEM_FRUIT_CRATE,Caixote de frutas
 ITEM_FRUIT_SCALE,Balança da quitanda
 ITEM_GUARD_LANTERN,Lanterna do vigia
-PROMPT_PICK_UP,Pegar
+PROMPT_PICK_UP,Pegar %s
 PROMPT_PEEK,Espiar pela janela
 PROMPT_OPEN_DOOR,Abrir porta
 PROMPT_CLOSE_DOOR,Fechar porta
@@ -36,3 +36,43 @@ NPC_CAPITAL_GUARD,Guarda da Capital
 ROLE_CAPITAL_GUARD,Guarda da Capital
 FOLK_SIGN_VANISHED_OBJECT,Dona Zulmira desconfia: coisas sumindo assim é coisa do Saci!
 FOLK_SIGN_NIGHT_WHISTLE,Dona Zulmira ouviu um assobio na noite... é o Saci rondando o vilarejo.
+HUD_CLOCK,Dia %d — %02d:%02d · %s
+HUD_FIREWOOD,Lenha: %d (%s)
+HUD_ALERT,Alerta: %s
+HUD_CARRYING,Carregando: %s
+HUD_HANDS_EMPTY,Mãos vazias
+HUD_SNEAKING,Furtivo
+HUD_PROMPT,[%s] %s
+HUD_HINTS,[%s] Fazer barulho   [%s] Andar furtivo   [%s] Trocar câmera
+FIREWOOD_FULL,cheio
+FIREWOOD_MEDIUM,médio
+FIREWOOD_LOW,baixo
+FIREWOOD_EMPTY,vazio
+ALERT_NORMAL,Normal
+ALERT_HEIGHTENED,Vigilância aumentada
+ALERT_CAPITAL_GUARDS,Guardas da Capital
+MSG_ITEM_MISSING,%s sumiu!
+MSG_MISSING_LUMBERJACK_AXE,O machado de Seu Bento sumiu!
+MSG_MISSING_BREAD,O pão da Dona Clara sumiu!
+MSG_MISSING_FRUIT_CRATE,O caixote de frutas do Seu Joaquim sumiu!
+MSG_MISSING_FRUIT_SCALE,A balança da quitanda sumiu!
+MSG_MISSING_GUARD_LANTERN,A lanterna do Vigia Tiago sumiu!
+MSG_ITEM_STASHED,Escondido na caverna: %s.
+MSG_ITEM_REPLACED,Mestre Otto fez uma reposição: %s.
+MSG_RUMOR,%s anda espalhando pela vila: “%s sumiu!”
+MSG_GUARDS_ARRIVED,Guardas da Capital chegaram ao vilarejo!
+MSG_GUARDS_LEFT,Os Guardas da Capital voltaram para a Capital.
+MSG_ALERT_HEIGHTENED,O vilarejo está desconfiado: vigilância aumentada.
+MSG_ALERT_NORMAL,O vilarejo se acalmou.
+MSG_CAVE_THREATENED,O lenhador está derrubando as árvores perto da caverna!
+MSG_CAVE_EXPOSED,As árvores caíram e a caverna ficou à vista!
+MSG_GAME_OVER_CAVE,A caverna do Saci foi descoberta!
+MSG_SPOTTED,%s viu o Saci!
+MSG_CAUGHT,%s pegou o Saci!
+MSG_GUARD_ALERTED,O vigia ouviu algo suspeito!
+MSG_WOKE_UP,%s acordou com o barulho.
+MSG_REST_DELAYED,%s dormiu mal e vai começar o dia atrasado.
+MSG_REST_FAILED,%s não pregou o olho e não vai trabalhar hoje.
+MSG_FIREWOOD_LOW,O estoque de lenha está baixo.
+MSG_FIREWOOD_EMPTY,Acabou a lenha do vilarejo!
+MSG_WOOD_CUT,%s voltou da mata com lenha.

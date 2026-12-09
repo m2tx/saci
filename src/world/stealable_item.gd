@@ -42,3 +42,7 @@ func interact(player: Node) -> void:
 
 func get_prompt_key() -> String:
 	return "PROMPT_PICK_UP"
+
+
+func get_prompt_args() -> Array:
+	return [UiText.item_name_in_sentence(item.id)] if item != null else [""]

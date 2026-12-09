@@ -32,3 +32,8 @@ func get_interact_duration(_player: Node) -> float:
 ## Translation key of the action shown to the player (pt-BR in strings.csv).
 func get_prompt_key() -> String:
 	return ""
+
+
+## Values for the prompt's placeholders (e.g. the item name in "Pegar %s"); empty = none.
+func get_prompt_args() -> Array:
+	return []
