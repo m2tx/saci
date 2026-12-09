@@ -112,14 +112,14 @@ MATERIAL_PATTERN: dict[str, str] = {
     "wall_log": "logs", "wall_taipa": "taipa",
     "wall_masonry": "masonry", "wall_base": "masonry",
     "roof_tile_dark": "tiles_moss",
-    "lake_bed": "stones", "mud": "taipa", "grass_bank": "leaves",
+    "lake_bed": "silt", "mud": "wet_earth", "grass_bank": "leaves",
     "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
     "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
     "thatch": 3.0, "bark": 3.0, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
-    "taipa": 2.5, "masonry": 5.0,
+    "taipa": 2.5, "masonry": 5.0, "silt": 1.5, "wet_earth": 2.0,
 }
 # Colour revealed where a pattern's accent mask is set (fallen plaster, chipped paint...).
 ACCENT_COLOR: dict[str, tuple[float, float, float]] = {
@@ -127,6 +127,8 @@ ACCENT_COLOR: dict[str, tuple[float, float, float]] = {
     "painted": (0.40, 0.27, 0.15),  # bare wood under the paint
     "taipa": (0.70, 0.58, 0.28),  # straw in the mud
     "tiles_moss": (0.12, 0.22, 0.06),  # moss
+    "silt": (0.07, 0.10, 0.04),  # algae film on the lake bed
+    "wet_earth": (0.36, 0.30, 0.20),  # dry, paler crust above the waterline
 }
 TEXTURE_SIZE = 512
 # World size covered by one texture tile (box-projected UVs, see MeshBuilder.to_object).
@@ -315,6 +317,22 @@ def _pattern(kind: str, rng: np.random.Generator, n: int):
         bulge = np.sqrt(np.clip(edge * 2.0, 0.0, 1.0))
         bright = (0.75 + 0.4 * fine) * (0.4 + 0.6 * mortar) * (0.85 + 0.15 * bulge)
         return bright, _jitter(rng, row % rows, col % cols, rows, cols, 0.18, 0.04), None
+    if kind == "silt":
+        # Lake bed: soft settled mud, no structure; a few half-buried pebbles and algae.
+        mottle = _fbm(rng, n, 3, 3)
+        pebbles = np.clip((_fbm(rng, n, 20, 20, 2) - 0.68) * 6.0, 0.0, 1.0)
+        bright = (0.8 + 0.35 * mottle) * (0.95 + 0.1 * fine) * (1.0 + 0.25 * pebbles)
+        algae = np.clip((_fbm(rng, n, 4, 4) - 0.55) * 3.0, 0.0, 0.6)
+        return bright, None, algae
+    if kind == "wet_earth":
+        # Bare muddy bank, like the village's dirt roads: lumps, darker wet hollows,
+        # scattered grit, paler dry crust in patches.
+        lumps = _fbm(rng, n, 6, 6)
+        hollows = np.clip((_fbm(rng, n, 3, 3) - 0.55) * 4.0, 0.0, 1.0)
+        grit = _tile_noise(rng, n, 64, 64)
+        bright = (0.75 + 0.45 * lumps) * (1.0 - 0.3 * hollows) * (0.9 + 0.2 * grit)
+        crust = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 3.0, 0.0, 0.5) * (1.0 - hollows)
+        return bright, None, crust
     if kind == "tiles_moss":
         bright, tint, _ = _pattern("tiles", rng, n)
         moss = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 4.0, 0.0, 0.7) * np.clip(bright - 0.5, 0.0, 1.0)
