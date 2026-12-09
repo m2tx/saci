@@ -591,3 +591,35 @@ Notes:
 - Tests: `test_models` covers the new props, the decor props without collision and that sample
   models have albedo textures; `test_main_world::test_cave_is_hidden_in_the_forest` checks no road
   passes the forest edge, ≥ 4 tree kinds, trees around the cave and the undergrowth.
+
+## Stage 11 — Sky & building identity
+GDD: §2 (pillar 2, day/night), §3 (map), §8.3 (buildings)
+- [x] Sky shows the sun's path by day (east → west), a moon with phases and stars by night, and
+      drifting clouds at all hours.
+- [x] Every house and shop has its own exterior: wall material/colour, plinth, painted barrado,
+      door/window frames and corner posts; relief textures have normal maps.
+Notes:
+- **Sky** (`assets/shaders/village_sky.gdshader`, `shader_type sky`): every uniform is pushed by
+  `DayNightCycle` (`sun_direction`, `moon_direction`, `daylight`, `twilight`, `moon_phase`,
+  `star_rotation`); it does not read LIGHTn. Clouds are FBM on a plane drifting with `TIME`
+  (real time, not game time); fewer octaves and no stars in `AT_CUBEMAP_PASS`. `Sky` uses
+  `PROCESS_MODE_REALTIME` with 256 radiance. `fog_sky_affect = 0` (fog used to wash out the sky).
+- **DayNightCycle**: static `sun_direction_for_hour`, `moon_direction_for_hour`, `moon_phase_at(day,
+  hour)` (continuous, 0 new / 0.5 full, `MOON_CYCLE_DAYS` = 8, full on night 2) and
+  `illumination_for_phase`. The sun leans north (southern hemisphere); a separate `Moon`
+  `DirectionalLight3D` crosses the sky 18h → 6h with energy by illumination and takes the shadow
+  when the sun is down; lights below the horizon are hidden. `apply_hour(hour, day = -1)` uses
+  `TimeManager.get_day()` when no day is given. Public `moon_phase` / `moon_illumination`.
+- **Textures** (`blender_scripts/common.py`): `TEXTURE_SIZE` = 512; patterns in `NORMAL_STRENGTH`
+  also write `<name>_normal` (Sobel of the brightness field, OpenGL convention) through a Normal Map
+  node, so the glTF has `normalTexture`. New patterns `plaster_wall`, `painted`, `logs`, `taipa`,
+  `masonry`, `tiles_moss`; `ACCENT_COLOR` gives the colour shown by a pattern's accent mask.
+- **Buildings** (`blender_scripts/generate_buildings.py`): `BUILDING_STYLE` sets `trim`, `barrado`,
+  `corners` and `base` per building (cave has none). `_wall` adds plinth/barrado on outer faces of
+  ground segments (cut at doors) and frames around doors/windows (never inside the opening; not on
+  entrances), all in the same `walls_ns`/`walls_ew` meshes, ≤ 4 cm proud (8 cm window sills).
+- When a building's material changes, Godot leaves the old extracted `*_albedo.jpg`: delete the
+  textures no `.glb` references anymore.
+- Tests: `test_main_world::test_day_night_lighting` covers the sun arc, the moon and its phases and
+  the sky shader parameters; `test_models::test_building_walls_have_identity` checks wall normal
+  maps and ≥ 5 distinct wall materials.
