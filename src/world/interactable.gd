@@ -24,6 +24,11 @@ func interact(_player: Node) -> void:
 	pass
 
 
+## Seconds the player is locked in the INTERACT state; negative = the player's default.
+func get_interact_duration(_player: Node) -> float:
+	return -1.0
+
+
 ## Translation key of the action shown to the player (pt-BR in strings.csv).
 func get_prompt_key() -> String:
 	return ""

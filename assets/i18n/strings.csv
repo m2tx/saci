@@ -29,3 +29,6 @@ ITEM_FRUIT_SCALE,Balança da quitanda
 ITEM_GUARD_LANTERN,Lanterna do vigia
 PROMPT_PICK_UP,Pegar
 PROMPT_PEEK,Espiar pela janela
+PROMPT_OPEN_DOOR,Abrir porta
+PROMPT_CLOSE_DOOR,Fechar porta
+PROMPT_FORCE_DOOR,Forçar porta

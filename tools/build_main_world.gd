@@ -24,6 +24,7 @@ const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
 const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
+const DOOR_SCRIPT: String = "res://src/world/interactive_door.gd"
 ## Outward direction of each wall in building-local Godot coordinates (front = -Z).
 const WALL_OUTWARD: Dictionary = {
 	"north": Vector3.FORWARD, "south": Vector3.BACK, "east": Vector3.RIGHT, "west": Vector3.LEFT,
@@ -142,6 +143,16 @@ func _save_wrapper(id: String, entry: Dictionary) -> void:
 		if opening["kind"] == "window":
 			_add_window_area(windows, building, opening)
 
+	# Door panels are built by InteractiveDoor at runtime; they sit on layer 4, so the
+	# layer-1 navmesh bake never sees them.
+	var doors: Node3D = Node3D.new()
+	doors.name = "Doors"
+	building.add_child(doors)
+	doors.owner = building
+	for opening: Dictionary in entry["openings"]:
+		if opening["kind"] == "door":
+			_add_door(doors, building, opening)
+
 	var packed: PackedScene = PackedScene.new()
 	packed.pack(building)
 	var path: String = "%s/%s.tscn" % [WRAPPER_DIR, id]
@@ -167,6 +178,19 @@ func _add_window_area(parent: Node3D, building: Node, opening: Dictionary) -> vo
 	shape.position = Vector3(0.0, 1.0 - area.position.y, 0.0)
 	area.add_child(shape)
 	shape.owner = building
+
+
+## InteractiveDoor at the bottom centre of the doorway; local -Z points outward.
+func _add_door(parent: Node3D, building: Node, opening: Dictionary) -> void:
+	var door: Area3D = _new_node(DOOR_SCRIPT)
+	door.name = "InteractiveDoor_" + String(opening["node"]).get_slice("_door_", 1)
+	var outward: Vector3 = WALL_OUTWARD[opening["wall"]]
+	door.position = _vec3(opening["position"]) + Vector3.UP * float(opening["bottom"])
+	door.basis = Basis.looking_at(outward)
+	door.set(&"width", float(opening["width"]))
+	door.set(&"height", float(opening["top"]) - float(opening["bottom"]))
+	parent.add_child(door)
+	door.owner = building
 
 
 # --- world layout -------------------------------------------------------------------

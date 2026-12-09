@@ -1,0 +1,211 @@
+## A door the Saci opens by hand (GDD §3, §4.1, §8.4 C). States CLOSED / OPEN / LOCKED.
+## The root is the Interactable area (both sides of the doorway); a Hinge node swings
+## a Panel (AnimatableBody3D on layer 4 `interactables`: it blocks the Saci but is not
+## part of the layer-1 navmesh). Opening emits `door_open` noise; sneaking cuts the radius
+## by 40 % and makes the interaction longer. A locked door can be forced: every attempt
+## is loud (`door_force`) and the lock gives after `force_attempts`.
+## Origin = bottom centre of the doorway, local -Z = outward (like the building markers).
+## Generated per door into the building wrappers by tools/build_main_world.gd.
+class_name InteractiveDoor
+extends Interactable
+
+enum State { CLOSED, OPEN, LOCKED }
+
+signal state_changed(state: State)
+
+const PANEL_THICKNESS: float = 0.06
+const PANEL_COLOR: Color = Color(0.42, 0.27, 0.14)
+
+@export var state: State = State.CLOSED
+@export var width: float = 1.0
+@export var height: float = 2.1
+@export var open_angle_degrees: float = 95.0
+@export var noise_radius: float = 12.0
+@export_range(0.0, 1.0) var noise_intensity: float = 0.6
+@export var close_noise_radius: float = 8.0
+@export_range(0.0, 1.0) var close_noise_intensity: float = 0.4
+@export var force_noise_radius: float = 16.0
+@export_range(0.0, 1.0) var force_noise_intensity: float = 0.9
+@export var force_attempts: int = 3
+## GDD §8.4 C: sneaking reduces the door noise radius by 40 %...
+@export_range(0.0, 1.0) var sneak_radius_reduction: float = 0.4
+## ...and takes longer.
+@export var open_duration: float = 0.5
+@export var sneak_duration_factor: float = 2.0
+
+var hinge: Node3D
+var panel: AnimatableBody3D
+var force_count: int = 0
+var _tween: Tween
+
+
+func _ready() -> void:
+	_build()
+	_apply_angle(open_angle_degrees if state == State.OPEN else 0.0)
+
+
+func is_open() -> bool:
+	return state == State.OPEN
+
+
+func can_interact(_player: Node) -> bool:
+	return true
+
+
+func interact(player: Node) -> void:
+	var sneaking: bool = _is_sneaking(player)
+	match state:
+		State.CLOSED:
+			open(sneaking, _side_of(player))
+		State.OPEN:
+			close(sneaking)
+		State.LOCKED:
+			force()
+
+
+func get_interact_duration(player: Node) -> float:
+	return get_duration(_is_sneaking(player))
+
+
+func get_prompt_key() -> String:
+	match state:
+		State.OPEN:
+			return "PROMPT_CLOSE_DOOR"
+		State.LOCKED:
+			return "PROMPT_FORCE_DOOR"
+		_:
+			return "PROMPT_OPEN_DOOR"
+
+
+func get_duration(sneaking: bool) -> float:
+	return open_duration * (sneak_duration_factor if sneaking else 1.0)
+
+
+func get_noise_radius(sneaking: bool) -> float:
+	return noise_radius * ((1.0 - sneak_radius_reduction) if sneaking else 1.0)
+
+
+## Opens away from `side` (-1 = player outside, +1 = inside). Returns false unless CLOSED.
+func open(sneaking: bool = false, side: float = -1.0) -> bool:
+	if state != State.CLOSED:
+		return false
+	_set_state(State.OPEN)
+	_emit_noise(get_noise_radius(sneaking), noise_intensity, &"door_open")
+	_swing(open_angle_degrees * (1.0 if side > 0.0 else -1.0), get_duration(sneaking))
+	return true
+
+
+func close(sneaking: bool = false) -> bool:
+	if state != State.OPEN:
+		return false
+	_set_state(State.CLOSED)
+	var factor: float = (1.0 - sneak_radius_reduction) if sneaking else 1.0
+	_emit_noise(close_noise_radius * factor, close_noise_intensity, &"door_close")
+	_swing(0.0, get_duration(sneaking))
+	return true
+
+
+## Silent; for NPCs locking up at night (Stage 6).
+func lock() -> bool:
+	if state != State.CLOSED:
+		return false
+	force_count = 0
+	_set_state(State.LOCKED)
+	return true
+
+
+func unlock() -> void:
+	if state == State.LOCKED:
+		_set_state(State.CLOSED)
+
+
+## One loud attempt at a locked door; returns true when the lock gives (door becomes CLOSED).
+func force() -> bool:
+	if state != State.LOCKED:
+		return false
+	force_count += 1
+	_emit_noise(force_noise_radius, force_noise_intensity, &"door_force")
+	if force_count >= force_attempts:
+		force_count = 0
+		_set_state(State.CLOSED)
+		return true
+	return false
+
+
+func _set_state(value: State) -> void:
+	state = value
+	state_changed.emit(state)
+
+
+func _emit_noise(radius: float, intensity: float, source_type: StringName) -> void:
+	var origin: Vector3 = global_position if is_inside_tree() else position
+	EventBus.noise_emitted.emit(origin + Vector3.UP * height * 0.5, radius, intensity, source_type)
+
+
+func _swing(angle_degrees: float, duration: float) -> void:
+	if _tween != null:
+		_tween.kill()
+	if hinge == null or not is_inside_tree() or duration <= 0.0:
+		_apply_angle(angle_degrees)
+		return
+	_tween = create_tween()
+	_tween.tween_property(hinge, ^"rotation_degrees:y", angle_degrees, duration) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _apply_angle(angle_degrees: float) -> void:
+	if hinge != null:
+		hinge.rotation_degrees.y = angle_degrees
+
+
+## -1 when the player stands outside (local -Z), +1 inside.
+func _side_of(player: Node) -> float:
+	var body: Node3D = player as Node3D
+	if body == null or not body.is_inside_tree() or not is_inside_tree():
+		return -1.0
+	return 1.0 if to_local(body.global_position).z > 0.0 else -1.0
+
+
+func _is_sneaking(player: Node) -> bool:
+	return player != null and player.has_method(&"is_sneaking") and player.call(&"is_sneaking")
+
+
+func _build() -> void:
+	if get_node_or_null(^"CollisionShape3D") == null:
+		var area_shape: CollisionShape3D = CollisionShape3D.new()
+		area_shape.name = "CollisionShape3D"
+		var area_box: BoxShape3D = BoxShape3D.new()
+		area_box.size = Vector3(width + 0.4, 2.0, 2.0)
+		area_shape.shape = area_box
+		area_shape.position = Vector3(0.0, 1.0, 0.0)
+		add_child(area_shape)
+	hinge = get_node_or_null(^"Hinge") as Node3D
+	if hinge != null:
+		panel = hinge.get_node_or_null(^"Panel") as AnimatableBody3D
+		return
+	hinge = Node3D.new()
+	hinge.name = "Hinge"
+	hinge.position = Vector3(-width / 2.0, 0.0, 0.0)
+	add_child(hinge)
+	panel = AnimatableBody3D.new()
+	panel.name = "Panel"
+	panel.collision_layer = LAYER_INTERACTABLES
+	panel.collision_mask = 0
+	var size: Vector3 = Vector3(maxf(width - 0.04, 0.1), maxf(height - 0.02, 0.1), PANEL_THICKNESS)
+	panel.position = Vector3(width / 2.0, size.y / 2.0, 0.0)
+	hinge.add_child(panel)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	shape.name = "CollisionShape3D"
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	panel.add_child(shape)
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = "Mesh"
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = PANEL_COLOR
+	mesh.material = material
+	mesh_instance.mesh = mesh
+	panel.add_child(mesh_instance)
