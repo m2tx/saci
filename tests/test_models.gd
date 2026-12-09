@@ -15,6 +15,9 @@ const STATIC_PROPS: Array[String] = [
 const STEALABLE_PROPS: Array[String] = ["axe", "bread", "fruit_crate", "scale", "lantern"]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
 const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
+## Landscape models (Stage 12): only the lake collides.
+const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
+const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
 
 
 func test_buildings_have_required_nodes() -> void:
@@ -123,12 +126,44 @@ func test_cave_is_a_mountain() -> void:
 	root.free()
 
 
+func test_scenery_models() -> void:
+	for mountain: String in SCENERY.slice(1):
+		var root: Node = _instantiate("res://assets/models/scenery/%s.glb" % mountain)
+		if root == null:
+			continue
+		var mesh: MeshInstance3D = root.find_child(mountain, true, false) as MeshInstance3D
+		check(mesh != null, "%s: missing MeshInstance3D" % mountain)
+		if mesh != null:
+			var size: Vector3 = mesh.get_aabb().size
+			check(size.x >= 80.0 and size.y >= 30.0, "%s is a large mountain (got %s)" % [mountain, size])
+		check(root.find_children("*", "StaticBody3D", true, false).is_empty(),
+			"%s is out of reach: no collision" % mountain)
+		root.free()
+	var lake: Node = _instantiate("res://assets/models/scenery/lake.glb")
+	if lake == null:
+		return
+	check(lake.find_child("lake_shore", true, false) is MeshInstance3D, "lake has its shore mesh")
+	var body: StaticBody3D = lake.find_child("lake_col", true, false) as StaticBody3D
+	check(body != null, "lake has the lake_col block")
+	if body != null:
+		var shape: Shape3D = (body.get_child(0) as CollisionShape3D).shape
+		check(shape.get_debug_mesh().get_aabb().size.y >= 2.0, "lake block is taller than a jump")
+	lake.free()
+	var scenery: Variant = JSON.parse_string(FileAccess.get_file_as_string(SCENERY_JSON))
+	check(scenery is Dictionary and scenery["lake"]["outline"].size() >= 16,
+		"scenery.json lists the lake outline")
+	check(scenery is Dictionary and float(scenery["lake"]["water_level"]) > 0.0,
+		"scenery.json gives the water level")
+
+
 func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:
 		expected.append("res://assets/models/buildings/%s.glb" % building)
 	for prop: String in STATIC_PROPS + STEALABLE_PROPS + DECOR_PROPS:
 		expected.append("res://assets/models/props/%s.glb" % prop)
+	for model: String in SCENERY:
+		expected.append("res://assets/models/scenery/%s.glb" % model)
 	var found: Array[String] = _find_glb("res://assets/models")
 	found.sort()
 	expected.sort()

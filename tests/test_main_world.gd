@@ -142,6 +142,128 @@ func test_cave_is_hidden_in_the_forest() -> void:
 	world.free()
 
 
+func test_village_is_ringed_by_forest() -> void:
+	var world: Node = _load_world()
+	var plaza: Vector3 = _marker_position(world, &"PlazaMarker")
+	var sectors: Array[int] = []
+	sectors.resize(16)
+	for tree: Node in world.get_node(^"Forest").get_children():
+		var offset: Vector3 = _global_position(tree) - plaza
+		sectors[int(fposmod(atan2(offset.x, offset.z), TAU) / TAU * 16.0) % 16] += 1
+	for i: int in sectors.size():
+		check(sectors[i] >= 5, "forest in every direction from the plaza (sector %d has %d trees)" % [i, sectors[i]])
+	world.free()
+
+
+func test_forest_thickens_toward_the_edge() -> void:
+	var world: Node = _load_world()
+	var bounds: Rect2 = _playable_rect(world)
+	var trunks: Array[Vector3] = []
+	for shape: Node in world.get_node(^"Thicket/ThicketTrunks").get_children():
+		trunks.append(_global_position(shape))
+	var near_wall: Array[Vector3] = trunks.filter(func(p: Vector3) -> bool: return _wall_distance(bounds, p) > -4.0)
+	var forest: Array[Vector3] = []
+	for tree: Node in world.get_node(^"Forest").get_children():
+		forest.append(_global_position(tree))
+	check(near_wall.size() > 500, "a thicket stands along the wall (got %d trunks)" % near_wall.size())
+	var forest_spacing: float = _mean_nearest(forest.slice(0, 200), forest)
+	var wall_spacing: float = _mean_nearest(near_wall.slice(0, 200), trunks)
+	check(wall_spacing < 1.6, "trunks crowd together at the wall (mean gap %.2f m)" % wall_spacing)
+	check(wall_spacing * 2.0 < forest_spacing,
+		"forest is much denser at the wall (%.2f m) than inside (%.2f m)" % [wall_spacing, forest_spacing])
+	# The builder runs headless: instances must be stored in the nodes, not in MultiMesh data.
+	var drawn: int = 0
+	for mmi: Node in world.get_node(^"Thicket").find_children("*", "MultiMeshInstance3D", true, false):
+		drawn += (mmi as ScatterMultiMesh).get_instance_count()
+	check(drawn > 10000, "the thicket and distant forest are drawn (%d instances)" % drawn)
+	check(world.get_node(^"Thicket/DistantForest").get_child_count() > 0, "forest goes on beyond the wall")
+	world.free()
+
+
+func test_player_cannot_leave_the_map() -> void:
+	var world: Node3D = _load_world() as Node3D
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.add_child(world)
+	await tree.physics_frame
+	await tree.physics_frame
+	var boundary: StaticBody3D = world.get_node(^"WorldBoundary")
+	check(boundary.collision_layer == 1, "the boundary is world_static")
+	var bounds: Rect2 = _playable_rect(world)
+	var ground: BoxShape3D = (world.get_node(^"Ground/CollisionShape3D") as CollisionShape3D).shape
+	var ground_center: Vector3 = (world.get_node(^"Ground") as Node3D).position
+	var ground_rect: Rect2 = Rect2(Vector2(ground_center.x, ground_center.z) - Vector2(ground.size.x, ground.size.z) / 2.0,
+		Vector2(ground.size.x, ground.size.z))
+	check(ground_rect.grow(-50.0).encloses(bounds), "the ground reaches well past the wall")
+	for shape: Node in boundary.get_children():
+		check(((shape as CollisionShape3D).shape as BoxShape3D).size.y >= 10.0, "%s is too high to jump" % shape.name)
+	# Rays at hip height from the plaza, ignoring everything but the wall.
+	var exclude: Array[RID] = []
+	for body: Node in world.find_children("*", "CollisionObject3D", true, false):
+		if body != boundary:
+			exclude.append((body as CollisionObject3D).get_rid())
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	var plaza: Vector3 = _marker_position(world, &"PlazaMarker") + Vector3.UP
+	var blocked: int = 0
+	for i: int in 32:
+		var direction: Vector3 = Vector3(sin(TAU * i / 32.0), 0, cos(TAU * i / 32.0))
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(plaza, plaza + direction * 600.0, 1, exclude)
+		var hit: Dictionary = space.intersect_ray(query)
+		if not hit.is_empty() and ground_rect.has_point(Vector2(hit["position"].x, hit["position"].z)):
+			blocked += 1
+	check_eq(blocked, 32, "the wall blocks every way out of the map")
+	world.queue_free()
+	await tree.process_frame
+
+
+func test_lake() -> void:
+	var world: Node = _load_world()
+	var lake: Node3D = world.get_node_or_null(^"Lake")
+	check(lake != null, "world has a lake")
+	if lake == null:
+		world.free()
+		return
+	var plaza: Vector3 = _marker_position(world, &"PlazaMarker")
+	check(lake.position.x < plaza.x - 15.0 and lake.position.z > plaza.z + 10.0, "the lake is south-west of the village")
+	var water: MeshInstance3D = lake.get_node(^"Water")
+	var shader: Shader = (water.material_override as ShaderMaterial).shader
+	check(shader.resource_path == "res://assets/shaders/lake_water.gdshader", "water uses the lake shader")
+	var block: StaticBody3D = lake.find_child("lake_col", true, false) as StaticBody3D
+	check(block != null and block.collision_layer == 1, "the lake blocks the Saci (lake_col on world_static)")
+	var outline: PackedVector2Array = _lake_outline(lake)
+	var in_lake: int = 0
+	for tree: Node in world.get_node(^"Forest").get_children() + world.get_node(^"Thicket/ThicketTrunks").get_children():
+		var p: Vector3 = _global_position(tree)
+		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), outline):
+			in_lake += 1
+	check_eq(in_lake, 0, "no tree stands in the lake")
+	var region: NavigationRegion3D = world.get_node(^"Navigation")
+	var map: RID = _create_nav_map(region.navigation_mesh)
+	await _wait_for_region_sync(map, plaza)
+	var centre: Vector3 = lake.position + Vector3.UP * 0.05
+	var closest: Vector3 = NavigationServer3D.map_get_closest_point(map, centre)
+	check(_flat_distance(closest, centre) > 3.0, "the lake is off the navmesh (closest point %s)" % closest)
+	check(closest.y < 1.0, "no navmesh island on top of the lake block")
+	for region_rid: RID in NavigationServer3D.map_get_regions(map):
+		NavigationServer3D.free_rid(region_rid)
+	NavigationServer3D.free_rid(map)
+	world.free()
+
+
+func test_distant_mountains() -> void:
+	var world: Node = _load_world()
+	var bounds: Rect2 = _playable_rect(world)
+	var mountains: Array[Node] = world.get_node(^"DistantMountains").get_children()
+	check(mountains.size() >= 6, "mountains close the horizon (got %d)" % mountains.size())
+	var quadrants: Dictionary = {}
+	var centre: Vector2 = bounds.get_center()
+	for mountain: Node in mountains:
+		var p: Vector3 = _global_position(mountain)
+		check(_wall_distance(bounds, p) > 100.0, "%s is far beyond the wall" % mountain.name)
+		quadrants[Vector2i(signi(int(p.x - centre.x)), signi(int(p.z - centre.y)))] = true
+	check(quadrants.size() == 4, "mountains on every side (quadrants %s)" % [quadrants.keys()])
+	world.free()
+
+
 func test_day_night_lighting() -> void:
 	var world: Node = _load_world()
 	var cycle: Node = world.get_node(^"DayNightCycle")
@@ -262,6 +384,50 @@ func _check_reachable(map: RID, from: Vector3, to: Vector3, label: String) -> vo
 	check(_flat_distance(goal, to) <= REACH_TOLERANCE, "%s: target off navmesh" % label)
 	var path: PackedVector3Array = NavigationServer3D.map_get_path(map, start, goal, true)
 	check(not path.is_empty() and path[-1].distance_to(goal) < 0.5, "%s: no path" % label)
+
+
+## Inner rectangle (x/z) enclosed by the four WorldBoundary boxes.
+func _playable_rect(world: Node) -> Rect2:
+	var faces: Dictionary = {}
+	for shape: CollisionShape3D in world.get_node(^"WorldBoundary").get_children():
+		var half: Vector3 = (shape.shape as BoxShape3D).size / 2.0
+		faces[shape.name] = shape.position
+		faces[String(shape.name) + "Half"] = half
+	var west: float = faces["West"].x + faces["WestHalf"].x
+	var east: float = faces["East"].x - faces["EastHalf"].x
+	var north: float = faces["North"].z + faces["NorthHalf"].z
+	var south: float = faces["South"].z - faces["SouthHalf"].z
+	return Rect2(west, north, east - west, south - north)
+
+
+## Signed distance from `p` to the rectangle's border, negative inside.
+func _wall_distance(rect: Rect2, p: Vector3) -> float:
+	var q: Vector2 = Vector2(absf(p.x - rect.get_center().x), absf(p.z - rect.get_center().y)) - rect.size / 2.0
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+
+
+## Mean distance from each of `samples` to its nearest other point in `points`.
+func _mean_nearest(samples: Array[Vector3], points: Array[Vector3]) -> float:
+	var total: float = 0.0
+	for p: Vector3 in samples:
+		var best: float = INF
+		for other: Vector3 in points:
+			var d: float = _flat_distance(p, other)
+			if d > 0.001 and d < best:
+				best = d
+		total += best
+	return total / maxf(1.0, samples.size())
+
+
+## The lake's waterline (scenery.json, lake-local x/z) in world x/z.
+func _lake_outline(lake: Node3D) -> PackedVector2Array:
+	var scenery: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://assets/models/scenery/scenery.json"))
+	var result: PackedVector2Array = PackedVector2Array()
+	for point: Array in scenery["lake"]["outline"]:
+		var world_point: Vector3 = _global_transform(lake) * Vector3(point[0], 0.0, point[1])
+		result.append(Vector2(world_point.x, world_point.z))
+	return result
 
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
