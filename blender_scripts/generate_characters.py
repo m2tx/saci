@@ -522,11 +522,22 @@ def build_saci_body(sk: SkinnedBuilder) -> None:
     sk.bind("foot")
 
 
-def _saci_leg(pose: dict, thigh: float, knee: float, toe: float = 0.0) -> None:
-    """Thigh forward and knee bend (negative) in degrees; the foot stays level, `toe` points it."""
+SACI_THIGH_LENGTH = SACI_HIP - SACI_KNEE
+SACI_SHIN_LENGTH = SACI_KNEE - SACI_ANKLE
+
+
+def _saci_leg(pose: dict, thigh: float, knee: float, toe: float = 0.0, lift: float = 0.0) -> None:
+    """Thigh forward and knee bend (negative) in degrees; the foot stays level, `toe` points it.
+
+    Also sets the hips' height: a bent leg is shorter, so the body drops by exactly that much
+    and the foot stays on the ground; `lift` raises the whole body off it (hops).
+    """
     pose["thigh"] = (thigh, 0.0, 0.0)
     pose["shin"] = (knee, 0.0, 0.0)
     pose["foot"] = (-(thigh + knee) - toe, 0.0, 0.0)
+    bent = (SACI_THIGH_LENGTH * math.cos(math.radians(thigh))
+            + SACI_SHIN_LENGTH * math.cos(math.radians(thigh + knee)))
+    pose[ROOT_OFFSET] = (0.0, 0.0, lift - (SACI_THIGH_LENGTH + SACI_SHIN_LENGTH - bent))
 
 
 def _saci_arms(pose: dict, swing: float = 4.0, spread: float = 8.0, forearm: float = 14.0,
@@ -545,9 +556,8 @@ def _saci_arms(pose: dict, swing: float = 4.0, spread: float = 8.0, forearm: flo
 def saci_idle_pose(t: float, carry: bool = False) -> dict:
     b = wave(t)
     pose = {"chest": (2.0 * b, 0.0, 0.0), "head": (3.0 + 2.0 * wave(t, 1, 0.3), 0.0, 7.0 * wave(t, 1, 0.15)),
-            "cap_tip": (8.0 * wave(t, 1, 0.4), 0.0, 6.0 * wave(t, 2)),
-            ROOT_OFFSET: (0.0, 0.0, -0.012 + 0.005 * b)}
-    _saci_leg(pose, 7.0, -14.0)
+            "cap_tip": (8.0 * wave(t, 1, 0.4), 0.0, 6.0 * wave(t, 2))}
+    _saci_leg(pose, 7.0 + 1.5 * b, -14.0 - 3.0 * b)
     _saci_arms(pose, carry=carry)
     return pose
 
@@ -557,9 +567,8 @@ def saci_hop_pose(t: float, carry: bool = False) -> dict:
     crouch = (1.0 - up) ** 2
     pose = {"spine": (-6.0 - 8.0 * crouch, 0.0, 0.0), "chest": (-2.0, 0.0, 0.0),
             "head": (8.0 + 6.0 * crouch, 0.0, 0.0),
-            "cap_tip": (16.0 * math.cos(2.0 * math.pi * t), 0.0, 0.0),
-            ROOT_OFFSET: (0.0, 0.0, 0.12 * up - 0.06 * (1.0 - up))}
-    _saci_leg(pose, 10.0 + 22.0 * crouch, -(8.0 + 44.0 * crouch), toe=14.0 * up)
+            "cap_tip": (16.0 * math.cos(2.0 * math.pi * t), 0.0, 0.0)}
+    _saci_leg(pose, 10.0 + 22.0 * crouch, -(8.0 + 44.0 * crouch), toe=14.0 * up, lift=0.12 * up)
     _saci_arms(pose, swing=-30.0 * math.cos(2.0 * math.pi * t), spread=12.0, forearm=20.0 + 12.0 * up,
                carry=carry)
     return pose
@@ -567,8 +576,7 @@ def saci_hop_pose(t: float, carry: bool = False) -> dict:
 
 def saci_sneak_idle_pose(t: float) -> dict:
     pose = {"spine": (-16.0, 0.0, 0.0), "chest": (1.5 * wave(t), 0.0, 0.0),
-            "head": (12.0, 0.0, 16.0 * wave(t)), "cap_tip": (10.0, 0.0, 5.0 * wave(t, 1, 0.2)),
-            ROOT_OFFSET: (0.0, 0.0, -0.13)}
+            "head": (12.0, 0.0, 16.0 * wave(t)), "cap_tip": (10.0, 0.0, 5.0 * wave(t, 1, 0.2))}
     _saci_leg(pose, 32.0, -56.0)
     _saci_arms(pose, swing=14.0, spread=14.0, forearm=46.0)
     return pose
@@ -578,17 +586,16 @@ def saci_sneak_hop_pose(t: float) -> dict:
     up = abs(math.sin(2.0 * math.pi * t))  # two small hops per cycle
     crouch = 1.0 - up
     pose = {"spine": (-18.0, 0.0, 0.0), "head": (13.0, 0.0, 0.0),
-            "cap_tip": (10.0 * math.cos(4.0 * math.pi * t) + 6.0, 0.0, 0.0),
-            ROOT_OFFSET: (0.0, 0.0, -0.13 + 0.05 * up)}
-    _saci_leg(pose, 26.0 + 10.0 * crouch, -(44.0 + 20.0 * crouch), toe=8.0 * up)
+            "cap_tip": (10.0 * math.cos(4.0 * math.pi * t) + 6.0, 0.0, 0.0)}
+    _saci_leg(pose, 26.0 + 10.0 * crouch, -(44.0 + 20.0 * crouch), toe=8.0 * up, lift=0.05 * up)
     _saci_arms(pose, swing=16.0 + 6.0 * up, spread=14.0, forearm=44.0)
     return pose
 
 
 def saci_jump_pose(t: float) -> dict:
     pose = {"spine": (-10.0 + 12.0 * t, 0.0, 0.0), "head": (6.0 - 10.0 * t, 0.0, 0.0),
-            "cap_tip": (-20.0 * t, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.06 + 0.08 * t)}
-    _saci_leg(pose, 22.0 - 30.0 * t, -(44.0 - 38.0 * t), toe=25.0 * t)
+            "cap_tip": (-20.0 * t, 0.0, 0.0)}
+    _saci_leg(pose, 22.0 - 30.0 * t, -(44.0 - 38.0 * t), toe=25.0 * t, lift=0.04 * t)
     _saci_arms(pose, swing=-30.0 + 120.0 * t, spread=12.0 + 10.0 * t, forearm=20.0)
     return pose
 
@@ -608,8 +615,7 @@ def saci_fall_pose(t: float) -> dict:
 def saci_land_pose(t: float) -> dict:
     crouch = math.sin(math.pi * min(t * 1.3, 1.0))
     pose = {"spine": (-4.0 - 14.0 * crouch, 0.0, 0.0), "head": (4.0 + 10.0 * crouch, 0.0, 0.0),
-            "cap_tip": (-10.0 + 30.0 * crouch, 0.0, 0.0),
-            ROOT_OFFSET: (0.0, 0.0, -0.012 - 0.1 * crouch)}
+            "cap_tip": (-10.0 + 30.0 * crouch, 0.0, 0.0)}
     _saci_leg(pose, 7.0 + 26.0 * crouch, -(14.0 + 44.0 * crouch))
     _saci_arms(pose, swing=4.0 - 12.0 * crouch, spread=8.0 + 20.0 * crouch, forearm=14.0 + 10.0 * crouch)
     return pose
@@ -618,8 +624,7 @@ def saci_land_pose(t: float) -> dict:
 def saci_interact_pose(t: float) -> dict:
     reach = math.sin(math.pi * t)
     pose = {"spine": (-12.0 * reach, 0.0, 0.0), "chest": (0.0, 0.0, 8.0 * reach),
-            "head": (-8.0 * reach, 0.0, 0.0), "cap_tip": (14.0 * reach, 0.0, 0.0),
-            ROOT_OFFSET: (0.0, 0.0, -0.012 - 0.03 * reach)}
+            "head": (-8.0 * reach, 0.0, 0.0), "cap_tip": (14.0 * reach, 0.0, 0.0)}
     _saci_leg(pose, 7.0 + 10.0 * reach, -(14.0 + 14.0 * reach))
     _saci_arms(pose)
     pose["upper_arm.R"] = (4.0 + 72.0 * reach, -8.0 * reach, 0.0)

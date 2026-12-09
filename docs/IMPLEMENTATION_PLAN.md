@@ -788,6 +788,10 @@ Notes:
   Hop speed scale = ground speed / `hop_clip_speed` (2.4 m/s).
 - `SaciController.get_body_meshes()` = every mesh under `Visual` except the carried item; first
   person hides those (shadows only), so the item stays visible in the hands.
+- Foot contact: `_saci_leg` sets the hips' height from the leg angles (a bent leg is shorter
+  by thigh·(1−cos) + shin·(1−cos)), so crouched poses keep the foot on the ground; hops pass
+  `lift`. Never hand-tune `root_offset` in a grounded Saci pose.
+  `test_models::test_saci_foot_stays_on_the_ground` checks the ankle in every clip.
 - Known gap: footstep noise still fires every `footstep_distance` (0.9 m), not on each hop's
   landing.
 - Tests: `test_models::test_character_models` (Saci included), `test_player::test_saci_animator_picks_clips`,

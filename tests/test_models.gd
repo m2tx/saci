@@ -210,6 +210,38 @@ func test_character_models() -> void:
 		root.free()
 
 
+func test_saci_foot_stays_on_the_ground() -> void:
+	# The ankle is 0.06 m up at rest with the foot level: below that the foot sinks into the
+	# floor. Clips where the foot never leaves the ground must also not float.
+	const REST_ANKLE: float = 0.06
+	const PLANTED: Array[StringName] = [&"idle", &"sneak_idle", &"land", &"interact", &"carry_idle"]
+	const ALL: Array[StringName] = [&"idle", &"hop", &"sneak_idle", &"sneak_hop", &"jump", &"land",
+		&"interact", &"carry_idle", &"carry_hop"]
+	var root: Node = _instantiate("res://assets/models/characters/saci.glb")
+	if root == null:
+		return
+	var skeleton: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	var player: AnimationPlayer = CharacterAnimator.find_player(root)
+	var foot: int = skeleton.find_bone("foot")
+	for clip: StringName in ALL:
+		player.play(clip)
+		var lowest: float = INF
+		var highest: float = -INF
+		for i: int in 16:
+			player.seek(player.get_animation(clip).length * i / 16.0, true)
+			var pose: Transform3D = skeleton.get_bone_pose(foot)
+			var bone: int = skeleton.get_bone_parent(foot)
+			while bone >= 0:
+				pose = skeleton.get_bone_pose(bone) * pose
+				bone = skeleton.get_bone_parent(bone)
+			lowest = minf(lowest, pose.origin.y)
+			highest = maxf(highest, pose.origin.y)
+		check(lowest > REST_ANKLE - 0.006, "saci %s: foot under the ground (ankle %.3f m)" % [clip, lowest])
+		if clip in PLANTED:
+			check(highest < REST_ANKLE + 0.006, "saci %s: foot floats (ankle %.3f m)" % [clip, highest])
+	root.free()
+
+
 func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:
