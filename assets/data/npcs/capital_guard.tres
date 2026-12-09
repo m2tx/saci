@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/capital_guard_routine.tres" id="1_routine"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_profile"]
+
+[resource]
+script = ExtResource("2_profile")
+id = &"capital_guard"
+display_name_key = "NPC_CAPITAL_GUARD"
+role_key = "ROLE_CAPITAL_GUARD"
+home_building = &"guard_post"
+routine = ExtResource("1_routine")
+color = Color(0.55, 0.08, 0.1, 1)

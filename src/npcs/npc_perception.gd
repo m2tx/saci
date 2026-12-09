@@ -20,6 +20,8 @@ const PLAYER_CHEST: float = 0.6
 @export var fov_degrees: float = 110.0
 ## Vision distance multiplier against a sneaking Saci.
 @export_range(0.0, 1.0) var sneak_factor: float = 0.6
+## Vision distance multiplier while the village is on alert (security level ≥ HEIGHTENED).
+@export var alert_factor: float = 1.25
 ## Continuous sight needed before the Saci is noticed (real seconds).
 @export var notice_seconds: float = 0.5
 @export_range(0.0, 1.0) var hearing_threshold: float = 0.15
@@ -50,7 +52,10 @@ func _physics_process(delta: float) -> void:
 
 
 func get_view_distance(sneaking: bool) -> float:
-	return view_distance_for(TimeManager.phase, sneaking)
+	var distance: float = view_distance_for(TimeManager.phase, sneaking)
+	if WorldState.security_alert_level >= WorldState.AlertLevel.HEIGHTENED:
+		distance *= alert_factor
+	return distance
 
 
 func view_distance_for(phase: int, sneaking: bool) -> float:
