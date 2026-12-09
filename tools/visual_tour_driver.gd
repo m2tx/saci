@@ -1,0 +1,251 @@
+## Runs the GDD §7 walkthrough for tools/visual_tour.gd (see there). Developer tool:
+## English output, not player-facing.
+extends Node
+
+const GAME_SCENE: String = "res://scenes/game.tscn"
+
+var out_dir: String = "user://tour"
+var game: Node3D
+var saci: SaciController
+var failed: int = 0
+
+
+func _ready() -> void:
+	var error: Error = DirAccess.make_dir_recursive_absolute(out_dir)
+	if error != OK:
+		push_error("cannot create %s: %s" % [out_dir, error_string(error)])
+	_run.call_deferred()
+
+
+func _run() -> void:
+	TimeManager.paused = true
+	game = (load(GAME_SCENE) as PackedScene).instantiate()
+	get_tree().root.add_child(game)
+	saci = game.get_node(^"Saci")
+	saci.input_enabled = false
+	for i: int in 240:
+		await get_tree().physics_frame
+		if _npcs().all(func(npc: Npc) -> bool: return npc.brain.started):
+			break
+	_check(_npcs().all(func(npc: Npc) -> bool: return npc.brain.started), "all NPCs started")
+
+	await _step_day_and_night()
+	await _step_camera_and_interiors()
+	await _step_window_peek()
+	await _step_doors_near_and_far()
+	await _step_sabotage()
+
+	print("TOUR DONE: %d failed; screenshots in %s" % [failed, ProjectSettings.globalize_path(out_dir)])
+	get_tree().quit(1 if failed > 0 else 0)
+
+
+# --- §7.1 firewood, day and night routines ---------------------------------------------
+
+
+func _step_day_and_night() -> void:
+	var plaza: Vector3 = _marker("PlazaMarker").global_position
+	await _set_hour(10.0)
+	await _place(plaza + Vector3(0, 0.1, 4))
+	_report_npcs("day 10:00")
+	print("  firewood %d, depot %s" % [WorldState.firewood_stock,
+		FirewoodDepot.PileState.keys()[(game.get_node(^"FirewoodDepot") as FirewoodDepot).pile_state]])
+	_check(_npc(&"joaquim").brain.state == NPCBrain.State.WORK, "day: Joaquim works at the fruit stand")
+	_check(_npc(&"otto").brain.state == NPCBrain.State.WORK, "day: Otto works at the anvil")
+	_check((game.get_node(^"Sound/AnvilNoise") as ContinuousNoiseEmitter).active, "day: anvil masking on")
+	await _shot("01_day_plaza")
+
+	await _set_hour(23.0)
+	_report_npcs("night 23:00")
+	var asleep: int = _npcs().filter(func(npc: Npc) -> bool: return npc.sleep.asleep).size()
+	_check(asleep >= 5, "night: most villagers asleep (%d)" % asleep)
+	_check(_npc(&"ze").brain.state == NPCBrain.State.WORK, "night: Zé runs the tavern")
+	_check(_npc(&"tiago").brain.state == NPCBrain.State.WORK, "night: Tiago on guard duty")
+	_check(not (game.get_node(^"Sound/AnvilNoise") as ContinuousNoiseEmitter).active, "night: anvil quiet")
+	await _shot("02_night_plaza")
+
+
+# --- §7.2 camera, interiors, cave ------------------------------------------------------
+
+
+func _step_camera_and_interiors() -> void:
+	await _set_hour(10.0)
+	var bakery: Building = game.find_child("Bakery", true, false) as Building
+	# Just inside the front door, looking into the room (the centre is a counter).
+	var door: Node3D = bakery.find_child("InteractiveDoor_0", true, false) as Node3D
+	await _place(door.global_position + door.global_basis.z * 1.5 + Vector3(0, 0.1, 0))
+	saci.camera_rig.yaw.global_rotation.y = door.global_rotation.y + PI
+	_check(bakery.get_interior_zone().is_player_inside(), "bakery: Saci inside")
+	_check(_hidden(bakery), "bakery, 3rd person: roof and E/W walls hidden")
+	await _shot("03_bakery_third_person")
+	saci.camera_rig.set_mode(CameraRig.Mode.FIRST_PERSON, false)
+	await _frames(5)
+	_check(not _hidden(bakery), "bakery, 1st person: normal view")
+	await _shot("04_bakery_first_person")
+	saci.camera_rig.set_mode(CameraRig.Mode.THIRD_PERSON, false)
+	await _frames(5)
+	_check(_hidden(bakery), "bakery, back to 3rd person: hidden again")
+
+	var cave: Building = game.find_child("Cave", true, false) as Building
+	await _place(_interior_point(cave))
+	_check(not _hidden(bakery), "bakery restored after leaving")
+	_check(_hidden(cave), "cave, 3rd person: top removed")
+	await _shot("05_cave_third_person")
+
+
+func _step_window_peek() -> void:
+	var tavern: Building = game.find_child("Tavern", true, false) as Building
+	var window: Interactable = tavern.find_child("WindowArea_0", true, false) as Interactable
+	# On the ground below the peek spot (the area node sits at the window's height).
+	await _place(Vector3(window.global_position.x, 0.1, window.global_position.z))
+	for i: int in 30:
+		await get_tree().physics_frame
+	_check(window.can_interact(saci), "tavern window: can peek")
+	window.interact(saci)
+	await _frames(20)
+	_check(saci.camera_rig.peek_window == window and saci.is_first_person(), "tavern window: peeking in 1st person")
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var to_inside: Vector3 = _interior_point(tavern) - camera.global_position
+	to_inside.y = 0.0
+	var forward: Vector3 = -camera.global_basis.z
+	print("  peek camera at %s looking %s; window at %s" % [camera.global_position, forward, window.global_position])
+	_check(forward.dot(to_inside.normalized()) > 0.5, "tavern window: the camera looks into the tavern")
+	_check(absf(camera.global_position.y - window.global_position.y) < 0.2, "tavern window: eye at window height")
+	await _shot("06_tavern_window_peek")
+	saci.camera_rig.end_peek()
+	saci.camera_rig.set_mode(CameraRig.Mode.THIRD_PERSON, false)
+	saci.camera_rig.yaw.rotation.y = 0.0  # default view: looking north
+
+
+func _step_doors_near_and_far() -> void:
+	await _set_hour(23.0)
+	var zone: GuardHearingZone = game.get_node(^"Sound/GuardHearingZone")
+	_check(zone.enabled, "guard post listening while Tiago is awake")
+	var near: InteractiveDoor = game.find_child("Tavern", true, false).find_child("InteractiveDoor_0", true, false)
+	var far: InteractiveDoor = game.find_child("LumberjackHouse", true, false).find_child("InteractiveDoor_0", true, false)
+	await _place(near.global_position - near.global_basis.z * 1.2)
+	near.open(false, -1.0)
+	await _frames(30)
+	_check(near.is_open(), "tavern door opens")
+	_check(zone.alert_mode, "tavern door (near the guard post): guard alerted")
+	await _shot("07_tavern_door_open")
+	zone.advance(zone.alert_minutes + 1.0)
+	_check(not zone.alert_mode, "guard alert times out")
+	await _place(far.global_position - far.global_basis.z * 1.2)
+	far.open(true, -1.0)
+	await _frames(30)
+	_check(far.is_open(), "lumberjack door opens")
+	_check(not zone.alert_mode, "lumberjack door (far from the guard post): no alert")
+	await _shot("08_lumberjack_door_open")
+
+
+# --- §7.3 sabotage: sleep and theft ----------------------------------------------------
+
+
+func _step_sabotage() -> void:
+	var bento: Npc = _npc(&"bento")
+	await _set_hour(21.5)
+	_check(bento.sleep.asleep, "Bento asleep at 21:30 (depth %.2f)" % bento.sleep.sleep_depth)
+	await _place(bento.global_position + Vector3(0.6, 0.1, 0.0))
+	var woken: Array = []
+	var record: Callable = func(npc_id: StringName, _cause: StringName) -> void: woken.append(npc_id)
+	EventBus.npc_woke_up.connect(record)
+	saci.make_noise()
+	EventBus.npc_woke_up.disconnect(record)
+	_check(woken.has(&"bento"), "knock next to Bento's bed wakes him (rest %.1f)" % bento.sleep.rest_quality)
+	await _shot("09_bento_woken")
+
+	await _set_hour(10.0)
+	var bread: StealableItem = game.get_node(^"Items/Bread")
+	await _place(bread.global_position + Vector3(0, 0.1, 0))
+	bread.interact(saci)
+	_check(saci.carry.is_carrying(), "bread picked up")
+	var crate: StealableItem = game.get_node(^"Items/FruitCrate")
+	_check(not crate.can_interact(saci), "second item refused while carrying")
+	await _shot("10_carrying_bread")
+	var zone: Node3D = game.get_node(^"CaveDropZone")
+	await _place(zone.global_position + Vector3(0, 0.1, 0))
+	await _frames(10)
+	_check(WorldState.is_item_stolen(&"bread"), "bread stashed in the cave")
+	print("  attention %.1f, alert level %d" % [
+		(game.get_node(^"Systems/SecuritySystem") as SecuritySystem).attention, WorldState.security_alert_level])
+	await _shot("11_cave_stash")
+
+
+# --- helpers ---------------------------------------------------------------------------
+
+
+func _check(condition: bool, label: String) -> void:
+	print("%s %s" % ["PASS" if condition else "FAIL", label])
+	if not condition:
+		failed += 1
+
+
+func _npcs() -> Array[Npc]:
+	var result: Array[Npc] = []
+	for node: Node in get_tree().get_nodes_in_group(Npc.GROUP):
+		result.append(node as Npc)
+	return result
+
+
+func _npc(id: StringName) -> Npc:
+	for npc: Npc in _npcs():
+		if npc.npc_id == id:
+			return npc
+	return null
+
+
+func _marker(marker_name: String) -> Node3D:
+	return game.find_child(marker_name, true, false) as Node3D
+
+
+func _report_npcs(label: String) -> void:
+	print("  NPCs at %s:" % label)
+	for npc: Npc in _npcs():
+		print("    %-8s %-11s %s%s" % [npc.npc_id, NPCBrain.State.keys()[npc.brain.state],
+			npc.brain.target_marker, " (asleep)" if npc.sleep.asleep else ""])
+
+
+## Skips to `hour` and drops walking NPCs at their destinations.
+func _set_hour(hour: float) -> void:
+	TimeManager.skip_to_hour(hour)
+	for attempt: int in 60:
+		var walking: Array[Npc] = _npcs().filter(func(npc: Npc) -> bool: return npc.moving)
+		if walking.is_empty():
+			break
+		for npc: Npc in walking:
+			npc.global_position = npc.floor_point(npc.agent.target_position)
+		await get_tree().physics_frame
+
+
+func _place(point: Vector3) -> void:
+	saci.global_position = point
+	saci.velocity = Vector3.ZERO
+	for i: int in 8:
+		await get_tree().physics_frame
+
+
+func _interior_point(building: Building) -> Vector3:
+	var shape: CollisionShape3D = building.get_interior_zone().get_node(^"CollisionShape3D")
+	var point: Vector3 = shape.global_position
+	return Vector3(point.x, 0.2, point.z)
+
+
+func _hidden(building: Building) -> bool:
+	return building.get_hideable_meshes().all(func(mesh: MeshInstance3D) -> bool:
+		return mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await get_tree().process_frame
+
+
+func _shot(shot_name: String) -> void:
+	await _frames(12)
+	if DisplayServer.get_name() == "headless":
+		print("  (headless: no screenshot %s)" % shot_name)
+		return
+	var path: String = out_dir.path_join(shot_name + ".png")
+	var error: Error = get_viewport().get_texture().get_image().save_png(path)
+	if error != OK:
+		push_error("cannot save %s: %s" % [path, error_string(error)])

@@ -1,9 +1,12 @@
 GODOT   ?= godot
 BLENDER ?= blender
+SHELL   := /bin/bash
+TEST_LOG := .godot/test.log
+TOUR_OUT ?= $(CURDIR)/.godot/tour
 
 BLENDER_SCRIPTS := $(wildcard blender_scripts/generate_*.py)
 
-.PHONY: assets import world test run clean
+.PHONY: assets import world test tour run clean
 
 ## Generate .glb models from the Blender scripts into assets/models/.
 assets:
@@ -20,9 +23,16 @@ import:
 world: import
 	$(GODOT) --headless --path . --script res://tools/build_main_world.gd
 
-## Parse-check every script and run all headless tests.
+## Parse-check every script and run all headless tests; engine or script errors printed
+## while the tests run (e.g. a runtime SCRIPT ERROR in a scene) also fail the target.
 test: import
-	$(GODOT) --headless --path . --script res://tests/run_tests.gd
+	@set -o pipefail; $(GODOT) --headless --path . --script res://tests/run_tests.gd 2>&1 | tee $(TEST_LOG)
+	@if grep -qE "SCRIPT ERROR|^ERROR:|USER ERROR" $(TEST_LOG); then \
+		echo "Engine errors were printed during the tests (see $(TEST_LOG))."; exit 1; fi
+
+## Windowed GDD §7 walkthrough: prints PASS/FAIL checks, saves screenshots to TOUR_OUT.
+tour: import
+	$(GODOT) --path . --resolution 1280x720 --script res://tools/visual_tour.gd -- --out=$(TOUR_OUT)
 
 ## Launch the game.
 run:
