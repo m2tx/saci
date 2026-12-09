@@ -82,6 +82,31 @@ func test_materials_are_textured() -> void:
 		root.free()
 
 
+## Stage 11: walls have relief (normal maps) and the buildings do not all share one look.
+func test_building_walls_have_identity() -> void:
+	var wall_materials: Dictionary[String, bool] = {}
+	for building: String in BUILDINGS:
+		var root: Node = _instantiate("res://assets/models/buildings/%s.glb" % building)
+		if root == null:
+			continue
+		var walls: MeshInstance3D = root.find_child(building + "_walls_ns", true, false) as MeshInstance3D
+		check(walls != null, "%s: has north/south walls" % building)
+		if walls != null:
+			for surface: int in walls.mesh.get_surface_count():
+				var material: BaseMaterial3D = walls.mesh.surface_get_material(surface) as BaseMaterial3D
+				if material == null:
+					continue
+				check(material.normal_enabled and material.normal_texture != null,
+					"%s: wall material %s has a normal map" % [building, material.resource_name])
+				var mat_name: String = material.resource_name
+				if (mat_name.begins_with("plaster_") or mat_name.begins_with("wall_")) \
+						and mat_name != "wall_base":
+					wall_materials[mat_name] = true
+		root.free()
+	check(wall_materials.size() >= 5,
+		"buildings use varied wall materials (got %s)" % [wall_materials.keys()])
+
+
 func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:

@@ -33,6 +33,28 @@ from common import (DOOR_BOTTOM, DOOR_TOP, WINDOW_BOTTOM, WINDOW_TOP,  # noqa: E
 
 OUTPUT_DIR = common.MODELS_DIR / "buildings"
 WALL_YAW = {"north": 0.0, "south": 180.0, "east": -90.0, "west": 90.0}
+# Which way each wall's outer face points, along the wall's fixed axis.
+WALL_OUTWARD = {"north": 1.0, "south": -1.0, "east": 1.0, "west": -1.0}
+
+# Exterior details per building (Stage 11). `trim`: door/window frames (None: no frames);
+# `barrado`: painted lower band of plaster walls; `corners`: trim posts at the corners;
+# `base`: plinth along the bottom of the walls.
+BUILDING_STYLE: dict[str, dict] = {
+    "firewood_depot": {"trim": None, "barrado": None, "corners": False, "base": "wall_base"},
+    "lumberjack_house": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base"},
+    "bakery": {"trim": "trim_white", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
+    "fruit_stand": {"trim": "trim_white", "barrado": None, "corners": False, "base": "wall_base"},
+    "guard_post": {"trim": "trim_red", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
+    "smithy": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base"},
+    "healer_house": {"trim": "trim_green", "barrado": "barrado_green", "corners": True,
+                     "base": "wall_base"},
+    "farm": {"trim": "trim_blue", "barrado": None, "corners": False, "base": "wall_base"},
+    "tavern": {"trim": "trim_blue", "barrado": "barrado_blue", "corners": True, "base": "wall_base"},
+}
+PLINTH_TOP, PLINTH_OUT = 0.4, 0.03
+BARRADO_TOP, BARRADO_OUT = 1.0, 0.015
+FRAME_WIDTH, FRAME_OUT = 0.1, 0.04
+CORNER_SIZE = 0.24
 
 
 def to_godot(v) -> list[float]:
@@ -69,6 +91,7 @@ class Building:
         self.interior: dict | None = None
         self.footprint: tuple[float, float] = (0.0, 0.0)
         self.wall_height = 0.0
+        self.style = BUILDING_STYLE.get(name, {})
 
     # --- structure -------------------------------------------------------
 
@@ -89,6 +112,14 @@ class Building:
                 continue
             absolute = [(k, origin + c, wd, b, tp) for (k, c, wd, b, tp) in openings]
             self._wall(builder, side, axis, fixed, a0, a1, h, t, absolute, wall_mat)
+        if self.style.get("corners") and self.style.get("trim"):
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    if ("east" if sx > 0 else "west") in skip or ("north" if sy > 0 else "south") in skip:
+                        continue
+                    centre = (cx + sx * (hw - CORNER_SIZE / 2 + 0.02),
+                              cy + sy * (hd - CORNER_SIZE / 2 + 0.02), h / 2.0)
+                    self.walls_ns.box(centre, (CORNER_SIZE, CORNER_SIZE, h), self.style["trim"])
         self.floor.box_minmax((cx - hw, cy - hd, -0.2), (cx + hw, cy + hd, 0.05), floor_mat)
         self.interior = {
             "center": to_godot((cx, cy, h / 2.0)),
@@ -107,6 +138,7 @@ class Building:
             spans.append((lo, hi, bottom, top))
             self._record_opening(kind, side, axis, fixed, c, width, bottom, top)
         points = sorted(cuts)
+        face = fixed + WALL_OUTWARD[side] * t / 2.0
         for p, q in zip(points, points[1:]):
             mid = (p + q) / 2.0
             span = next((s for s in spans if s[0] < mid < s[1]), None)
@@ -114,10 +146,60 @@ class Building:
             for z0, z1 in ranges:
                 if z1 - z0 < 1e-3:
                     continue
-                if axis == "x":
-                    builder.box_minmax((p, fixed - t / 2, z0), (q, fixed + t / 2, z1), mat)
-                else:
-                    builder.box_minmax((fixed - t / 2, p, z0), (fixed + t / 2, q, z1), mat)
+                self._slab(builder, axis, p, q, fixed - t / 2, fixed + t / 2, z0, z1, mat)
+                if z0 < 1e-3:
+                    self._wall_bands(builder, side, axis, face, p, q, a0, a1, t, z1)
+        trim = self.style.get("trim")
+        if trim:
+            for kind, c, width, bottom, top in openings:
+                if kind != "entrance":
+                    self._frame(builder, side, axis, face, c, width, bottom, top, a0, a1, h, trim)
+
+    @staticmethod
+    def _slab(builder: MeshBuilder, axis: str, p: float, q: float, f0: float, f1: float,
+              z0: float, z1: float, mat: str) -> None:
+        """Box spanning p..q along the wall and f0..f1 across it (any order)."""
+        f0, f1 = min(f0, f1), max(f0, f1)
+        if axis == "x":
+            builder.box_minmax((p, f0, z0), (q, f1, z1), mat)
+        else:
+            builder.box_minmax((f0, p, z0), (f1, q, z1), mat)
+
+    def _wall_bands(self, builder: MeshBuilder, side: str, axis: str, face: float,
+                    p: float, q: float, a0: float, a1: float, t: float, z1: float) -> None:
+        """Plinth and painted barrado on the outer face of a wall segment touching the ground.
+        East/west walls stop short of the corners, so their bands extend round them."""
+        out = WALL_OUTWARD[side]
+        corner = t if axis == "y" else 0.0
+        base, barrado = self.style.get("base"), self.style.get("barrado")
+        for mat, top, depth in ((base, PLINTH_TOP, PLINTH_OUT), (barrado, BARRADO_TOP, BARRADO_OUT)):
+            if not mat:
+                continue
+            bottom = 0.0 if mat == base else PLINTH_TOP
+            if z1 <= bottom + 1e-3:
+                continue
+            lo = p - (corner + depth if abs(p - a0) < 1e-6 else 0.0)
+            hi = q + (corner + depth if abs(q - a1) < 1e-6 else 0.0)
+            self._slab(builder, axis, lo, hi, face - out * 0.01, face + out * depth,
+                       bottom, min(top, z1), mat)
+
+    def _frame(self, builder: MeshBuilder, side: str, axis: str, face: float, c: float,
+               width: float, bottom: float, top: float, a0: float, a1: float, h: float,
+               mat: str) -> None:
+        """Jambs, lintel and (windows) a sill around an opening, never inside it."""
+        out = WALL_OUTWARD[side]
+        f0, f1 = face - out * 0.01, face + out * FRAME_OUT
+        lo, hi = c - width / 2.0, c + width / 2.0
+        outer_lo, outer_hi = max(lo - FRAME_WIDTH, a0), min(hi + FRAME_WIDTH, a1)
+        lintel_top = min(top + FRAME_WIDTH, h)
+        self._slab(builder, axis, outer_lo, lo, f0, f1, bottom, lintel_top, mat)
+        self._slab(builder, axis, hi, outer_hi, f0, f1, bottom, lintel_top, mat)
+        if lintel_top > top + 1e-3:
+            self._slab(builder, axis, outer_lo, outer_hi, f0, f1, top, lintel_top, mat)
+        if bottom > 0.05:
+            sill_lo, sill_hi = max(outer_lo - 0.05, a0), min(outer_hi + 0.05, a1)
+            self._slab(builder, axis, sill_lo, sill_hi, f0, face + out * FRAME_OUT * 2,
+                       bottom - 0.06, bottom, mat)
 
     def _record_opening(self, kind, side, axis, fixed, c, width, bottom, top) -> None:
         index = self.counters.get(kind, 0)
@@ -245,7 +327,7 @@ def build_firewood_depot(b: Building) -> None:
 def build_lumberjack_house(b: Building) -> None:
     w, d, h = 6.0, 5.0, 2.8
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_wood", floor_mat="floor_wood",
+    b.shell(w, d, h, wall_mat="wall_log", floor_mat="floor_wood",
             north=[door(-1.2), window(1.3)], east=[window(0.0)], south=[window(0.5)])
     b.gable_roof(w, d, h, 1.4, "roof_thatch")
     b.bed(-2.2, -1.3)
@@ -263,7 +345,7 @@ def build_lumberjack_house(b: Building) -> None:
 def build_bakery(b: Building) -> None:
     w, d, h = 9.0, 7.0, 3.0
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_plaster", floor_mat="floor_stone",
+    b.shell(w, d, h, wall_mat="plaster_ochre", floor_mat="floor_stone",
             north=[door(-2.5), window(0.5, 1.4), window(2.8, 1.4)],
             east=[door(-1.5), window(1.5)], west=[window(0.0)], south=[window(0.0)])
     b.gable_roof(w, d, h, 1.6, "roof_tile")
@@ -289,7 +371,7 @@ def build_bakery(b: Building) -> None:
 def build_fruit_stand(b: Building) -> None:
     w, d_room, h = 6.0, 4.0, 2.6
     b.footprint = (w, 8.0)
-    b.shell(w, d_room, h, cy=-2.0, wall_mat="wall_wood", floor_mat="floor_wood",
+    b.shell(w, d_room, h, cy=-2.0, wall_mat="wall_wood_green", floor_mat="floor_wood",
             north=[door(-1.5)], west=[window(0.0)])
     b.gable_roof(w, d_room, h, 1.2, "roof_tile", cy=-2.0)
     # Open stall in front of the room: awning, posts, tables with fruit.
@@ -316,7 +398,7 @@ def build_fruit_stand(b: Building) -> None:
 def build_guard_post(b: Building) -> None:
     w, d, h = 3.0, 3.0, 2.6
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_wood", floor_mat="floor_wood",
+    b.shell(w, d, h, wall_mat="plaster_white", floor_mat="floor_wood",
             north=[entrance(0.0, 2.0, 2.0, bottom=1.0)], east=[door(0.0, 0.9)],
             west=[window(0.0, 0.8)])
     b.gable_roof(w, d, h, 0.9, "roof_tile")
@@ -331,10 +413,10 @@ def build_guard_post(b: Building) -> None:
 def build_smithy(b: Building) -> None:
     w, d, h = 10.0, 7.0, 3.2
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="stone", floor_mat="floor_stone",
+    b.shell(w, d, h, wall_mat="wall_masonry", floor_mat="floor_stone",
             north=[entrance(-1.5, 3.5, 2.6), window(3.2)],
             west=[door(-1.8)], east=[window(-1.8)], south=[window(-2.5)])
-    b.gable_roof(w, d, h, 1.6, "roof_tile")
+    b.gable_roof(w, d, h, 1.6, "roof_tile_dark")
     b.roof.box((-3.4, 1.6, h + 1.2), (0.7, 0.7, 2.8), "brick")  # forge chimney
     b.half_wall((-4.6, -0.6, 0.05), (1.0, -0.4, 1.4), "stone")
     b.floor.box((-3.4, 1.6, 0.45), (1.6, 1.2, 0.9), "brick")  # forge
@@ -356,7 +438,7 @@ def build_smithy(b: Building) -> None:
 def build_healer_house(b: Building) -> None:
     w, d, h = 6.0, 6.0, 2.7
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_plaster", floor_mat="floor_wood",
+    b.shell(w, d, h, wall_mat="plaster_pink", floor_mat="floor_wood",
             north=[door(0.8), window(-1.4)], east=[window(0.5)], west=[window(-0.5)],
             south=[door(0.0, 0.9)])
     b.gable_roof(w, d, h, 1.4, "roof_thatch")
@@ -380,7 +462,7 @@ def build_healer_house(b: Building) -> None:
 def build_farm(b: Building) -> None:
     w, d, h = 7.0, 6.0, 2.8
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_wood", floor_mat="floor_wood",
+    b.shell(w, d, h, wall_mat="wall_taipa", floor_mat="floor_wood",
             north=[door(-1.5), window(1.5)], west=[window(0.0)], east=[door(0.0)])
     b.gable_roof(w, d, h, 1.5, "roof_thatch")
     b.bed(-2.4, -1.8)
@@ -411,10 +493,10 @@ def build_farm(b: Building) -> None:
 def build_tavern(b: Building) -> None:
     w, d, h = 10.0, 8.0, 3.2
     b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_plaster", floor_mat="floor_wood",
+    b.shell(w, d, h, wall_mat="plaster_white", floor_mat="floor_wood",
             north=[door(0.0, 1.4), window(-3.0, 1.4), window(3.0, 1.4)],
             east=[window(1.0)], west=[window(-1.0)], south=[door(3.0)])
-    b.gable_roof(w, d, h, 1.7, "roof_tile")
+    b.gable_roof(w, d, h, 1.7, "roof_tile_dark")
     b.floor.box_minmax((-4.0, -1.2, 0.05), (0.5, -0.7, 1.1), "furniture")  # bar counter
     b.floor.box_minmax((-4.6, -3.7, 0.05), (-1.0, -3.3, 2.0), "furniture")  # back shelf
     for i, (x, y) in enumerate(((-2.5, 1.8), (0.8, 2.2), (3.0, 0.5))):

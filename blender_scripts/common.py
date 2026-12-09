@@ -60,6 +60,24 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "straw": (0.85, 0.75, 0.40),
     "fence": (0.50, 0.35, 0.20),
     "lamp_glow": (1.00, 0.85, 0.40),
+    # Building identity (Stage 11): lime-washed plaster colours, painted trims and bands.
+    "plaster_white": (0.85, 0.84, 0.78),
+    "plaster_ochre": (0.78, 0.47, 0.13),
+    "plaster_pink": (0.80, 0.46, 0.42),
+    "plaster_blue": (0.36, 0.53, 0.76),
+    "barrado_red": (0.42, 0.09, 0.06),
+    "barrado_blue": (0.08, 0.20, 0.48),
+    "barrado_green": (0.10, 0.30, 0.14),
+    "trim_white": (0.86, 0.86, 0.83),
+    "trim_blue": (0.07, 0.19, 0.50),
+    "trim_green": (0.09, 0.30, 0.13),
+    "trim_red": (0.45, 0.08, 0.06),
+    "wall_wood_green": (0.22, 0.42, 0.24),
+    "wall_log": (0.42, 0.28, 0.16),
+    "wall_taipa": (0.50, 0.32, 0.19),
+    "wall_masonry": (0.46, 0.43, 0.39),
+    "wall_base": (0.26, 0.23, 0.20),
+    "roof_tile_dark": (0.48, 0.20, 0.13),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -76,8 +94,29 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
     "herbs": "leaves",
     "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster",
+    "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",
+    "plaster_pink": "plaster_wall", "plaster_blue": "plaster_wall",
+    "barrado_red": "plaster_wall", "barrado_blue": "plaster_wall", "barrado_green": "plaster_wall",
+    "trim_white": "painted", "trim_blue": "painted", "trim_green": "painted",
+    "trim_red": "painted", "wall_wood_green": "painted",
+    "wall_log": "logs", "wall_taipa": "taipa",
+    "wall_masonry": "masonry", "wall_base": "masonry",
+    "roof_tile_dark": "tiles_moss",
 }
-TEXTURE_SIZE = 256
+# Patterns that also get a normal map (relief from their brightness field) and its strength.
+NORMAL_STRENGTH: dict[str, float] = {
+    "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
+    "thatch": 3.0, "bark": 3.0, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
+    "taipa": 2.5, "masonry": 5.0,
+}
+# Colour revealed where a pattern's accent mask is set (fallen plaster, chipped paint...).
+ACCENT_COLOR: dict[str, tuple[float, float, float]] = {
+    "plaster_wall": (0.50, 0.30, 0.18),  # adobe / brick under the plaster
+    "painted": (0.40, 0.27, 0.15),  # bare wood under the paint
+    "taipa": (0.70, 0.58, 0.28),  # straw in the mud
+    "tiles_moss": (0.12, 0.22, 0.06),  # moss
+}
+TEXTURE_SIZE = 512
 # World size covered by one texture tile (box-projected UVs, see MeshBuilder.to_object).
 TEXTURE_TILE_METRES = 1.5
 
@@ -105,8 +144,15 @@ def material(name: str) -> bpy.types.Material:
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.9
         tex = nodes.new("ShaderNodeTexImage")
-        tex.image = _texture_image(name, color)
+        albedo, normal = _texture_images(name, color)
+        tex.image = albedo
         mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        if normal is not None:
+            normal_tex = nodes.new("ShaderNodeTexImage")
+            normal_tex.image = normal
+            normal_map = nodes.new("ShaderNodeNormalMap")
+            mat.node_tree.links.new(normal_tex.outputs["Color"], normal_map.inputs["Color"])
+            mat.node_tree.links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
@@ -206,6 +252,61 @@ def _pattern(kind: str, rng: np.random.Generator, n: int):
         return bright, None, accent
     if kind == "plaster":
         return 0.9 + 0.18 * _fbm(rng, n, 4, 4), None, None
+    if kind == "plaster_wall":
+        # Lime wash: soft mottling, darker hairline cracks, patches of fallen plaster.
+        mottle = _fbm(rng, n, 4, 4)
+        line = np.clip(np.abs(_fbm(rng, n, 8, 8, 5) - 0.5) * 150.0, 0.0, 1.0)
+        gate = np.clip((_fbm(rng, n, 3, 3) - 0.56) * 8.0, 0.0, 1.0)
+        cracks = 1.0 - (1.0 - line) * gate
+        bright = (0.88 + 0.2 * mottle) * (0.8 + 0.2 * cracks) * (0.97 + 0.06 * fine)
+        patches = np.clip((_fbm(rng, n, 3, 3, 5) - 0.68) * 10.0, 0.0, 1.0)
+        bright *= 1.0 - 0.15 * patches
+        return bright, None, patches
+    if kind == "painted":
+        # Painted planks: wood grain shows through faintly, paint chips reveal bare wood.
+        rows = 6
+        row, _, fv, _ = _cells(n, rows, 1, 0.0)
+        grain = _fbm(rng, n, 2, 40, 3)
+        seam = np.clip(np.minimum(fv, 1 - fv) * 20.0, 0.0, 1.0)
+        bright = (0.9 + 0.12 * grain) * (0.6 + 0.4 * seam)
+        chips = np.clip((_fbm(rng, n, 10, 10, 4) - 0.66) * 9.0, 0.0, 1.0)
+        return bright, _jitter(rng, row, np.zeros_like(row), rows, 1, 0.05, 0.02), chips
+    if kind == "logs":
+        rows = 5
+        row, _, fv, _ = _cells(n, rows, 1, 0.0)
+        round_ = np.sqrt(np.clip(np.sin(fv * math.pi), 0.0, 1.0))
+        grain = _fbm(rng, n, 3, 56, 3)
+        gap = np.clip(np.minimum(fv, 1 - fv) * 14.0, 0.0, 1.0)
+        bright = (0.45 + 0.6 * round_) * (0.8 + 0.3 * grain) * (0.35 + 0.65 * gap)
+        return bright, _jitter(rng, row, np.zeros_like(row), rows, 1, 0.14, 0.05), None
+    if kind == "taipa":
+        # Wattle and daub: lumpy mud over a stick lattice, flecks of straw.
+        lumps = _fbm(rng, n, 5, 5)
+        _, _, fv, fu = _cells(n, 5, 4, 0.0)
+        sticks = np.minimum(np.minimum(fv, 1 - fv) * 5, np.minimum(fu, 1 - fu) * 4)
+        wobble = _fbm(rng, n, 8, 8, 3) - 0.5
+        sticks = 0.93 + 0.07 * np.clip(sticks * 6.0 + wobble * 3.0, 0.0, 1.0)
+        bright = (0.65 + 0.55 * lumps) * sticks * (0.85 + 0.3 * fine)
+        straw = np.clip((_tile_noise(rng, n, 96, 32) - 0.8) * 6.0, 0.0, 0.9)
+        return bright, None, straw
+    if kind == "masonry":
+        # Irregular rubble stone: warped staggered cells, deep mortar joints.
+        rows, cols = 6, 4
+        warp = (_fbm(rng, n, 4, 4, 3) - 0.5) * 0.35
+        v = (np.arange(n)[:, None] / n + warp) * rows
+        row = np.floor(v).astype(int)
+        u = (np.arange(n)[None, :] / n + (_fbm(rng, n, 4, 4, 3) - 0.5) * 0.25) * cols + (row % 2) * 0.5
+        col = np.floor(u).astype(int)
+        fv, fu = v - row, u - col
+        edge = np.minimum(np.minimum(fv, 1 - fv) * rows, np.minimum(fu, 1 - fu) * cols)
+        mortar = np.clip(edge * 6.0 - 0.35, 0.0, 1.0)
+        bulge = np.sqrt(np.clip(edge * 2.0, 0.0, 1.0))
+        bright = (0.75 + 0.4 * fine) * (0.4 + 0.6 * mortar) * (0.85 + 0.15 * bulge)
+        return bright, _jitter(rng, row % rows, col % cols, rows, cols, 0.18, 0.04), None
+    if kind == "tiles_moss":
+        bright, tint, _ = _pattern("tiles", rng, n)
+        moss = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 4.0, 0.0, 0.7) * np.clip(bright - 0.5, 0.0, 1.0)
+        return bright, tint, moss
     return 0.94 + 0.12 * fine, None, None
 
 
@@ -214,10 +315,11 @@ def _linear_to_srgb(c: np.ndarray) -> np.ndarray:
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
 
 
-def _texture_image(name: str, color) -> bpy.types.Image:
+def _texture_images(name: str, color):
+    """Packed albedo image and, for relief patterns, a tangent-space normal map (or None)."""
     image = bpy.data.images.get(f"{name}_albedo")
     if image is not None:
-        return image
+        return image, bpy.data.images.get(f"{name}_normal")
     n = TEXTURE_SIZE
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     kind = MATERIAL_PATTERN.get(name, "plain")
@@ -225,15 +327,41 @@ def _texture_image(name: str, color) -> bpy.types.Image:
     base = np.array(color)
     rgb = np.broadcast_to(base, (n, n, 3)).copy()
     if accent is not None:
-        # Leaves: blend towards a lighter, yellower variant of the base colour.
-        light = np.clip(base * np.array([1.45, 1.3, 0.9]) + 0.03, 0.0, 1.0)
-        rgb = rgb * (1 - accent[..., None]) + light * accent[..., None]
+        if kind in ACCENT_COLOR:
+            other = np.array(ACCENT_COLOR[kind])
+        else:
+            # Leaves: blend towards a lighter, yellower variant of the base colour.
+            other = np.clip(base * np.array([1.45, 1.3, 0.9]) + 0.03, 0.0, 1.0)
+        rgb = rgb * (1 - accent[..., None]) + other * accent[..., None]
     rgb *= bright[..., None]
     if tint is not None:
         rgb *= tint
     pixels = np.ones((n, n, 4), dtype=np.float32)
     pixels[..., :3] = _linear_to_srgb(rgb)
-    image = bpy.data.images.new(f"{name}_albedo", n, n, alpha=False)
+    image = _packed_image(f"{name}_albedo", pixels)
+    normal = None
+    if kind in NORMAL_STRENGTH:
+        normal = _packed_image(f"{name}_normal", _normal_pixels(bright, NORMAL_STRENGTH[kind]))
+        normal.colorspace_settings.name = "Non-Color"
+    return image, normal
+
+
+def _normal_pixels(height: np.ndarray, strength: float) -> np.ndarray:
+    """Tiling tangent-space (OpenGL, +Y up) normal map from a height field indexed [v, u]."""
+    n = height.shape[0]
+    h = height / max(float(height.max()), 1e-6)
+    du = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5 * n / 64.0
+    dv = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5 * n / 64.0
+    normal = np.stack([-du * strength, -dv * strength, np.ones_like(h)], axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    pixels = np.ones((n, n, 4), dtype=np.float32)
+    pixels[..., :3] = normal * 0.5 + 0.5
+    return pixels
+
+
+def _packed_image(name: str, pixels: np.ndarray) -> bpy.types.Image:
+    n = pixels.shape[0]
+    image = bpy.data.images.new(name, n, n, alpha=False)
     image.pixels.foreach_set(pixels.ravel())
     image.file_format = "PNG"
     image.pack()
