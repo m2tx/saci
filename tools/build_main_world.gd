@@ -5,7 +5,7 @@
 ## 1. Generates building wrapper scenes src/world/buildings/<id>.tscn
 ##    (imported .glb + InteriorZone sized from buildings.json).
 ## 2. Lays out scenes/main_world.tscn: textured ground, roads, buildings, a mixed forest
-##    with undergrowth (the cave sits deep inside it, with no road leading there),
+##    with undergrowth (the cave mountain rises deep inside it, with no road leading there),
 ##    forest edge, lights, day/night cycle and the routine markers.
 ## 3. Bakes one NavigationMesh from the static colliders (roofs excluded) into
 ##    scenes/main_world_navmesh.res.
@@ -45,6 +45,12 @@ const DOOR_SCRIPT: String = "res://src/world/interactive_door.gd"
 const WALL_OUTWARD: Dictionary = {
 	"north": Vector3.FORWARD, "south": Vector3.BACK, "east": Vector3.RIGHT, "west": Vector3.LEFT,
 }
+## Cave chamber + mouth passage in building-local coordinates (the rock face is at z = -6)
+## and the dim ambient light inside it. The box reaches well below the floor: a probe's
+## light fades out within `blend_distance` of every face of its box.
+const CAVE_DARKNESS_BOX: AABB = AABB(Vector3(-7.0, -3.0, -6.3), Vector3(14.0, 8.0, 12.3))
+const CAVE_DARKNESS_BLEND: float = 0.5
+const CAVE_AMBIENT: Color = Color(0.3, 0.27, 0.24)
 ## How far outside the wall the window peek spot sits.
 const WINDOW_PEEK_OFFSET: float = 0.7
 
@@ -79,8 +85,8 @@ const FOREST_SOUTH_Z: float = -30.0
 ## no road: it only sets the edge-tree cut order (trees nearest it fall last, GDD §4.2)
 ## and where the lumberjack's footpath ends at the forest edge.
 const CAVE_APPROACH_X: float = -10.0
-## Small clearing in front of the cave entrance (entrance at z = -81.4, facing +Z).
-const CAVE_CLEARING_CENTER: Vector3 = Vector3(-10, 0, -78.5)
+## Small clearing in front of the cave mouth (rock face at z = -79, facing +Z).
+const CAVE_CLEARING_CENTER: Vector3 = Vector3(-10, 0, -75.5)
 const CAVE_CLEARING_RADIUS: float = 4.0
 const EDGE_BAND_Z: Vector2 = Vector2(-42, -31)
 const EDGE_BAND_X: Vector2 = Vector2(-30, 10)
@@ -103,6 +109,10 @@ const STREET_LAMPS: Array[Vector3] = [Vector3(-16, 0, 3.2), Vector3(0, 0, -3.2),
 
 var _world: Node3D
 var _frame: int = 0
+## Base outline of the cave mountain in world x/z (from buildings.json).
+var _cave_outline: PackedVector2Array
+## `_cave_outline` grown by a margin, per margin.
+var _grown_cave_outlines: Dictionary[float, Array] = {}
 
 
 func _initialize() -> void:
@@ -110,6 +120,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(WRAPPER_DIR)
 	for id: String in metadata:
 		_save_wrapper(id, metadata[id])
+	_cave_outline = _world_outline(metadata["cave"]["outline"], LAYOUT["cave"])
 	_world = _build_world()
 	root.add_child.call_deferred(_world)
 	process_frame.connect(_on_process_frame)
@@ -175,11 +186,30 @@ func _save_wrapper(id: String, entry: Dictionary) -> void:
 		if opening["kind"] == "door":
 			_add_door(doors, building, opening)
 
+	if id == "cave":
+		_add_cave_darkness(building)
+
 	var packed: PackedScene = PackedScene.new()
 	packed.pack(building)
 	var path: String = "%s/%s.tscn" % [WRAPPER_DIR, id]
 	_check(ResourceSaver.save(packed, path), path)
 	building.free()
+
+
+## Dim ambient light in the cave chamber and its passage (the sky's ambient would light
+## them like the open forest): the mouth reads as a dark opening in the rock.
+func _add_cave_darkness(building: Node) -> void:
+	var probe: ReflectionProbe = ReflectionProbe.new()
+	probe.name = "CaveDarkness"
+	probe.position = CAVE_DARKNESS_BOX.position + CAVE_DARKNESS_BOX.size / 2.0
+	probe.size = CAVE_DARKNESS_BOX.size
+	probe.interior = true
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = CAVE_AMBIENT
+	probe.ambient_color_energy = 1.0
+	probe.blend_distance = CAVE_DARKNESS_BLEND
+	building.add_child(probe)
+	probe.owner = building
 
 
 ## Interactable spot outside a window; its -Z looks into the building.
@@ -389,12 +419,29 @@ func _is_free_forest_spot(p: Vector3, placed: Array[Vector3], spacing: float) ->
 	return true
 
 
-## Inside the cave footprint (plus `margin`) or its entrance clearing.
+## On the cave mountain (base outline grown by `margin`) or in its entrance clearing.
 func _in_cave_area(p: Vector3, margin: float) -> bool:
-	var cave: Vector3 = LAYOUT["cave"][0]
-	if absf(p.x - cave.x) < 5.5 + margin and absf(p.z - cave.z) < 4.5 + margin:
+	if p.distance_to(CAVE_CLEARING_CENTER) < CAVE_CLEARING_RADIUS + margin:
 		return true
-	return p.distance_to(CAVE_CLEARING_CENTER) < CAVE_CLEARING_RADIUS + margin
+	var flat: Vector2 = Vector2(p.x, p.z)
+	if margin <= 0.0:
+		return Geometry2D.is_point_in_polygon(flat, _cave_outline)
+	if not _grown_cave_outlines.has(margin):
+		_grown_cave_outlines[margin] = Geometry2D.offset_polygon(_cave_outline, margin)
+	for grown: PackedVector2Array in _grown_cave_outlines[margin]:
+		if Geometry2D.is_point_in_polygon(flat, grown):
+			return true
+	return false
+
+
+## Building-local [x, z] outline points placed by a LAYOUT entry (position, yaw).
+func _world_outline(points: Array, placement: Array) -> PackedVector2Array:
+	var basis: Basis = Basis(Vector3.UP, deg_to_rad(placement[1]))
+	var result: PackedVector2Array = PackedVector2Array()
+	for point: Array in points:
+		var world: Vector3 = placement[0] + basis * Vector3(point[0], 0.0, point[1])
+		result.append(Vector2(world.x, world.z))
+	return result
 
 
 ## Random yaw, size and a slight independent height stretch, so no two plants match.
@@ -529,9 +576,12 @@ func _new_navmesh() -> NavigationMesh:
 
 
 func _bake_navigation() -> void:
-	# Roofs must not become walkable islands: take them out of the parse.
+	# Roofs must not become walkable islands: take them out of the parse. The cave's
+	# "roof" is its mountain: it stays in, so its foot is an obstacle on the navmesh.
 	var roofs: Array[StaticBody3D] = []
 	for body: Node in _world.find_children("*_roof_col", "StaticBody3D", true, false):
+		if body.name == &"cave_roof_col":
+			continue
 		roofs.append(body)
 		(body as StaticBody3D).collision_layer = 0
 	var region: NavigationRegion3D = _world.get_node(^"Navigation")
