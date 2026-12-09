@@ -8,7 +8,7 @@ enum Mode { THIRD_PERSON, FIRST_PERSON }
 
 signal mode_changed(first_person: bool)
 
-@export var third_person_distance: float = 7.0
+@export var third_person_distance: float = 4.0
 @export var third_person_pitch: float = -45.0
 @export var third_person_pitch_range: Vector2 = Vector2(-70.0, -20.0)
 @export var first_person_pitch_range: Vector2 = Vector2(-80.0, 80.0)
