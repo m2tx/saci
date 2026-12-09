@@ -3,7 +3,7 @@ BLENDER ?= blender
 
 BLENDER_SCRIPTS := $(wildcard blender_scripts/generate_*.py)
 
-.PHONY: assets import test run clean
+.PHONY: assets import world test run clean
 
 ## Generate .glb models from the Blender scripts into assets/models/.
 assets:
@@ -15,6 +15,10 @@ assets:
 ## Import all resources (glb, csv translations) headlessly.
 import:
 	$(GODOT) --headless --path . --import
+
+## Rebuild building wrappers, main_world.tscn and its navmesh from tools/build_main_world.gd.
+world: import
+	$(GODOT) --headless --path . --script res://tools/build_main_world.gd
 
 ## Parse-check every script and run all headless tests.
 test: import
