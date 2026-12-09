@@ -25,7 +25,9 @@ func _init(animation_player: AnimationPlayer, looping: Array[StringName] = []) -
 ## Finds the AnimationPlayer of an instanced model.
 static func find_player(model: Node) -> AnimationPlayer:
 	var players: Array[Node] = model.find_children("*", "AnimationPlayer", true, false)
-	return players[0] as AnimationPlayer if not players.is_empty() else null
+	if players.is_empty():
+		return null
+	return players[0] as AnimationPlayer
 
 
 func has_clip(clip: StringName) -> bool:
