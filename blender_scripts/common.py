@@ -79,6 +79,15 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "wall_masonry": (0.46, 0.43, 0.39),
     "wall_base": (0.26, 0.23, 0.20),
     "roof_tile_dark": (0.48, 0.20, 0.13),
+    # Scenery (Stage 12): lake shore and the forested mountains on the horizon.
+    "lake_bed": (0.10, 0.09, 0.06),
+    "mud": (0.22, 0.16, 0.09),
+    "grass_bank": (0.17, 0.30, 0.10),
+    "reed": (0.30, 0.42, 0.14),
+    "reed_head": (0.22, 0.12, 0.05),
+    "forest_canopy": (0.035, 0.11, 0.03),
+    "forest_canopy_light": (0.07, 0.16, 0.04),
+    "rock_mountain": (0.07, 0.075, 0.05),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -103,6 +112,8 @@ MATERIAL_PATTERN: dict[str, str] = {
     "wall_log": "logs", "wall_taipa": "taipa",
     "wall_masonry": "masonry", "wall_base": "masonry",
     "roof_tile_dark": "tiles_moss",
+    "lake_bed": "stones", "mud": "taipa", "grass_bank": "leaves",
+    "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
