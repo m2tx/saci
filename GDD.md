@@ -1,0 +1,273 @@
+# Game Design Document (GDD) — v0.2
+
+**Título Provisório:** *Saci: Sabotagem no Vilarejo*\
+**Gênero:** Furtividade (*Stealth*), Simulação de Rotina (*Immersive Sim Light*) & Travessura Folclórica\
+**Perspectiva:** Híbrida (3ª Pessoa com oclusão arquitetônica / 1ª Pessoa livre)\
+**Estrutura de Mundo:** Mapa Único Contínuo (Floresta + Esconderijo + Vilarejo)\
+**Stack de Desenvolvimento:** Godot Engine 4.3+ (GDScript) & Blender 4.x (Ubuntu Linux)
+
+---
+
+## 1. Visão Geral & Premissa
+
+O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha a um vilarejo isolado. O objetivo central é **sabotar a rotina do vilarejo** — seja por travessuras pontuais ou para impedir que o avanço sobre a mata revele sua caverna-esconderijo — utilizando furtividade, leitura de rotinas, manipulação sonora e o furto estratégico de objetos importantes.
+
+---
+
+## 2. Pilares de Design
+
+1. **Um Item por Vez (Risco de Ida e Volta):** O Saci carrega apenas **1 objeto por incursão**, transformando cada roubo em uma operação completa de infiltração e extração até a caverna.
+2. **Ciclo Dinâmico de Dia e Noite:**
+   * **Dia:** Itens mais expostos ao ar livre, bancas e lojas abertas, porém moradores acordados, ativos e atentos.
+   * **Noite:** Moradores recolhidos ou dormindo, lojas fechadas, porém portas fechadas, ambientes escuros e risco sonoro ao invadir casas.
+3. **Sabotagem Direta vs. Indireta:** O jogador escolhe entre *sumir com itens* (impacto duradouro, mas maior risco de escalada policial) ou *sabotar rotinas sem roubar nada* (ex.: fazer barulho à noite para impedir que um morador durma e trabalhe no dia seguinte).
+4. **Ecossistema Interdependente:** As rotinas dos moradores alimentam umas às outras (ex.: padaria consome lenha $\rightarrow$ queda no estoque $\rightarrow$ avanço do lenhador na mata $\rightarrow$ ameaça ao esconderijo).
+
+---
+
+## 3. Mundo, Câmera e Arquitetura
+
+* **Mapa Único:** Transição contínua entre a caverna, a mata fechada, a borda da floresta e as ruas/casas/lojas do vilarejo, sem telas de carregamento.
+* **Sistema de Câmera & Visibilidade Interna:**
+  * **3ª Pessoa (Padrão):**
+    * *Exterior:* Telhados das construções e o topo da caverna são exibidos normalmente.
+    * *Interior (Casas e Lojas):* Ao entrar, o telhado é ocultado e exibem-se **apenas as paredes Norte e Sul** (mantendo leitura espacial clara sem bloquear a visão).
+    * *Interior (Caverna):* Ao entrar, o topo da caverna é removido para revelar o interior e os itens armazenados.
+  * **1ª Pessoa:** Renderização arquitetônica completa e normal (paredes e tetos preservados), útil para inspeção, imersão e espiar ambientes.
+* **Janelas e Portas:**
+  * Janelas permitem observar o interior antes de entrar (posição dos moradores, estado de sono, localização de itens).
+  * Portas precisam ser abertas manualmente e geram **propagação sonora**.
+
+---
+
+## 4. Sistemas Principais de Gameplay
+
+### 4.1. Sistema de Som, Portas e Profundidade do Sono
+
+* **Barulho de Abertura:** Forçar ou abrir uma porta emite som em um raio definido.
+* **Raio Auditivo de Vigilância:** Se a porta estiver próxima a um posto de vigia (ex.: guarita), o guarda ouve até certa distância e entra em **Modo de Alerta**.
+* **Profundidade do Sono:**
+  * A profundidade do sono de cada NPC depende da **sua rotina** e de **há quanto tempo começou a dormir**.
+  * **Sono Leve (início do descanso / horários irregulares):** O morador acorda ou fica alerta ao ouvir uma porta abrir.
+  * **Sono Profundo (após longo período dormindo):** O morador não percebe a porta sendo aberta.
+* **Sabotagem de Sono:** Fazer barulhos propositais perto de uma casa à noite impede o morador de descansar, reduzindo ou anulando sua produtividade no dia seguinte.
+
+### 4.2. Economia Ambiental: O Estoque de Lenha & Ameaça à Caverna
+
+* Existe um **local físico visível no vilarejo** onde o estoque de lenha é armazenado, permitindo que o jogador acompanhe visualmente o nível de suprimento.
+* O lenhador **não vai à mata todos os dias**: ele avança apenas quando o estoque cai por consumo da vila (como o forno da padaria) ou por demandas específicas.
+* **Consequência Narrativa/Espacial:** Se o lenhador avançar nas árvores próximas à borda da mata, ele expõe o caminho/cobertura da caverna do Saci.
+* **Contramedidas do Jogador:**
+  1. Roubar o machado e levá-lo à caverna (atrasa bastante, mas o ferreiro pode forjar outro e há risco de alerta maior).
+  2. Fazer barulho à noite para tirar o sono do lenhador (atrasa o trabalho do dia seguinte sem gerar alerta de roubo).
+
+### 4.3. Escalada de Segurança: Guardas da Capital
+
+* Itens possuem **níveis distintos de relevância** para o vilarejo (ex.: frutas/objetos pessoais vs. ferramentas essenciais/itens comunitários).
+* O sumiço de itens relevantes pode acionar o envio de **Guardas da Capital**, reforçando a vigilância e aumentando a dificuldade no vilarejo por um período temporário.
+
+---
+
+## 5. Elenco, Lojas e Rotinas
+
+| Personagem | Estabelecimento / Posto | Papel | Rotina Diurna | Sono & Vulnerabilidade | Papel na Sabotagem |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Seu Bento (Lenhador)** | Casa & Barraco do Lenhador | Extração de madeira | Checa o **estoque de lenha**; se baixo, vai à mata com o machado. | Deita cedo após dias de corte (**sono profundo na madrugada**); deita tarde em dias ociosos. | Alvo crítico para proteger a mata da caverna (roubo de machado ou privação de sono). |
+| **Seu Joaquim (Vendedor de Frutas)** | Quitanda / Banca na Praça | Loja de frutas e mantimentos | Abre a quitanda/banca cedo; itens expostos sob vigilância constante até o fim da tarde. | Deita cedo (\~20h); atinge **sono profundo rápido**. | Alvo de travessuras leves, distrações e testes de furto diurno. |
+| **Vigia Tiago (Guarda Local)** | Guarita | Vigilância e escuta | Ronda o vilarejo de dia; cochila brevemente à tarde. | Turno noturno na **guarita** até madrugada; ouve portas próximas e entra em **alerta**. | Define zonas de alto risco sonoro; só dorme tarde (sono leve até amanhecer). |
+| **Dona Clara (Padeira)** | Padaria (Loja + Forno) | Produção de pães / consumo de lenha | Acorda antes do amanhecer (4h–5h), abre a padaria e consome **estoque de lenha**. | Deita muito cedo (\~19h); **sono profundo no meio da noite**. | Acelera a queda do estoque de lenha, pressionando o lenhador. |
+| **Mestre Otto (Ferreiro)** | Ferraria / Oficina (Loja de Consertos) | Forja e manutenção | Trabalha na oficina (barulho de bigorna mascara sons próximos de dia). | Deita tarde (\~23h); **sono leve até o fim da madrugada**. | Pode repor ferramentas roubadas (como o machado do lenhador). |
+| **Dona Zulmira (Benzedeira)** | Casa & Espaço de Ervas | Ervas, chás e observação | Fica na borda da mata colhendo ervas e atendendo relatos. | **Sono muito leve e irregular**. | Atende moradores com insônia e percebe sinais folclóricos dos sumiços. |
+| **Seu Tadeu (Fazendeiro)** | Sítio / Casa do Fazendeiro | Abastecimento rural | Cuida do quintal/animais e leva cargas pontuais às lojas/vilarejo. | Deita cedo (\~20h30); **sono profundo na segunda metade da noite**. | Afeta abastecimento de insumos e gera movimento em área mais afastada. |
+| **Bia (Ajudante / Moradora Ativa)** | Padaria / Centro | Apoio na loja e recados | Circula entre a padaria, lojas e praça durante o dia, notando sumiços. | Deita em horário intermediário (\~21h30); **sono leve no início da noite**. | Espalha comentários sobre sumiços e aumenta atenção na vila. |
+| **Zé da Noite (Taverneiro)** | Taverna / Ponto Noturno | Funcionamento noturno | Descansa/organiza mais tarde; mantém atividade até tarde da noite. | Deita bem tarde (madrugada); **sono leve até o fim da manhã**. | Mantém movimento noturno e ocupa horários em que outros dormem pesado. |
+
+---
+
+## 6. Planejamento do que Deve Ter nas Construções (Mapa de Teste)
+
+### 6.1. Caverna-Esconderijo (Na Mata)
+
+* **Estrutura:** Entrada estreita ligada à mata, topo removível ao entrar em 3ª pessoa, paredes/rochas internas.
+* **Conteúdo:** Área central/cantos para **depositar os itens levados** (1 por vez), espaço de repouso/fumaça do Saci, pontos de observação de saída.
+
+### 6.2. Depósito / Estoque de Lenha
+
+* **Estrutura:** Área aberta ou galpão lateral de fácil visualização no mapa.
+* **Conteúdo:** Pilhas/toras de lenha com **estados visuais claros** (cheio, médio, baixo/crítico) que o jogador acompanha ao longo dos dias.
+
+### 6.3. Casa & Barraco do Lenhador (Seu Bento)
+
+* **Estrutura:** Porta principal, janelas externas voltadas para passagem/pátio, área de dormir e área de trabalho.
+* **Conteúdo:** Cama (com indicação visual/comportamental de sono), mesa/banco, suporte/bancada onde fica o **machado** (quando não está com ele ou na mata), e área propícia para **barulho noturno** (ex.: janelas, utensílios, portas).
+
+### 6.4. Padaria da Dona Clara (Loja + Forno)
+
+* **Estrutura:** Porta de acesso (frente da loja / lateral), janelas para ver o salão/forno por fora, separação entre área de atendimento e área de produção.
+* **Conteúdo:** Balcão/exposição de pães (de dia), **forno a lenha** (consumidor do estoque de lenha), mesas/utensílios de padaria, e área de descanso/cama.
+
+### 6.5. Quitanda / Banca do Seu Joaquim (Loja de Frutas)
+
+* **Estrutura:** Banca/fachada aberta ou semiaberta na praça/rua comercial + cômodo/casa de apoio com porta e janela.
+* **Conteúdo:** Caixotes/bancas de frutas expostas durante o dia, balança/cestos (itens leves para travessura), e cama/área de descanso noturno.
+
+### 6.6. Guarita do Vigia Tiago
+
+* **Estrutura:** Posto compacto com abertura ampla de visão/escuta para a rua/entrada e proximidade definida em relação a portas vizinhas.
+* **Conteúdo:** Assento de vigia, ponto de apoio/lanterna, e **área de detecção sonora** para portas abertas dentro do raio definido.
+
+### 6.7. Ferraria / Oficina do Mestre Otto (Loja de Consertos)
+
+* **Estrutura:** Área de trabalho ruidosa (oficina) + espaço de moradia/descanso com porta e janela.
+* **Conteúdo:** Bigorna, forja, bancada de ferramentas, matérias-primas/peças de reposição (base para forjar ferramentas substitutas), e cama de horário tardio.
+
+### 6.8. Casa da Benzedeira (Dona Zulmira)
+
+* **Estrutura:** Próxima à borda da mata, com porta, janela e espaço externo de ervas.
+* **Conteúdo:** Bancada/prateleiras de ervas e chás, caldeirão/bules, e área de descanso de sono leve.
+
+### 6.9. Sítio / Casa do Fazendeiro (Seu Tadeu)
+
+* **Estrutura:** Casa mais afastada do centro com porta, janela e quintal/cercado externo.
+* **Conteúdo:** Cama (sono profundo na segunda metade da noite), sacas/caixas de mantimentos, e área externa de animais/cargas.
+
+### 6.10. Taverna do Zé da Noite (Estabelecimento Noturno)
+
+* **Estrutura:** Salão de atendimento noturno + área de descanso com porta e janela.
+* **Conteúdo:** Balcão/mesas, iluminação noturna (velas/lamparinas), e cama de dormir tarde.
+
+---
+
+## 7. Roteiro Rápido do Teste
+
+1. Verificar o **estoque de lenha** e observar as rotinas de dia (lojas abertas, itens mais expostos, moradores ativos) e noite (lojas fechadas, portas com som, sono variando por rotina/tempo dormido).
+2. Testar a câmera em **3ª pessoa** (telhados fora, paredes Norte/Sul dentro, topo removido na caverna) e **1ª pessoa** (visão normal), além de espiar pelas **janelas** e abrir **portas** perto e longe da **guarita**.
+3. Executar sabotagens: **tirar o sono à noite** (ex.: do lenhador) e **roubar 1 item por vez** até a caverna, observando o impacto na rotina, na lenha e na eventual vinda de **Guardas da Capital**.
+
+---
+
+## 8. Especificação Técnica & Arquitetura de Engenharia
+
+### 8.1. Stack, Ambiente & Convenções de Projeto
+
+* **Sistema Operacional:** Ubuntu Linux (automação via `Makefile` e scripts Python/Bash headless).
+* **Engine:** **Godot Engine 4.3+ (GDScript estaticamente tipado)**.
+  * **Renderer:** Forward+ (suporte nativo a iluminação dinâmica do ciclo dia/noite, sombras suaves e VoxelGI/SDFGI para interiores).
+  * **Física:** Jolt Physics (ou GodotPhysics3D padrão com camadas estritamente segregadas).
+* **Modelagem 3D & Pipeline:** **Blender 4.x** via execução headless (`blender --background --python <script>.py`) exportando diretamente em formato **glTF 2.0 (`.glb`)**.
+* **Convenções de Nomenclatura (Godot / Linux case-sensitive):**
+  * Pastas e arquivos: `snake_case` (ex.: `lenhador_house.tscn`, `sound_emitter.gd`).
+  * Classes e Nós: `PascalCase` (ex.: `class_name SleepComponent`, `RoofNode`).
+  * Sinais: `snake_case` no passado (ex.: `noise_emitted`, `item_stolen`, `firewood_changed`).
+
+---
+
+### 8.2. Estrutura de Diretórios do Projeto
+
+```text
+saci_sabotagem/
+├── Makefile                    # Automação: build de assets Blender, testes headless, run
+├── project.godot
+├── GDD.md                      # Este documento de especificação
+├── blender_scripts/            # Scripts Python para geração procedural de blocos/cenários
+│   ├── generate_buildings.py   # Gera construções com camadas (Telhado, Paredes_NS, Paredes_LO)
+│   └── generate_props.py       # Gera itens roubáveis, pilhas de lenha e mobiliário
+├── assets/
+│   ├── models/                 # Saída .glb gerada pelo Blender
+│   ├── audio/
+│   └── materials/
+├── src/
+│   ├── autoload/               # Singletons globais (EventBus, TimeManager, WorldState)
+│   ├── player/                 # Controlador do Saci, câmeras (1ª/3ª pessoa) e inventário (1 slot)
+│   ├── npcs/                   # Máquina de estados (FSM), rotinas, sono e percepção
+│   ├── world/                  # Construções, portas, janelas, estoque de lenha, navegação
+│   ├── systems/                # Propagação sonora, escalada de alerta, economia de lenha
+│   └── ui/                     # HUD minimalista, indicadores de som/sono/lenha
+└── scenes/
+    └── main_world.tscn         # Mapa único contínuo
+```
+
+---
+
+Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Leste/Oeste ao entrar em construções, mantendo Norte/Sul visíveis; e exibir tudo em **1ª pessoa**), todo modelo `.glb` de edificação gerado no Blender deve seguir esta hierarquia rígida de objetos/meshes:
+
+1. **Unidades e Eixos:** Escala `1.0 = 1 metro`. Frente padrão voltada para `-Z` (Godot forward). Origem (`0,0,0`) no centro da base da construção.
+2. **Nomenclatura Obrigatória de Malhas no Blender:**
+   * `<nome>_roof` $\rightarrow$ Telhado / topo da caverna (ocultado em 3ª pessoa quando o jogador está dentro).
+   * `<nome>_walls_ns` $\rightarrow$ Paredes Norte e Sul (permanecem visíveis em 3ª pessoa).
+   * `<nome>_walls_ew` $\rightarrow$ Paredes Leste e Oeste (ocultadas em 3ª pessoa quando o jogador está dentro).
+   * `<nome>_floor_interior` $\rightarrow$ Piso, mobiliário fixo, janelas e batentes (sempre visíveis).
+   * `<nome>_col` $\rightarrow$ Sufixo padrão do Godot (`-col`) para geração automática de `StaticBody3D` / `CollisionShape3D` na importação.
+3. **Gatilho de Interior (`InteriorZone`):**
+   * Cada construção possui uma `Area3D` cobrindo seu volume interno.
+   * **Sinais:** `body_entered` / `body_exited` verificando o grupo `"player"`.
+   * **Comportamento:** Alterna a propriedade `cast_shadow` para `SHADOW_CASTING_SETTING_SHADOWS_ONLY` nas malhas `_roof` e `_walls_ew` quando em 3ª pessoa (preservando as sombras no interior sem bloquear a câmera), e restaura para `ON` em 1ª pessoa ou ao sair.
+
+---
+
+### 8.4. Arquitetura de Sistemas Core (Godot)
+
+#### A. Barramento de Eventos & Estado Global (`Autoloads`)
+
+* **`TimeManager`:** Controla o relógio contínuo do jogo (ex.: `1 minuto real = 1 hora in-game`, configurável). Emite sinais `hour_changed(hour: int)` e `day_phase_changed(phase: DayPhase)` (`DAWN`, `DAY`, `DUSK`, `NIGHT`).
+* **`WorldState`:** Armazena o estado persistente do mundo:
+  * `firewood_stock: int` (0 a 100; gatilho de corte do lenhador quando `< 40`).
+  * `forest_edge_progress: float` (0.0 a 1.0; quanto mais próximo de 1.0, mais exposta fica a caverna).
+  * `security_alert_level: int` (0 = Normal, 1 = Vigilância Aumentada, 2 = Guardas da Capital presentes).
+  * `stolen_items: Array[StringName]` (itens depositados na caverna).
+* **`EventBus`:** Desacopla comunicação entre som, NPCs e objetos (ex.: `noise_emitted(origin: Vector3, radius: float, intensity: float, source_type: StringName)`).
+
+#### B. Sistema de Câmera Híbrida & Player (`SaciController`)
+
+* **Movimentação:** `CharacterBody3D` com estados `IDLE`, `WALK`, `SNEAK` (reduz raio de ruído de passos), `JUMP` (pulo único característico) e `INTERACT`.
+* **Inventário de 1 Slot (`CarryComponent`):**
+  * Referência única `held_item: ItemData = null` anexada a um `Marker3D` no modelo do Saci.
+  * Bloqueia coleta de novos itens enquanto `held_item != null`. Ao entrar na `CaveDropZone`, deposita o item e registra em `WorldState.stolen_items`.
+* **Alternância de Câmera (`CameraRig`):**
+  * Transição suave (`Tween` de 0.25s) entre `ThirdPersonCamera` (isométrica/orbital elevada com `SpringArm3D`) e `FirstPersonCamera` (na altura dos olhos do Saci, permitindo olhar através de `WindowArea` sem entrar na construção).
+
+#### C. Sistema de Som, Portas & Profundidade do Sono
+
+* **Portas (`InteractiveDoor`):**
+  * Estados: `CLOSED`, `OPEN`, `LOCKED`.
+  * Ao abrir, chama `EventBus.noise_emitted.emit(global_position, door_noise_radius, noise_intensity, &"door_open")`.
+  * Abrir em modo `SNEAK` reduz `door_noise_radius` em 40% e aumenta o tempo de interação.
+* **Propagação Sonora (`SoundSystem`):**
+  * Calcula distância euclidiana entre `origin` e todos os nós no grupo `"sound_listeners"`.
+  * **Mascaramento:** Se houver um emissor contínuo ativo no raio (ex.: bigorna do Mestre Otto de dia), subtrai o valor de atenuação antes de notificar os ouvintes.
+* **Componente de Sono (`SleepComponent` acoplado aos NPCs):**
+  * Calcula `sleep_depth: float` (0.0 = acordado, 0.1–0.4 = sono leve, 0.5–1.0 = sono profundo) com base em:
+
+    $$
+    \text{sleep\_depth} = \text{clamp}\left(\frac{\text{tempo\_dormindo}}{\text{tempo\_para\_sono\_profundo\_npc}} \times \text{fator\_cansaco}, 0.0, 1.0\right)
+    $$
+  * **Reação a Ruído:** Se `noise_perceived > (1.0 - sleep_depth)`, o NPC acorda/entra em alerta e recebe penalidade na variável `rest_quality: float`.
+  * Se `rest_quality < 0.5` ao amanhecer, a rotina diurna do NPC sofre atraso ou falha (ex.: Seu Bento não vai cortar lenha).
+
+#### D. Inteligência Artificial & Rotinas (`NPCBrain`)
+
+* **Navegação:** `NavigationServer3D` com `NavigationRegion3D` único cobrindo estradas, interiores (atravessando portas) e trilhas da mata.
+* **Agenda de Rotina (`RoutineResource`):** Recurso `.tres` por NPC contendo blocos horários (`start_hour`, `target_marker`, `action_state`, `required_item_id`).
+  * *Exemplo (Seu Bento):* Às `07:00`, verifica `WorldState.firewood_stock < 40` e se possui `&"lumberjack_axe"`. Se verdadeiro, navega até `ForestCutMarker` e reduz `forest_edge_progress`; se o machado foi roubado, muda para estado `SEARCH_ITEM` e visita a Ferraria do Mestre Otto.
+
+---
+
+### 8.5. Camadas de Física & Colisão (Collision Layers)
+
+| Camada | Nome | Uso |
+| :--- | :--- | :--- |
+| **1** | `world_static` | Terreno, paredes, pisos, móveis sólidos |
+| **2** | `player` | Corpo físico do Saci |
+| **3** | `npcs` | Moradores e Guardas |
+| **4** | `interactables` | Portas, janelas, itens roubáveis, pontos de barulho |
+| **5** | `triggers` | `InteriorZone`, `CaveDropZone`, `GuardHearingZone` |
+
+---
+
+### 8.6. Instruções de Execução para o Agente Gerador
+
+1. **Passo 1 (Assets Modulares):** Gerar script Python para o Blender criar as 10 construções do mapa de teste em escala real (`whitebox` colorido por material) respeitando os sufixos `_roof`, `_walls_ns`, `_walls_ew` e `-col`, exportando para `assets/models/`.
+2. **Passo 2 (Singletons & Dados):** Implementar `TimeManager`, `WorldState`, `EventBus` e os `Resources` de `ItemData` (com peso de relevância para escalada policial) e `RoutineResource` para os 9 NPCs.
+3. **Passo 3 (Cena Principal & Navegação):** Montar `main_world.tscn` conectando Caverna $\leftrightarrow$ Floresta $\leftrightarrow$ Vilarejo, assar a `NavigationMesh` (`bake_navigation_mesh`) e posicionar os `Marker3D` de rotina.
+4. **Passo 4 (Loops de Gameplay):** Implementar `SaciController` (câmera híbrida + 1 item), `InteractiveDoor` + `SleepComponent` + `SoundSystem`, e o ciclo de consumo/reposição de lenha.
+5. **Passo 5 (Validação Headless):** Incluir target `make test` no `Makefile` rodando `godot --headless` para validar ausência de erros de parse, importação dos `.glb` e transição de estados de rotina/sono.
