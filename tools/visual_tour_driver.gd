@@ -115,6 +115,26 @@ func _step_landscape() -> void:
 	saci.camera_rig._set_pitch(-20.0)
 	await _shot("05b_lake")
 
+	# Walk into the lake: the Saci climbs the bank (does not sink into it) and stops at
+	# the water.
+	var ground_y: float = saci.global_position.y
+	var highest: float = ground_y
+	for i: int in 480:
+		saci.simulate(1.0 / 60.0, Vector2(0, -1), false, false)
+		await get_tree().physics_frame
+		highest = maxf(highest, saci.global_position.y)
+	_check(saci.global_position.y - ground_y > 0.2,
+		"Saci stands on the lake bank (%.2f m above the meadow, peak %.2f)"
+		% [saci.global_position.y - ground_y, highest - ground_y])
+	var outline: PackedVector2Array = PackedVector2Array()
+	for point: Array in (JSON.parse_string(FileAccess.get_file_as_string(
+			"res://assets/models/scenery/scenery.json")) as Dictionary)["lake"]["outline"]:
+		var p: Vector3 = lake.global_transform * Vector3(point[0], 0.0, point[1])
+		outline.append(Vector2(p.x, p.z))
+	var feet: Vector2 = Vector2(saci.global_position.x, saci.global_position.z)
+	_check(not Geometry2D.is_point_in_polygon(feet, outline), "the water stops the Saci")
+	await _shot("05c_lake_bank")
+
 	# Walk south through the thickening forest: the thicket and the wall stop the Saci.
 	var south: CollisionShape3D = game.find_child("WorldBoundary", true, false).get_node(^"South")
 	var wall_z: float = south.global_position.z - (south.shape as BoxShape3D).size.z / 2.0

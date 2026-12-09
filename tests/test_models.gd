@@ -148,6 +148,12 @@ func test_scenery_models() -> void:
 	if body != null:
 		var shape: Shape3D = (body.get_child(0) as CollisionShape3D).shape
 		check(shape.get_debug_mesh().get_aabb().size.y >= 2.0, "lake block is taller than a jump")
+	var bank: StaticBody3D = lake.find_child("lake_bank_col", true, false) as StaticBody3D
+	check(bank != null, "lake has the lake_bank_col bank surface")
+	if bank != null:
+		var top: float = (bank.get_child(0) as CollisionShape3D).shape.get_debug_mesh().get_aabb().end.y
+		var water_level: float = float(JSON.parse_string(FileAccess.get_file_as_string(SCENERY_JSON))["lake"]["water_level"])
+		check(top > water_level, "the bank collides above the water level (top %.2f)" % top)
 	lake.free()
 	var scenery: Variant = JSON.parse_string(FileAccess.get_file_as_string(SCENERY_JSON))
 	check(scenery is Dictionary and scenery["lake"]["outline"].size() >= 16,

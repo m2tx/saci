@@ -4,9 +4,10 @@ mountains that close the horizon.
 Usage: blender --background --factory-startup --python blender_scripts/generate_scenery.py
 
 Outputs to assets/models/scenery/:
-    lake.glb        `lake_shore` (bed, low earth bank, rocks, reeds) and `lake_col`, a solid
-                    invisible block over the water up to LAKE_COL_HEIGHT: the Saci cannot
-                    enter the lake. The water surface is built in Godot (shader) from the
+    lake.glb        `lake_shore` (bed, low earth bank, rocks, reeds), `lake_bank_col` (the
+                    bank surface and rocks, walkable) and `lake_col`, a solid invisible
+                    block over the water up to LAKE_COL_HEIGHT: the Saci cannot enter the
+                    lake. The water surface is built in Godot (shader) from the
                     outline in scenery.json.
     mountain_<v>.glb  forested mountains for the horizon, no collision (out of reach).
     scenery.json    lake `outline` (waterline, local Godot x/z) and `water_level`.
@@ -45,6 +46,7 @@ SHORE_PROFILE = (
     (0.9, WATER_LEVEL + 0.08),
     (2.8, -0.02),  # sinks under the grass plane: the bank blends into the meadow
 )
+BANK_COLLISION_FIRST_RING = 2  # SHORE_PROFILE index where the bank's collision starts
 
 
 def _lake_radius(theta: float) -> float:
@@ -85,14 +87,25 @@ def build_lake() -> dict:
         materials.append("lake_bed")
     shore.polyhedron(verts, faces, materials)
 
+    # The bank stands above the flat ground: it collides so the Saci and the NPCs walk up
+    # it. Only the rings from just under the waterline outwards (the bed lies under the
+    # water block), plus the rocks.
+    bank = MeshBuilder()
+    first = BANK_COLLISION_FIRST_RING
+    bank_faces = [(i * rings + k, ((i + 1) % n) * rings + k, ((i + 1) % n) * rings + k + 1,
+                   i * rings + k + 1) for i in range(n) for k in range(first, rings - 1)]
+    bank.polyhedron(verts, bank_faces, "mud")
+
     rng = random.Random(1907)
     # Rocks half sunk in the bank, reed clumps at the water's edge.
     for i in range(14):
         theta = rng.uniform(0.0, math.tau)
         r = _lake_radius(theta) + rng.uniform(-0.3, 1.2)
         size = rng.uniform(0.35, 0.9)
-        shore.blob((math.cos(theta) * r, math.sin(theta) * r, WATER_LEVEL - 0.05), size,
-                   rng.choice(("stone", "rock_dark")), scale=(1.0, 0.8, 0.55), seed=i)
+        centre_xyz = (math.cos(theta) * r, math.sin(theta) * r, WATER_LEVEL - 0.05)
+        mat = rng.choice(("stone", "rock_dark"))
+        for builder in (shore, bank):
+            builder.blob(centre_xyz, size, mat, scale=(1.0, 0.8, 0.55), seed=i)
     for i in range(22):
         theta = rng.uniform(0.0, math.tau)
         r = _lake_radius(theta) + rng.uniform(-0.6, 0.3)
@@ -107,6 +120,9 @@ def build_lake() -> dict:
             if blade % 3 == 0:  # cattail head
                 shore.limb(tip, (tip[0], tip[1], tip[2] - 0.22), 0.04, "reed_head", segments=6)
     shore.to_object("lake_shore")
+    bank_obj = bank.to_object("lake_bank_col_source")
+    common.merged_collision("lake_bank_col", [bank_obj])
+    bpy.data.objects.remove(bank_obj)
 
     # Solid block over the water (just inside the waterline): the bank stays walkable.
     col = MeshBuilder()
