@@ -11,6 +11,8 @@ const FIREWOOD_CUT_THRESHOLD: int = 40
 const FIREWOOD_FULL_THRESHOLD: int = 70
 ## At this progress the cave's cover is gone (GDD §4.2).
 const CAVE_EXPOSED_PROGRESS: float = 1.0
+## From this progress on the cave is in danger (warning before the fail state).
+const CAVE_WARNING_PROGRESS: float = 0.75
 
 var firewood_stock: int = FIREWOOD_START:
 	set = set_firewood_stock
@@ -66,11 +68,14 @@ func get_firewood_level() -> FirewoodLevel:
 
 func set_forest_edge_progress(value: float) -> void:
 	var was_exposed: bool = is_cave_exposed()
+	var was_threatened: bool = is_cave_threatened()
 	var previous: float = forest_edge_progress
 	forest_edge_progress = clampf(value, 0.0, 1.0)
 	if is_equal_approx(forest_edge_progress, previous):
 		return
 	EventBus.forest_edge_changed.emit(forest_edge_progress)
+	if is_cave_threatened() and not was_threatened:
+		EventBus.cave_threatened.emit(forest_edge_progress)
 	if is_cave_exposed() and not was_exposed:
 		EventBus.cave_exposed.emit()
 
@@ -81,6 +86,10 @@ func advance_forest_edge(amount: float) -> void:
 
 func is_cave_exposed() -> bool:
 	return forest_edge_progress >= CAVE_EXPOSED_PROGRESS
+
+
+func is_cave_threatened() -> bool:
+	return forest_edge_progress >= CAVE_WARNING_PROGRESS
 
 
 func set_security_alert_level(value: AlertLevel) -> void:

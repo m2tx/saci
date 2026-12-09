@@ -64,3 +64,26 @@ signal player_caught(npc_id: StringName)
 ## An NPC's brain changed state (debug overlay, HUD).
 @warning_ignore("unused_signal")
 signal npc_state_changed(npc_id: StringName, state: int)
+
+## The forest edge reached the warning threshold: the cave's cover is almost gone (GDD §4.2).
+@warning_ignore("unused_signal")
+signal cave_threatened(progress: float)
+
+## The village's security attention changed (SecuritySystem, GDD §4.3).
+@warning_ignore("unused_signal")
+signal security_attention_changed(attention: float)
+
+## The Capital Guards arrived in the village (alert level 2) / went back home.
+@warning_ignore("unused_signal")
+signal capital_guards_arrived(count: int)
+
+@warning_ignore("unused_signal")
+signal capital_guards_left()
+
+## Bia told the village about a missing item (raises security attention).
+@warning_ignore("unused_signal")
+signal rumor_spread(item_id: StringName, npc_id: StringName)
+
+## Dona Zulmira recognised a sign of the Saci; `sign` keys a flavour text (FOLK_SIGN_*).
+@warning_ignore("unused_signal")
+signal folk_sign_noticed(npc_id: StringName, sign: StringName)
