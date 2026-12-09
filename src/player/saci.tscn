@@ -3,32 +3,12 @@
 [ext_resource type="Script" path="res://src/player/saci_controller.gd" id="1_ctrl"]
 [ext_resource type="Script" path="res://src/player/carry_component.gd" id="2_carry"]
 [ext_resource type="Script" path="res://src/player/camera_rig.gd" id="3_rig"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/saci.glb" id="4_model"]
+[ext_resource type="Script" path="res://src/player/saci_animator.gd" id="5_animator"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.28
 height = 1.2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
-albedo_color = Color(0.32, 0.2, 0.12, 1)
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-material = SubResource("StandardMaterial3D_skin")
-radius = 0.28
-height = 1.2
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cap"]
-albedo_color = Color(0.85, 0.1, 0.1, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_cap"]
-material = SubResource("StandardMaterial3D_cap")
-top_radius = 0.0
-bottom_radius = 0.2
-height = 0.35
-
-[sub_resource type="SphereMesh" id="SphereMesh_nose"]
-material = SubResource("StandardMaterial3D_skin")
-radius = 0.06
-height = 0.12
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_reach"]
 radius = 1.1
@@ -44,24 +24,20 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="Body" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("CapsuleMesh_body")
+[node name="Model" parent="Visual" instance=ExtResource("4_model")]
 
-[node name="Cap" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.33, 0)
-mesh = SubResource("CylinderMesh_cap")
+[node name="CarryBone" type="BoneAttachment3D" parent="Visual/Model/Armature/Skeleton3D"]
+bone_name = "chest"
 
-[node name="Nose" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -0.27)
-mesh = SubResource("SphereMesh_nose")
-
-[node name="CarryAnchor" type="Marker3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 0.55, -0.15)
+[node name="CarryAnchor" type="Marker3D" parent="Visual/Model/Armature/Skeleton3D/CarryBone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, -0.27)
 
 [node name="CarryComponent" type="Node" parent="." node_paths=PackedStringArray("anchor")]
 script = ExtResource("2_carry")
-anchor = NodePath("../Visual/CarryAnchor")
+anchor = NodePath("../Visual/Model/Armature/Skeleton3D/CarryBone/CarryAnchor")
+
+[node name="Animator" type="Node" parent="."]
+script = ExtResource("5_animator")
 
 [node name="InteractionArea" type="Area3D" parent="."]
 collision_layer = 0

@@ -99,6 +99,12 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "eye_dark": (0.02, 0.015, 0.01),
     "apron_white": (0.82, 0.80, 0.74),
     "leather": (0.24, 0.13, 0.06),
+    "eye_white": (0.85, 0.84, 0.80),
+    # The Saci (Stage 15): fixed colours, not tinted in Godot.
+    "saci_skin": (0.12, 0.065, 0.04),
+    "saci_cap": (0.72, 0.035, 0.025),
+    "saci_shorts": (0.50, 0.05, 0.035),
+    "saci_pipe": (0.40, 0.22, 0.10),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -126,7 +132,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "lake_bed": "silt", "mud": "wet_earth", "grass_bank": "leaves",
     "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
     "shirt": "plaster", "pants": "plaster", "accent": "plaster", "apron_white": "plaster",
-    "leather": "plaster",
+    "leather": "plaster", "saci_cap": "plaster", "saci_shorts": "plaster",
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {

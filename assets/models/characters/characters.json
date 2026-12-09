@@ -1,4 +1,53 @@
 {
+  "saci": {
+    "accessories": [],
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "cap",
+      "cap_tip",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "thigh",
+      "shin",
+      "foot"
+    ],
+    "clips": [
+      "idle",
+      "hop",
+      "sneak_idle",
+      "sneak_hop",
+      "jump",
+      "fall",
+      "land",
+      "interact",
+      "carry_idle",
+      "carry_hop"
+    ],
+    "height": 1.09,
+    "looping": [
+      "idle",
+      "hop",
+      "sneak_idle",
+      "sneak_hop",
+      "fall",
+      "carry_idle",
+      "carry_hop"
+    ],
+    "slots": [
+      "saci_skin",
+      "saci_cap",
+      "saci_shorts",
+      "saci_pipe"
+    ]
+  },
   "villager_female": {
     "accessories": [
       "acc_apron",

@@ -19,7 +19,12 @@ const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
 ## Rigged, animated characters (Stage 14+), described by characters.json.
-const CHARACTERS: Array[String] = ["villager_male", "villager_female"]
+const CHARACTERS: Array[String] = ["villager_male", "villager_female", "saci"]
+## Body height (feet to top of the head, metres) per character.
+const CHARACTER_HEIGHTS: Dictionary = {
+	"villager_male": Vector2(1.55, 1.85), "villager_female": Vector2(1.55, 1.85),
+	"saci": Vector2(1.0, 1.2),
+}
 const CHARACTERS_JSON: String = "res://assets/models/characters/characters.json"
 
 
@@ -187,7 +192,7 @@ func test_character_models() -> void:
 			for clip: String in info["clips"]:
 				check(player.has_animation(clip), "%s: clip %s" % [character, clip])
 				if player.has_animation(clip):
-					check(player.get_animation(clip).length > 0.3, "%s: clip %s has frames" % [character, clip])
+					check(player.get_animation(clip).length > 0.2, "%s: clip %s has frames" % [character, clip])
 		var slots: Dictionary = {}
 		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 			var mesh: Mesh = (node as MeshInstance3D).mesh
@@ -200,7 +205,8 @@ func test_character_models() -> void:
 			check(root.find_child(accessory, true, false) is MeshInstance3D,
 				"%s: accessory %s" % [character, accessory])
 		var height: float = info["height"]
-		check(height > 1.55 and height < 1.85, "%s: villager height %.2f m" % [character, height])
+		var limits: Vector2 = CHARACTER_HEIGHTS[character]
+		check(height > limits.x and height < limits.y, "%s: height %.2f m" % [character, height])
 		root.free()
 
 

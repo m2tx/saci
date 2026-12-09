@@ -113,6 +113,22 @@ func _step_characters() -> void:
 	camera.global_position = _clear_view(head, joaquim.get_facing(), 2.4)
 	camera.look_at(joaquim.global_position + Vector3(0, 1.0, 0))
 	await _shot("01e_joaquim_working")
+
+	# The Saci close up, from the front: idle, then crouched (sneak).
+	await _place(origin + Vector3(0, 0.1, -3))
+	var animator: SaciAnimator = saci.get_node(^"Animator")
+	_check(animator.get_current_clip() == &"idle", "Saci's model idles")
+	var front: Vector3 = -saci.visual.global_basis.z
+	camera.global_position = saci.global_position + front * 1.9 + Vector3(0.5, 0.9, 0)
+	camera.look_at(saci.global_position + Vector3(0, 0.65, 0))
+	await _shot("01f_saci")
+	saci.input_enabled = true
+	Input.action_press(&"sneak")
+	await _frames(20)
+	_check(animator.get_current_clip() == &"sneak_idle", "Saci's model crouches when sneaking")
+	await _shot("01g_saci_sneaking")
+	Input.action_release(&"sneak")
+	saci.input_enabled = false
 	camera.queue_free()
 	saci.camera_rig.camera.current = true
 

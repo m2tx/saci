@@ -157,12 +157,22 @@ func make_noise() -> bool:
 	return true
 
 
-## In first person the camera is inside the head: keep only the body's shadow.
+## In first person the camera is inside the head: keep only the body's shadow. The
+## carried item (under the carry anchor) stays visible in the hands.
 func _on_camera_mode_changed(first_person: bool) -> void:
-	for mesh: Node in visual.get_children():
-		if mesh is MeshInstance3D:
-			(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
-				if first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for mesh: MeshInstance3D in get_body_meshes():
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
+			if first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## The Saci's own meshes (the model under Visual), without the carried item.
+func get_body_meshes() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	var anchor: Node = carry.anchor if carry != null else null
+	for node: Node in visual.find_children("*", "MeshInstance3D", true, false):
+		if anchor == null or not anchor.is_ancestor_of(node):
+			result.append(node as MeshInstance3D)
+	return result
 
 
 func _update_noise(delta: float, sneaking: bool) -> void:

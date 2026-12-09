@@ -99,14 +99,65 @@ func test_camera_rig_switches_modes() -> void:
 	rig.set_mode(CameraRig.Mode.FIRST_PERSON, false)
 	check(saci.is_first_person(), "first person")
 	check_eq(rig.spring_arm.spring_length, 0.0, "camera at the eyes")
-	check_eq(saci.get_node(^"Visual/Body").cast_shadow, ONLY_SHADOWS, "body hidden in first person")
+	var body_meshes: Array[MeshInstance3D] = saci.get_body_meshes()
+	check(not body_meshes.is_empty(), "the Saci has a model")
+	check(body_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.cast_shadow == ONLY_SHADOWS),
+		"body hidden in first person")
 	rig.set_mode(CameraRig.Mode.THIRD_PERSON)
 	# The tween runs in real time; headless frames can be much shorter than 1/60 s.
 	await _tree().create_timer(0.4).timeout
 	check(is_equal_approx(rig.spring_arm.spring_length, rig.third_person_distance), "tween back to third person")
+	check(body_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.cast_shadow == SHADOWS_ON),
+		"body visible again in third person")
 	check_eq(modes, [true, false] as Array[bool], "camera_mode_changed relayed by the Saci")
 	saci.queue_free()
 	await wait_frames(1)
+
+
+func test_saci_animator_picks_clips() -> void:
+	const S = SaciController.State
+	check_eq(SaciAnimator.choose_clip(S.IDLE, 0.0, 0.0, false, false), &"idle", "idle")
+	check_eq(SaciAnimator.choose_clip(S.IDLE, 0.0, 0.0, false, true), &"land", "just landed")
+	check_eq(SaciAnimator.choose_clip(S.WALK, 4.0, 0.0, false, false), &"hop", "walking hops")
+	check_eq(SaciAnimator.choose_clip(S.SNEAK, 1.8, 0.0, false, false), &"sneak_hop", "sneaking hops low")
+	check_eq(SaciAnimator.choose_clip(S.SNEAK, 0.0, 0.0, false, false), &"sneak_idle", "crouched still")
+	check_eq(SaciAnimator.choose_clip(S.JUMP, 2.0, 4.0, false, false), &"jump", "rising")
+	check_eq(SaciAnimator.choose_clip(S.JUMP, 2.0, -3.0, false, false), &"fall", "falling")
+	check_eq(SaciAnimator.choose_clip(S.INTERACT, 0.0, 0.0, false, false), &"interact", "interacting")
+	check_eq(SaciAnimator.choose_clip(S.IDLE, 0.0, 0.0, true, false), &"carry_idle", "holding an item")
+	check_eq(SaciAnimator.choose_clip(S.WALK, 4.0, 0.0, true, false), &"carry_hop", "hopping with an item")
+
+	await wait_frames(1)
+	var saci: SaciController = (load(SACI_SCENE) as PackedScene).instantiate()
+	saci.spawn_marker = &""
+	saci.input_enabled = false
+	_tree().root.add_child(saci)
+	var animator: SaciAnimator = saci.get_node(^"Animator")
+	animator.set_process(false)
+	check_eq(animator.get_current_clip(), &"idle", "starts idle")
+	saci.state = SaciController.State.WALK
+	saci.velocity = Vector3(saci.walk_speed, 0.0, 0.0)
+	animator.update(0.016)
+	check_eq(animator.get_current_clip(), &"hop", "the model hops when walking")
+	check(animator.animator.player.speed_scale > 1.0, "hop plays faster at full walking speed")
+	saci.state = SaciController.State.SNEAK
+	saci.velocity = Vector3(saci.sneak_speed, 0.0, 0.0)
+	animator.update(0.016)
+	check_eq(animator.get_current_clip(), &"sneak_hop", "the model sneaks")
+	saci.carry.pick_up(load(BREAD))
+	saci.state = SaciController.State.IDLE
+	saci.velocity = Vector3.ZERO
+	animator.update(0.016)
+	check_eq(animator.get_current_clip(), &"carry_idle", "the model holds the item")
+	var anchor: Node3D = saci.carry.anchor
+	check(anchor.get_parent() is BoneAttachment3D, "carry anchor rides the chest bone")
+	check_eq(saci.carry.held_visual.get_parent(), anchor, "the bread is in the Saci's hands")
+	var local: Vector3 = saci.global_transform.affine_inverse() * anchor.global_position
+	check(local.y > 0.55 and local.y < 0.85 and local.z < -0.15, "item held in front of the chest (%s)" % local)
+	saci.carry.deposit()
+	saci.queue_free()
+	await wait_frames(1)
+	WorldState.reset()
 
 
 func test_game_scene_wires_player_items_and_cave() -> void:
