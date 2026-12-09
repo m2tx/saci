@@ -28,6 +28,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 ## 3. Mundo, Câmera e Arquitetura
 
 * **Mapa Único:** Transição contínua entre a caverna, a mata fechada, a borda da floresta e as ruas/casas/lojas do vilarejo, sem telas de carregamento.
+* **Paisagem & Limites do Mapa:** O vilarejo fica numa clareira cercada de floresta por todos os lados, com um lago a sudoeste (não dá para entrar na água). Quanto mais perto do fim do mapa, mais fechada a mata, até virar uma barreira intransponível; ao longe, montanhas cobertas de floresta fecham o horizonte. Ninguém alcança a borda do mapa.
 * **Sistema de Câmera & Visibilidade Interna:**
   * **3ª Pessoa (Padrão):**
     * *Exterior:* Telhados das construções e o topo da caverna são exibidos normalmente.

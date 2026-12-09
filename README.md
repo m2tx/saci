@@ -27,7 +27,7 @@ To use other binaries, override the variables: `make test GODOT=/path/to/godot B
 | `make tour`   | Windowed walkthrough of the GDD §7 test route: prints PASS/FAIL checks, saves screenshots to `.godot/tour/` (`TOUR_OUT=dir` to change). Needs a display. |
 | `make import` | Headless import of models and translations (the first run of a fresh clone needs it; `make test` runs it). |
 | `make assets` | Regenerate `assets/models/**/*.glb` with the Blender scripts in `blender_scripts/`, then run `make import`. |
-| `make world`  | Rebuild `scenes/main_world.tscn`, the building scenes and the navmesh from `tools/build_main_world.gd`. Edit the map in that tool and rerun this; don't hand-edit those files. |
+| `make world`  | Rebuild `scenes/main_world.tscn`, its thicket scene, the building scenes and the navmesh from `tools/build_main_world.gd`. Edit the map in that tool and rerun this; don't hand-edit those files. |
 | `make clean`  | Remove the import cache (`.godot/`) and generated translations. |
 
 A fresh clone runs `make test` (or `make import && make run`).
@@ -55,7 +55,7 @@ per game hour). It shows world state and every NPC's state, sleep depth and rest
 ```
 assets/        models (.glb, generated), data (.tres items/routines/NPCs), i18n/strings.csv
 blender_scripts/  Blender generators for buildings and props (make assets)
-scenes/        game.tscn (main scene), main_world.tscn (generated map)
+scenes/        game.tscn (main scene), main_world.tscn + main_world_thicket.scn + navmesh (generated map)
 src/
   autoload/    EventBus, TimeManager, WorldState
   player/      SaciController, CameraRig, CarryComponent
