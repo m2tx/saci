@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import common  # noqa: E402
 from common import (DOOR_BOTTOM, DOOR_TOP, WINDOW_BOTTOM, WINDOW_TOP,  # noqa: E402
-                    MeshBuilder)
+                    MeshBuilder, fbm2, noise2, ridged2)
 
 OUTPUT_DIR = common.MODELS_DIR / "buildings"
 WALL_YAW = {"north": 0.0, "south": 180.0, "east": -90.0, "west": 90.0}
@@ -323,18 +323,6 @@ MOUNTAIN_SHOULDERS = ((-14.0, -6.0, 5.0, 6.0), (13.0, -13.0, 7.0, 6.5), (-5.0, -
 MOUNTAIN_CLEARANCE = 4.8
 
 
-def _noise2(x: float, y: float, scale: float, seed: float) -> float:
-    return noise.noise(Vector((x * scale + seed * 7.31, y * scale + seed * 3.17, seed * 5.53)))
-
-
-def _fbm2(x: float, y: float, scale: float, seed: float, octaves: int = 3) -> float:
-    total, amplitude = 0.0, 1.0
-    for i in range(octaves):
-        total += amplitude * _noise2(x, y, scale * 2 ** i, seed + i)
-        amplitude *= 0.5
-    return total
-
-
 def _ellipse_radius(theta: float, ax: float, ay: float) -> float:
     return 1.0 / math.sqrt((math.cos(theta) / ax) ** 2 + (math.sin(theta) / ay) ** 2)
 
@@ -354,11 +342,6 @@ def _above_chamber(x: float, y: float) -> bool:
     return abs(x) < 2.5 and 0.0 < y < CLIFF_FRONT_Y + 0.5
 
 
-def _ridged2(x: float, y: float, scale: float, seed: float) -> float:
-    """0..1 noise with sharp crests: ridges and gullies down the slopes."""
-    return 1.0 - abs(_fbm2(x, y, scale, seed))
-
-
 def _mountain_height(x: float, y: float, s: float, d: float, front: bool) -> float:
     """`s`: fraction of the way from the centre to the base outline; `d`: metres in from it."""
     foot = min(1.0, d / 3.0)
@@ -367,7 +350,7 @@ def _mountain_height(x: float, y: float, s: float, d: float, front: bool) -> flo
     h += (MOUNTAIN_PEAK - SKIRT_HEIGHT) * (1.0 - s) ** 1.15
     for sx, sy, sh, sr in MOUNTAIN_SHOULDERS:
         h += sh * math.exp(-((x - sx) ** 2 + (y - sy) ** 2) / (sr * sr)) * foot
-    h += (5.0 * (_ridged2(x, y, 0.07, 1.7) - 0.6) + 1.5 * _fbm2(x, y, 0.25, 3.1)) * foot
+    h += (5.0 * (ridged2(x, y, 0.07, 1.7) - 0.6) + 1.5 * fbm2(x, y, 0.25, 3.1)) * foot
     if _above_chamber(x, y):
         h = max(h, MOUNTAIN_CLEARANCE)
     return h
@@ -381,7 +364,7 @@ def _mountain_face_material(points) -> str:
         return "stone"
     slope = abs(normal.normalized().z)
     centre = sum((Vector(p) for p in points), Vector()) / len(points)
-    variation = _noise2(centre.x, centre.y, 0.15, 4.2)
+    variation = noise2(centre.x, centre.y, 0.15, 4.2)
     if slope > 0.86 + 0.06 * variation and centre.z > 6.0:
         return "leaves_dark"
     return "rock_dark" if centre.z + 4.0 * variation < 7.0 else "stone"
@@ -421,11 +404,11 @@ def _build_mountain(b: Building) -> None:
         for k, f in enumerate(fractions):
             x, y = cx + c * radius * f, cy + s * radius * f
             if k > len(edge_depths):  # break up the rings away from the foot
-                x += 0.8 * _noise2(x, y, 0.3, 6.1)
-                y += 0.8 * _noise2(x, y, 0.3, 7.3)
+                x += 0.8 * noise2(x, y, 0.3, 6.1)
+                y += 0.8 * noise2(x, y, 0.3, 7.3)
             if k == 0:
                 lo, hi = FRONT_FACE_TOP
-                z = lo + (hi - lo) * (0.5 + 0.5 * _noise2(x, y, 0.35, 2.3)) if front else -0.5
+                z = lo + (hi - lo) * (0.5 + 0.5 * noise2(x, y, 0.35, 2.3)) if front else -0.5
             else:
                 z = _mountain_height(x, y, f, (1.0 - f) * radius, front)
             verts.append((x, y, z))
@@ -452,11 +435,11 @@ def _build_mountain(b: Building) -> None:
     for i in range(face_count):
         x, y, z = verts[at(i, 0)]
         near_mouth = abs(x) < 2.5
-        lean = 0.0 if near_mouth else 0.6 + 0.5 * _noise2(x, 2.0, 0.5, 8.1)
+        lean = 0.0 if near_mouth else 0.6 + 0.5 * noise2(x, 2.0, 0.5, 8.1)
         bottoms.append(len(verts))
         verts.append((x, y + lean, -0.5))
-        bulge = 0.0 if near_mouth else 0.4 + 0.9 * _noise2(x, 0.0, 0.6, 8.8)
-        mid_z = MOUTH_TOP + 0.5 if near_mouth else MOUTH_TOP + 0.3 + 0.6 * _noise2(x, 1.0, 0.8, 9.4)
+        bulge = 0.0 if near_mouth else 0.4 + 0.9 * noise2(x, 0.0, 0.6, 8.8)
+        mid_z = MOUTH_TOP + 0.5 if near_mouth else MOUTH_TOP + 0.3 + 0.6 * noise2(x, 1.0, 0.8, 9.4)
         middles.append(len(verts))
         verts.append((x, y + bulge, mid_z))
     for i in range(face_count - 1):
@@ -509,7 +492,7 @@ def _build_chamber_ceiling(b: Building) -> None:
         for f in fractions:
             x = math.cos(theta) * CEILING_AXES[0] * f
             y = math.sin(theta) * CEILING_AXES[1] * f
-            verts.append((x, y, _ceiling_height(x, y) + 0.15 * _noise2(x, y, 0.6, 5.1)))
+            verts.append((x, y, _ceiling_height(x, y) + 0.15 * noise2(x, y, 0.6, 5.1)))
     apex = len(verts)
     verts.append((0.0, 0.0, CEILING_EDGE + CEILING_RISE))
     rings = len(fractions)

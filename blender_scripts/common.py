@@ -529,6 +529,24 @@ def merged_collision(name: str, sources: list[bpy.types.Object]) -> bpy.types.Ob
     return obj
 
 
+def noise2(x: float, y: float, scale: float, seed: float) -> float:
+    """Smooth 2D noise in about -1..1 (Blender's Perlin noise on a 3D slice)."""
+    return noise.noise(Vector((x * scale + seed * 7.31, y * scale + seed * 3.17, seed * 5.53)))
+
+
+def fbm2(x: float, y: float, scale: float, seed: float, octaves: int = 3) -> float:
+    total, amplitude = 0.0, 1.0
+    for i in range(octaves):
+        total += amplitude * noise2(x, y, scale * 2 ** i, seed + i)
+        amplitude *= 0.5
+    return total
+
+
+def ridged2(x: float, y: float, scale: float, seed: float) -> float:
+    """0..1 noise with sharp crests: ridges and gullies down the slopes."""
+    return 1.0 - abs(fbm2(x, y, scale, seed))
+
+
 def export_glb(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
