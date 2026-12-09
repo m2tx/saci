@@ -112,6 +112,7 @@
     "scene": "res://assets/models/buildings/bakery.glb",
     "spots": [
       "bakery_spot_bed",
+      "bakery_spot_bed_helper",
       "bakery_spot_counter",
       "bakery_spot_firewood_drop",
       "bakery_spot_oven",

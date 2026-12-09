@@ -277,10 +277,12 @@ def build_bakery(b: Building) -> None:
     b.floor.box((2.8, -1.35, 0.6), (0.7, 0.1, 0.5), "iron_hot")
     b.table(-1.0, -1.8, 1.8, 0.9)
     b.bed(-3.6, -2.3)
+    b.bed(-3.3, -0.65, along_y=False)  # helper's (Bia) bed
     b.spot("counter", (1.0, 1.1, 0.05), 180.0)
     b.spot("oven", (2.8, -1.0, 0.05), 180.0)
     b.spot("work_table", (-1.0, -1.1, 0.05), 180.0)
     b.spot("bed", (-3.6, -2.3, 0.45))
+    b.spot("bed_helper", (-3.3, -0.65, 0.45))
     b.spot("firewood_drop", (3.9, -0.5, 0.05))
 
 
