@@ -1,11 +1,12 @@
 ## Headless test runner.
 ## Usage: godot --headless --path . --script res://tests/run_tests.gd
-## 1. Loads every .gd under res://src and res://tests to catch parse errors.
+## 1. Loads every .gd under res://src, res://tests and res://tools to catch parse errors.
 ## 2. Runs every `test_*` method of every res://tests/test_*.gd file.
+## Tests may be coroutines (use `await`); the runner awaits each one.
 ## Exits with code 1 if anything fails.
 extends SceneTree
 
-const SCRIPT_ROOTS: Array[String] = ["res://src", "res://tests"]
+const SCRIPT_ROOTS: Array[String] = ["res://src", "res://tests", "res://tools"]
 const TESTS_DIR: String = "res://tests"
 
 
@@ -15,22 +16,22 @@ func _initialize() -> void:
 
 	for root: String in SCRIPT_ROOTS:
 		for path: String in _find_files(root, ".gd"):
-			if load(path) == null:
+			if not _compiles(path):
 				printerr("PARSE FAIL: %s" % path)
 				failed += 1
 
 	for path: String in _find_files(TESTS_DIR, ".gd"):
 		if not path.get_file().begins_with("test_") or path.get_file() == "test_case.gd":
 			continue
-		var script: GDScript = load(path) as GDScript
-		if script == null:
+		if not _compiles(path):
 			continue
+		var script: GDScript = load(path) as GDScript
 		for method: Dictionary in script.get_script_method_list():
 			var method_name: String = method["name"]
 			if not method_name.begins_with("test_"):
 				continue
 			var test_case: Object = script.new()
-			test_case.call(method_name)
+			await test_case.call(method_name)
 			var failures: PackedStringArray = test_case.get("failures")
 			if failures.is_empty():
 				passed += 1
@@ -42,6 +43,12 @@ func _initialize() -> void:
 
 	print("\n%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## `load()` still returns a GDScript when compilation fails, so also check it can be instanced.
+func _compiles(path: String) -> bool:
+	var script: GDScript = load(path) as GDScript
+	return script != null and script.can_instantiate()
 
 
 func _find_files(dir_path: String, extension: String) -> PackedStringArray:
