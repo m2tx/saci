@@ -1,0 +1,400 @@
+## Villager decision making (GDD §5, §8.4 D). A finite state machine that runs the NPC's
+## RoutineResource by the TimeManager clock and reacts to its senses.
+##
+## Routine states: WALK_TO (heading to the block's marker), then SLEEP / WORK / IDLE /
+## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
+## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
+## (walks to the noise), CHASE (saw the Saci). When an interruption ends, the current
+## block is planned again.
+class_name NPCBrain
+extends Node
+
+enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE }
+
+signal state_changed(state: State)
+
+const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, State.IDLE, State.SEARCH_ITEM]
+
+## Tiago: investigates what the guard post hears and keeps it listening while awake.
+@export var responds_to_guard_alerts: bool = false
+## Game minutes spent alert in place before investigating / going back.
+@export var alert_minutes: float = 5.0
+## Game minutes looking around at a noise's origin.
+@export var investigate_minutes: float = 20.0
+## Game minutes asking around at the smithy when an item is missing.
+@export var search_minutes: float = 30.0
+## Game minutes at each patrol point.
+@export var patrol_pause_minutes: float = 10.0
+## Real seconds without seeing the Saci before a chase turns into an investigation.
+@export var lose_sight_seconds: float = 3.0
+@export var catch_distance: float = 1.0
+## Real seconds the Saci is ignored after being caught (lets it run away).
+@export var catch_cooldown_seconds: float = 5.0
+## Tiredness multiplier on nights after cutting wood (GDD §5: Bento sleeps deep).
+@export var cut_tiredness: float = 1.5
+## Minimum game hours at the forest for a woodcutting block to count.
+@export var min_cut_hours: float = 1.0
+
+var npc: Npc
+var state: State = State.IDLE
+var current_block: RoutineBlock
+var decision: RoutineDecision
+var target_marker: StringName
+var started: bool = false
+## Absolute game minutes until which work blocks are skipped (bad night).
+var work_blocked_until: float = -1.0
+var investigate_point: Vector3 = Vector3.ZERO
+var cut_hours: float = 0.0
+var cut_wood_today: bool = false
+
+var _arrival_state: State = State.IDLE
+var _arrived: bool = false
+var _state_minutes: float = 0.0
+var _patrol_points: Array[Node3D] = []
+var _patrol_index: int = 0
+var _alert_in_bed: bool = false
+var _has_investigate_point: bool = false
+var _lost_sight_time: float = 0.0
+var _catch_cooldown: float = 0.0
+var _last_blocked: bool = false
+
+
+## Called by the Npc once its components are ready (children are ready before parents).
+func setup(owner_npc: Npc) -> void:
+	npc = owner_npc
+	TimeManager.time_advanced.connect(_on_time_advanced)
+	npc.arrived.connect(_on_arrived)
+	npc.sleep.woke_up.connect(_on_woke_up)
+	npc.sleep.fell_asleep.connect(_on_fell_asleep)
+	npc.sleep.rest_evaluated.connect(_on_rest_evaluated)
+	npc.perception.player_seen.connect(_on_player_seen)
+	npc.perception.noise_heard.connect(_on_noise_heard)
+	if responds_to_guard_alerts:
+		EventBus.guard_alerted.connect(_on_guard_alerted)
+
+
+func _physics_process(delta: float) -> void:
+	if npc == null:
+		return
+	if not started:
+		# Wait for the navmesh so the NPC can be snapped onto it.
+		if npc.is_navigation_ready():
+			start()
+		return
+	_catch_cooldown = maxf(_catch_cooldown - delta, 0.0)
+	if state == State.CHASE:
+		_update_chase(delta)
+	if responds_to_guard_alerts:
+		for zone: Node in get_tree().get_nodes_in_group(GuardHearingZone.GROUP):
+			(zone as GuardHearingZone).enabled = not npc.sleep.asleep
+
+
+## Places the NPC where its current block wants it (no walking) and starts the FSM.
+func start() -> void:
+	started = true
+	replan(true)
+
+
+func get_routine() -> RoutineResource:
+	return npc.profile.routine if npc.profile != null else null
+
+
+func get_home_marker() -> StringName:
+	var routine: RoutineResource = get_routine()
+	return routine.get_sleep_marker() if routine != null else &""
+
+
+func is_work_blocked() -> bool:
+	return TimeManager.total_minutes < work_blocked_until
+
+
+func is_in_routine() -> bool:
+	return state in ROUTINE_STATES
+
+
+## Resolves the block active now and heads there (or appears there with `snap`).
+func replan(snap: bool = false) -> void:
+	var routine: RoutineResource = get_routine()
+	if routine == null:
+		return
+	_finish_block()
+	current_block = routine.get_block_at(TimeManager.get_hour_float())
+	_last_blocked = is_work_blocked()
+	decision = RoutineDecision.decide(current_block, WorldState, _last_blocked, get_home_marker())
+	if decision.is_search():
+		go_to(decision.marker, State.SEARCH_ITEM, snap)
+	else:
+		go_to(decision.marker, state_for_action(decision.action), snap)
+
+
+static func state_for_action(action: RoutineBlock.Action) -> State:
+	match action:
+		RoutineBlock.Action.SLEEP:
+			return State.SLEEP
+		RoutineBlock.Action.IDLE, RoutineBlock.Action.SOCIALIZE:
+			return State.IDLE
+		_:
+			return State.WORK
+
+
+func go_to(marker: StringName, arrival_state: State, snap: bool = false) -> void:
+	_leave_bed()
+	target_marker = marker
+	_arrival_state = arrival_state
+	_patrol_points.clear()
+	var target: Node3D = MarkerLookup.find(npc, marker)
+	if target != null and target.get_child_count() > 0 and target is not Building:
+		for child: Node in target.get_children():
+			if child is Marker3D:
+				_patrol_points.append(child)
+		_patrol_index = _nearest_patrol_index() if snap else _patrol_index % maxi(_patrol_points.size(), 1)
+	var destination: Node3D = get_target_node()
+	if snap or destination == null:
+		if destination != null and arrival_state != State.SLEEP:
+			npc.teleport_to(destination.global_position)
+		_set_state(State.WALK_TO)
+		_on_arrived()
+		return
+	_set_state(State.WALK_TO)
+	npc.navigate_to(destination.global_position)
+
+
+## The marker node the NPC is heading to (current patrol point for routes).
+func get_target_node() -> Node3D:
+	if not _patrol_points.is_empty():
+		return _patrol_points[_patrol_index % _patrol_points.size()]
+	return MarkerLookup.find(npc, target_marker)
+
+
+func _on_arrived() -> void:
+	_arrived = true
+	_state_minutes = 0.0
+	match state:
+		State.WALK_TO:
+			_enter_arrival_state()
+		State.INVESTIGATE:
+			_state_minutes = 0.0
+
+
+func _enter_arrival_state() -> void:
+	var destination: Node3D = get_target_node()
+	match _arrival_state:
+		State.SLEEP:
+			_set_state(State.SLEEP)
+			if destination != null:
+				npc.lie_down(destination)
+			npc.sleep.tiredness_factor = npc.profile.tiredness_factor * (cut_tiredness if cut_wood_today else 1.0)
+			cut_wood_today = false
+			npc.perception.enabled = false
+			npc.sleep.begin_rest()
+		State.SEARCH_ITEM:
+			_set_state(State.SEARCH_ITEM)
+			EventBus.item_missing_noticed.emit(decision.missing_item_id, npc.npc_id)
+			EventBus.replacement_requested.emit(decision.missing_item_id, npc.npc_id)
+		_:
+			_set_state(_arrival_state)
+			if destination != null:
+				npc.face_point(destination.global_position)
+
+
+func _on_time_advanced(game_minutes: float) -> void:
+	if not started or npc == null:
+		return
+	_state_minutes += game_minutes
+	match state:
+		State.WORK:
+			if decision != null and decision.action == RoutineBlock.Action.CUT_WOOD and _arrived:
+				cut_hours += game_minutes / 60.0
+			if not _patrol_points.is_empty() and _state_minutes >= patrol_pause_minutes:
+				_patrol_index = (_patrol_index + 1) % _patrol_points.size()
+				_set_state(State.WALK_TO)
+				_arrival_state = State.WORK
+				npc.navigate_to(get_target_node().global_position)
+		State.SEARCH_ITEM:
+			if _state_minutes >= search_minutes:
+				go_to(decision.after_search_marker, state_for_action(decision.after_search_action))
+		State.ALERT:
+			if _alert_in_bed:
+				if _routine_changed():
+					resume_routine()
+			elif _state_minutes >= alert_minutes:
+				if _has_investigate_point:
+					investigate(investigate_point)
+				else:
+					resume_routine()
+		State.INVESTIGATE:
+			if _arrived and _state_minutes >= investigate_minutes:
+				resume_routine()
+	if is_in_routine() and _routine_changed():
+		replan()
+
+
+func _routine_changed() -> bool:
+	var routine: RoutineResource = get_routine()
+	return routine.get_block_at(TimeManager.get_hour_float()) != current_block or is_work_blocked() != _last_blocked
+
+
+func resume_routine() -> void:
+	_has_investigate_point = false
+	npc.perception.enabled = true
+	replan()
+
+
+## Walks to `point` and looks around there.
+func investigate(point: Vector3) -> void:
+	_leave_bed()
+	investigate_point = point
+	_has_investigate_point = true
+	_arrived = false
+	_state_minutes = 0.0
+	_set_state(State.INVESTIGATE)
+	npc.navigate_to(point)
+
+
+func chase(player: Node3D) -> void:
+	_leave_bed()
+	_lost_sight_time = 0.0
+	if state != State.CHASE:
+		_set_state(State.CHASE)
+		EventBus.player_spotted.emit(npc.npc_id, player.global_position)
+	npc.navigate_to(player.global_position, true)
+
+
+# --- senses -------------------------------------------------------------------------
+
+
+func _on_player_seen(player: Node3D) -> void:
+	if _catch_cooldown > 0.0 or npc.sleep.asleep:
+		return
+	chase(player)
+
+
+func _update_chase(delta: float) -> void:
+	var player: Node3D = get_tree().get_first_node_in_group(NpcPerception.PLAYER_GROUP) as Node3D
+	if player == null:
+		resume_routine()
+		return
+	if npc.perception.seeing_player:
+		_lost_sight_time = 0.0
+		npc.navigate_to(player.global_position, true)
+		if npc.global_position.distance_to(player.global_position) <= catch_distance:
+			_catch_cooldown = catch_cooldown_seconds
+			EventBus.player_caught.emit(npc.npc_id)
+			_alert_in_bed = false
+			_has_investigate_point = false
+			_set_state(State.ALERT)
+			npc.stop()
+	else:
+		_lost_sight_time += delta
+		if _lost_sight_time >= lose_sight_seconds:
+			investigate(npc.perception.last_seen_position)
+
+
+func _on_noise_heard(noise: NoiseEvent) -> void:
+	if state == State.CHASE or state == State.SLEEP:
+		return
+	_alert_at(noise.origin)
+
+
+func _on_guard_alerted(origin: Vector3, _source_type: StringName) -> void:
+	if npc.sleep.asleep or state == State.CHASE:
+		return
+	investigate(origin)
+
+
+func _alert_at(origin: Vector3) -> void:
+	if state == State.INVESTIGATE:
+		investigate(origin)
+		return
+	_alert_in_bed = false
+	investigate_point = origin
+	_has_investigate_point = true
+	_leave_bed()
+	npc.stop()
+	npc.face_point(origin)
+	_state_minutes = 0.0
+	_set_state(State.ALERT)
+
+
+func _on_woke_up(_cause: StringName) -> void:
+	if state != State.SLEEP:
+		return
+	# Light sleeper woke: alert in bed, eyes open; dozes off again or gets up when rest ends.
+	_alert_in_bed = true
+	_has_investigate_point = false
+	npc.perception.enabled = true
+	_state_minutes = 0.0
+	_set_state(State.ALERT)
+
+
+func _on_fell_asleep() -> void:
+	if state == State.ALERT and _alert_in_bed:
+		_alert_in_bed = false
+		npc.perception.enabled = false
+		_set_state(State.SLEEP)
+
+
+func _on_rest_evaluated(_quality: float, outcome: SleepComponent.DayOutcome) -> void:
+	work_blocked_until = compute_blocked_until(get_routine(), outcome, TimeManager.total_minutes,
+		npc.sleep.delay_hours)
+
+
+## Absolute game minutes until which work is skipped after the dawn evaluation:
+## DELAYED → the first work block starts `delay_hours` late; FAILED → no work until the
+## next sleep block; NORMAL → -1.
+static func compute_blocked_until(routine: RoutineResource, outcome: SleepComponent.DayOutcome,
+		now_minutes: float, delay_hours: float) -> float:
+	if routine == null or outcome == SleepComponent.DayOutcome.NORMAL:
+		return -1.0
+	var hour: float = fposmod(now_minutes, TimeManager.MINUTES_PER_DAY) / TimeManager.MINUTES_PER_HOUR
+	var until_hour: float
+	var extra: float = 0.0
+	if outcome == SleepComponent.DayOutcome.DELAYED:
+		until_hour = routine.next_start_of(RoutineDecision.WORK_ACTIONS, hour)
+		extra = delay_hours
+	else:
+		until_hour = routine.next_start_of([RoutineBlock.Action.SLEEP], hour)
+	if until_hour < 0.0:
+		return -1.0
+	return now_minutes + (fposmod(until_hour - hour, 24.0) + extra) * TimeManager.MINUTES_PER_HOUR
+
+
+# --- helpers ------------------------------------------------------------------------
+
+
+func _set_state(value: State) -> void:
+	if value != State.INVESTIGATE:
+		_arrived = value != State.WALK_TO and value != State.CHASE
+	if value == state:
+		return
+	state = value
+	state_changed.emit(state)
+	EventBus.npc_state_changed.emit(npc.npc_id, state)
+
+
+func _leave_bed() -> void:
+	_alert_in_bed = false
+	if npc.lying:
+		npc.get_up()
+	if npc.sleep.resting:
+		npc.sleep.end_rest()
+	npc.perception.enabled = true
+
+
+## Called before a new plan: reports a finished woodcutting block.
+func _finish_block() -> void:
+	if cut_hours >= min_cut_hours:
+		cut_wood_today = true
+		EventBus.wood_cut.emit(npc.npc_id, cut_hours)
+	cut_hours = 0.0
+
+
+func _nearest_patrol_index() -> int:
+	var best: int = 0
+	var best_distance: float = INF
+	for i: int in _patrol_points.size():
+		var distance: float = npc.global_position.distance_squared_to(_patrol_points[i].global_position)
+		if distance < best_distance:
+			best = i
+			best_distance = distance
+	return best

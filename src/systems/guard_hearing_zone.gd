@@ -11,6 +11,7 @@ signal alert_started(origin: Vector3, source_type: StringName)
 signal alert_ended()
 
 const LISTENER_GROUP: StringName = &"sound_listeners"
+const GROUP: StringName = &"guard_hearing_zones"
 const LAYER_TRIGGERS: int = 1 << 4
 
 ## Farthest a noise can be heard from. Measured from the hearing centre: tavern doors
@@ -37,6 +38,7 @@ func _init() -> void:
 	monitoring = false
 	monitorable = false
 	add_to_group(LISTENER_GROUP)
+	add_to_group(GROUP)
 
 
 func _ready() -> void:
