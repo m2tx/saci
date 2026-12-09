@@ -44,3 +44,23 @@ signal guard_alerted(origin: Vector3, source_type: StringName)
 ## A sleeper was evaluated at dawn (GDD §8.4 C); outcome is SleepComponent.DayOutcome.
 @warning_ignore("unused_signal")
 signal npc_rest_evaluated(npc_id: StringName, rest_quality: float, outcome: int)
+
+## An NPC asked the smithy for a replacement of a missing item (Seu Bento → Mestre Otto).
+@warning_ignore("unused_signal")
+signal replacement_requested(item_id: StringName, npc_id: StringName)
+
+## A missing item exists again (forged replacement); the game respawns it at its anchor.
+@warning_ignore("unused_signal")
+signal item_replaced(item_id: StringName)
+
+## The lumberjack finished a woodcutting block at the forest (Stage 7 applies the economy).
+@warning_ignore("unused_signal")
+signal wood_cut(npc_id: StringName, hours: float)
+
+## An NPC reached the Saci while chasing it.
+@warning_ignore("unused_signal")
+signal player_caught(npc_id: StringName)
+
+## An NPC's brain changed state (debug overlay, HUD).
+@warning_ignore("unused_signal")
+signal npc_state_changed(npc_id: StringName, state: int)

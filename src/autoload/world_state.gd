@@ -19,6 +19,13 @@ var forest_edge_progress: float = 0.0:
 var security_alert_level: AlertLevel = AlertLevel.NORMAL:
 	set = set_security_alert_level
 var stolen_items: Array[StringName] = []
+## Items gone from their owners: picked up by the Saci (carried or stashed) and not
+## replaced yet. NPCs check this, not stolen_items, to know an item is unavailable.
+var missing_items: Array[StringName] = []
+
+
+func _ready() -> void:
+	EventBus.item_stolen.connect(mark_item_missing)
 
 
 ## Restores the start of a new game (emits change signals, so listeners refresh).
@@ -27,6 +34,7 @@ func reset() -> void:
 	forest_edge_progress = 0.0
 	security_alert_level = AlertLevel.NORMAL
 	stolen_items.clear()
+	missing_items.clear()
 
 
 func set_firewood_stock(value: int) -> void:
@@ -99,3 +107,21 @@ func deposit_item(item_id: StringName) -> void:
 
 func is_item_stolen(item_id: StringName) -> bool:
 	return item_id in stolen_items
+
+
+func mark_item_missing(item_id: StringName) -> void:
+	if item_id not in missing_items:
+		missing_items.append(item_id)
+
+
+func is_item_missing(item_id: StringName) -> bool:
+	return item_id in missing_items
+
+
+## A replacement exists again (e.g. Mestre Otto forged a new axe). stolen_items keeps
+## the record of what was stashed.
+func restore_item(item_id: StringName) -> void:
+	if item_id not in missing_items:
+		return
+	missing_items.erase(item_id)
+	EventBus.item_replaced.emit(item_id)
