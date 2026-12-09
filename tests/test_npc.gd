@@ -163,6 +163,42 @@ func test_vision_cone() -> void:
 	perception.free()
 
 
+func test_npc_appearance_follows_profile() -> void:
+	var metadata: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://assets/models/characters/characters.json"))
+	var dir: DirAccess = DirAccess.open("res://assets/data/npcs")
+	var looks: Array[String] = []
+	for file_name: String in dir.get_files():
+		if not file_name.ends_with(".tres"):
+			continue
+		var profile: NpcProfile = load("res://assets/data/npcs/" + file_name) as NpcProfile
+		check(NpcAppearance.BODY_SCENES.has(profile.body), "%s: known body %s" % [profile.id, profile.body])
+		var info: Dictionary = metadata.get("villager_%s" % profile.body, {})
+		for accessory: String in profile.accessories:
+			check(accessory in info.get("accessories", []), "%s: %s fits the %s body" % [profile.id, accessory, profile.body])
+		var appearance: NpcAppearance = NpcAppearance.new()
+		appearance.apply(profile)
+		var shown: PackedStringArray = appearance.get_visible_accessories()
+		shown.sort()
+		var wanted: PackedStringArray = profile.accessories.duplicate()
+		wanted.sort()
+		check_eq(shown, wanted, "%s shows only its accessories" % profile.id)
+		var body: MeshInstance3D = appearance.model.find_child("villager_%s" % profile.body, true, false) as MeshInstance3D
+		var shirt_found: bool = false
+		for surface: int in body.mesh.get_surface_count():
+			if body.mesh.surface_get_material(surface).resource_name == "shirt":
+				shirt_found = true
+				var tinted: StandardMaterial3D = body.get_surface_override_material(surface) as StandardMaterial3D
+				check(tinted != null and tinted.albedo_color == profile.color, "%s: shirt in its colour" % profile.id)
+		check(shirt_found, "%s: body has a shirt slot" % profile.id)
+		check_eq(appearance.get_current_clip(), &"idle", "%s starts idle" % profile.id)
+		var look: String = "%s %s %s" % [profile.body, wanted, profile.color]
+		check(look not in looks, "%s looks different from the others" % profile.id)
+		looks.append(look)
+		appearance.free()
+	check_eq(looks.size(), 10, "every villager profile checked")
+
+
 func test_game_scene_npcs_run_routines() -> void:
 	WorldState.reset()
 	TimeManager.reset()
@@ -197,6 +233,23 @@ func test_game_scene_npcs_run_routines() -> void:
 	check_eq(npcs[&"otto"].brain.state, NPCBrain.State.SLEEP, "Otto sleeps at 06:00")
 	check(npcs[&"otto"].sleep.asleep and npcs[&"otto"].lying, "Otto lies in bed")
 	check_eq(npcs[&"joaquim"].brain.state, NPCBrain.State.WORK, "Joaquim works at 06:00")
+	# Stage 14: the model plays the clip for what each villager is doing.
+	var otto: Npc = npcs[&"otto"]
+	otto.appearance.update_clip()
+	check_eq(otto.appearance.get_current_clip(), &"sleep", "Otto's model sleeps")
+	check(otto.visual.global_basis.y.dot(Vector3.UP) < 0.1, "Otto's model lies flat")
+	check((-otto.visual.global_basis.z).dot(Vector3.UP) > 0.9, "Otto lies on his back, face up")
+	var joaquim: Npc = npcs[&"joaquim"]
+	joaquim.appearance.update_clip()
+	check_eq(joaquim.appearance.get_current_clip(), &"work", "Joaquim's model works")
+	joaquim.velocity = Vector3(joaquim.walk_speed, 0.0, 0.0)
+	joaquim.appearance.update_clip()
+	check_eq(joaquim.appearance.get_current_clip(), &"walk", "a moving villager walks")
+	joaquim.running = true
+	joaquim.appearance.update_clip()
+	check_eq(joaquim.appearance.get_current_clip(), &"run", "a running villager runs")
+	joaquim.running = false
+	joaquim.velocity = Vector3.ZERO
 
 	# Bento: low firewood and a stolen axe → asks Otto for a new one at 07:00.
 	var bento: Npc = npcs[&"bento"]
@@ -250,7 +303,7 @@ func test_game_scene_npcs_run_routines() -> void:
 	check_eq(bento.brain.decision.reason, RoutineDecision.Reason.TIRED, "stays home instead of working")
 
 	# Senses: Joaquim spots a Saci standing in front of him and gives chase.
-	var joaquim: Npc = npcs[&"joaquim"]
+	joaquim = npcs[&"joaquim"]
 	var saci: SaciController = game.get_node(^"Saci")
 	saci.input_enabled = false
 	joaquim.brain.replan(true)

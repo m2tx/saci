@@ -13,5 +13,15 @@ extends Resource
 @export_range(0.25, 24.0, 0.25) var time_to_deep_sleep_hours: float = 3.0
 ## Base multiplier of sleep depth; Stage 5/6 raise it after tiring days.
 @export_range(0.1, 3.0, 0.05) var tiredness_factor: float = 1.0
-## Whitebox body colour.
+## Look (Stage 14, NpcAppearance). `color` is the shirt: each villager's own colour.
 @export var color: Color = Color.WHITE
+## Base model: &"male" or &"female" (NpcAppearance.BODY_SCENES).
+@export var body: StringName = &"male"
+@export var skin_color: Color = Color(0.78, 0.56, 0.4)
+@export var hair_color: Color = Color(0.15, 0.1, 0.06)
+@export var pants_color: Color = Color(0.3, 0.25, 0.2)
+@export var shoes_color: Color = Color(0.2, 0.13, 0.08)
+## Belt, hats, scarves and vests.
+@export var accent_color: Color = Color(0.35, 0.22, 0.12)
+## Accessory meshes shown on the body (`acc_*` names from characters.json).
+@export var accessories: PackedStringArray = []

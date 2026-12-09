@@ -30,6 +30,7 @@ func _run() -> void:
 	_check(_npcs().all(func(npc: Npc) -> bool: return npc.brain.started), "all NPCs started")
 
 	await _step_day_and_night()
+	await _step_characters()
 	await _step_camera_and_interiors()
 	await _step_landscape()
 	await _step_window_peek()
@@ -63,6 +64,86 @@ func _step_day_and_night() -> void:
 	_check(_npc(&"tiago").brain.state == NPCBrain.State.WORK, "night: Tiago on guard duty")
 	_check(not (game.get_node(^"Sound/AnvilNoise") as ContinuousNoiseEmitter).active, "night: anvil quiet")
 	await _shot("02_night_plaza")
+
+
+# --- Stage 14/15 character models -------------------------------------------------------
+
+
+func _step_characters() -> void:
+	await _set_hour(10.0)
+	# Every villager look in a row on the open meadow by the lake, facing a fixed camera.
+	var lake: Node3D = game.find_child("Lake", true, false) as Node3D
+	var origin: Vector3 = lake.global_position + Vector3(16, 0, -12)
+	var lineup: Node3D = Node3D.new()
+	game.add_child(lineup)
+	var dir: DirAccess = DirAccess.open("res://assets/data/npcs")
+	var files: PackedStringArray = dir.get_files()
+	var profiles: Array[NpcProfile] = []
+	for file_name: String in files:
+		if file_name.ends_with(".tres"):
+			profiles.append(load("res://assets/data/npcs/" + file_name) as NpcProfile)
+	var appearances: Array[NpcAppearance] = []
+	for i: int in profiles.size():
+		var appearance: NpcAppearance = NpcAppearance.new()
+		lineup.add_child(appearance)
+		appearance.global_position = _ground(origin + Vector3((i - (profiles.size() - 1) / 2.0) * 0.85, 0, 0))
+		appearance.apply(profiles[i])
+		appearances.append(appearance)
+	_check(appearances.all(func(a: NpcAppearance) -> bool: return a.model != null), "lineup: every villager model built")
+	var camera: Camera3D = Camera3D.new()
+	game.add_child(camera)
+	camera.global_position = _ground(origin) + Vector3(0, 1.3, -6.2)
+	camera.look_at(_ground(origin) + Vector3(0, 0.95, 0))
+	camera.current = true
+	await _shot("01b_villagers")
+	var clips: Array[StringName] = [&"walk", &"run", &"work", &"alert", &"sleep", &"idle"]
+	for i: int in appearances.size():
+		appearances[i].animator.play(clips[i % clips.size()], 0.0)
+	await get_tree().create_timer(0.35).timeout
+	await _shot("01c_villager_clips")
+	camera.global_position = _ground(origin) + Vector3(-1.2, 1.5, -2.2)
+	camera.look_at(_ground(origin) + Vector3(-0.85, 1.0, 0))
+	await _shot("01d_villager_clips_close")
+	lineup.queue_free()
+
+	# A real villager at work: Joaquim at his fruit stand.
+	var joaquim: Npc = _npc(&"joaquim")
+	_check(joaquim.appearance.get_current_clip() == &"work", "Joaquim's model plays work")
+	var head: Vector3 = joaquim.global_position + Vector3(0, 1.2, 0)
+	camera.global_position = _clear_view(head, joaquim.get_facing(), 2.4)
+	camera.look_at(joaquim.global_position + Vector3(0, 1.0, 0))
+	await _shot("01e_joaquim_working")
+	camera.queue_free()
+	saci.camera_rig.camera.current = true
+
+	# Otto asleep in his bed (Saci inside the smithy: roof hidden).
+	await _set_hour(23.5)
+	var otto: Npc = _npc(&"otto")
+	await _place(otto.global_position + Vector3(1.0, 0.1, 0.6))
+	await _frames(2)
+	_check(otto.lying and otto.appearance.get_current_clip() == &"sleep", "Otto's model sleeps in bed")
+	await _shot("02b_otto_sleeping")
+
+
+## A camera spot `distance` from `target` with nothing in between, trying directions
+## round from `preferred`.
+func _clear_view(target: Vector3, preferred: Vector3, distance: float) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for i: int in 16:
+		var direction: Vector3 = preferred.rotated(Vector3.UP, TAU * i / 16.0)
+		direction = (Vector3(direction.x, 0.0, direction.z).normalized() + Vector3(0, 0.35, 0)).normalized()
+		var candidate: Vector3 = target + direction * distance
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(target, candidate, 1)
+		if space.intersect_ray(query).is_empty():
+			return candidate
+	return target + Vector3(0, distance, 0)
+
+
+func _ground(point: Vector3) -> Vector3:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		point + Vector3.UP * 20.0, point + Vector3.DOWN * 20.0, 1)
+	var hit: Dictionary = game.get_world_3d().direct_space_state.intersect_ray(query)
+	return hit["position"] if not hit.is_empty() else point
 
 
 # --- §7.2 camera, interiors, cave ------------------------------------------------------

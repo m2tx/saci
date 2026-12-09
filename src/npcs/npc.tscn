@@ -4,21 +4,11 @@
 [ext_resource type="Script" path="res://src/npcs/npc_perception.gd" id="2_perception"]
 [ext_resource type="Script" path="res://src/npcs/sleep_component.gd" id="3_sleep"]
 [ext_resource type="Script" path="res://src/npcs/npc_brain.gd" id="4_brain"]
+[ext_resource type="Script" path="res://src/npcs/npc_appearance.gd" id="5_appearance"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.22
 height = 1.6
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-radius = 0.3
-height = 1.6
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_face"]
-albedo_color = Color(0.95, 0.85, 0.7, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_face"]
-material = SubResource("StandardMaterial3D_face")
-size = Vector3(0.3, 0.12, 0.1)
 
 [node name="Npc" type="CharacterBody3D"]
 collision_layer = 4
@@ -31,13 +21,8 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="Body" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
-mesh = SubResource("CapsuleMesh_body")
-
-[node name="Face" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.27)
-mesh = SubResource("BoxMesh_face")
+[node name="Appearance" type="Node3D" parent="Visual"]
+script = ExtResource("5_appearance")
 
 [node name="Perception" type="Node3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.2)

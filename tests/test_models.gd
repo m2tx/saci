@@ -18,6 +18,9 @@ const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
 ## Landscape models (Stage 12): only the lake collides.
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
+## Rigged, animated characters (Stage 14+), described by characters.json.
+const CHARACTERS: Array[String] = ["villager_male", "villager_female"]
+const CHARACTERS_JSON: String = "res://assets/models/characters/characters.json"
 
 
 func test_buildings_have_required_nodes() -> void:
@@ -162,6 +165,45 @@ func test_scenery_models() -> void:
 		"scenery.json gives the water level")
 
 
+func test_character_models() -> void:
+	var metadata: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARACTERS_JSON))
+	check_eq(metadata.keys().size(), CHARACTERS.size(), "characters.json entry count")
+	for character: String in CHARACTERS:
+		var info: Dictionary = metadata.get(character, {})
+		check(not info.is_empty(), "%s in characters.json" % character)
+		var root: Node = _instantiate("res://assets/models/characters/%s.glb" % character)
+		if root == null or info.is_empty():
+			continue
+		var skeletons: Array[Node] = root.find_children("*", "Skeleton3D", true, false)
+		check_eq(skeletons.size(), 1, "%s has one skeleton" % character)
+		if skeletons.size() == 1:
+			var skeleton: Skeleton3D = skeletons[0]
+			for bone: String in info["bones"]:
+				check(skeleton.find_bone(bone) >= 0, "%s: bone %s" % [character, bone])
+		var player: AnimationPlayer = CharacterAnimator.find_player(root)
+		check(player != null, "%s has an AnimationPlayer" % character)
+		if player != null:
+			check(player.has_animation(&"RESET"), "%s: RESET pose (import_rest_as_RESET)" % character)
+			for clip: String in info["clips"]:
+				check(player.has_animation(clip), "%s: clip %s" % [character, clip])
+				if player.has_animation(clip):
+					check(player.get_animation(clip).length > 0.3, "%s: clip %s has frames" % [character, clip])
+		var slots: Dictionary = {}
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			check((node as MeshInstance3D).skin != null, "%s: %s is skinned" % [character, node.name])
+			for surface: int in mesh.get_surface_count():
+				slots[mesh.surface_get_material(surface).resource_name] = true
+		for slot: String in info["slots"]:
+			check(slots.has(slot), "%s: material slot %s" % [character, slot])
+		for accessory: String in info["accessories"]:
+			check(root.find_child(accessory, true, false) is MeshInstance3D,
+				"%s: accessory %s" % [character, accessory])
+		var height: float = info["height"]
+		check(height > 1.55 and height < 1.85, "%s: villager height %.2f m" % [character, height])
+		root.free()
+
+
 func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:
@@ -170,6 +212,8 @@ func test_every_glb_is_imported() -> void:
 		expected.append("res://assets/models/props/%s.glb" % prop)
 	for model: String in SCENERY:
 		expected.append("res://assets/models/scenery/%s.glb" % model)
+	for model: String in CHARACTERS:
+		expected.append("res://assets/models/characters/%s.glb" % model)
 	var found: Array[String] = _find_glb("res://assets/models")
 	found.sort()
 	expected.sort()

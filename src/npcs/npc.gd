@@ -1,5 +1,5 @@
-## A villager's body (GDD §5): whitebox capsule tinted with the profile colour, moved
-## along the navmesh by a NavigationAgent3D. Decisions live in the NPCBrain child.
+## A villager's body (GDD §5): the profile's rigged model (NpcAppearance), moved along
+## the navmesh by a NavigationAgent3D. Decisions live in the NPCBrain child.
 ## Layer 3 `npcs`, mask 1 `world_static`: NPCs ignore door panels (layer 4) and each other.
 class_name Npc
 extends CharacterBody3D
@@ -10,6 +10,10 @@ const GROUP: StringName = &"npcs"
 const FLOOR_Y: float = 0.05
 const MAX_STUCK_WARPS: int = 5
 const NAV_PROBE: Vector3 = Vector3(1000.0, 0.0, 1000.0)
+## Depth of the model behind its origin: raises the lying body so its back rests on the spot.
+const LYING_BACK_HEIGHT: float = 0.14
+## Half the villager's height: from the feet (model origin) to the middle of the body.
+const LYING_CENTER_OFFSET: float = 0.85
 
 @export var profile: NpcProfile
 @export var walk_speed: float = 2.2
@@ -25,6 +29,7 @@ const NAV_PROBE: Vector3 = Vector3(1000.0, 0.0, 1000.0)
 @onready var body_shape: CollisionShape3D = $CollisionShape3D
 @onready var sleep: SleepComponent = $SleepComponent
 @onready var perception: NpcPerception = $Visual/Perception
+@onready var appearance: NpcAppearance = $Visual/Appearance
 @onready var brain: NPCBrain = $NPCBrain
 
 var npc_id: StringName = &""
@@ -43,10 +48,7 @@ func _ready() -> void:
 		npc_id = profile.id
 		sleep.profile = profile
 		sleep.npc_id = profile.id
-		var body_mesh: MeshInstance3D = visual.get_node(^"Body") as MeshInstance3D
-		var material: StandardMaterial3D = StandardMaterial3D.new()
-		material.albedo_color = profile.color
-		body_mesh.material_override = material
+		appearance.apply(profile, self)
 	brain.setup(self)
 
 
@@ -117,14 +119,17 @@ func teleport_to(point: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
-## Lies on a bed (or sits on the guard's seat) at `spot`: no physics, body tilted.
+## Lies on a bed (or sits on the guard's seat) at `spot`: no physics, body on its back
+## with the head towards the spot's -Z (the pillow end) and the back on the mattress.
 func lie_down(spot: Node3D) -> void:
 	stop()
 	lying = true
 	body_shape.disabled = true
 	global_position = spot.global_position + Vector3.UP * 0.1
-	visual.rotation = Vector3(-PI / 2.0, spot.global_rotation.y, 0.0)
-	visual.position = Vector3(0.0, 0.3, 0.0)
+	visual.rotation = Vector3(PI / 2.0, spot.global_rotation.y + PI, 0.0)
+	# The model's origin is at its feet: slide it so the middle of the body is on the spot.
+	var to_feet: Vector3 = Vector3(spot.global_basis.z.x, 0.0, spot.global_basis.z.z).normalized()
+	visual.position = Vector3(0.0, LYING_BACK_HEIGHT, 0.0) + to_feet * LYING_CENTER_OFFSET
 
 
 func get_up() -> void:

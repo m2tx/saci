@@ -1,0 +1,92 @@
+{
+  "villager_female": {
+    "accessories": [
+      "acc_apron",
+      "acc_headscarf",
+      "acc_straw_hat"
+    ],
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R"
+    ],
+    "clips": [
+      "idle",
+      "walk",
+      "run",
+      "sleep",
+      "work",
+      "alert"
+    ],
+    "height": 1.662,
+    "slots": [
+      "skin",
+      "hair",
+      "shirt",
+      "pants",
+      "shoes",
+      "accent"
+    ]
+  },
+  "villager_male": {
+    "accessories": [
+      "acc_straw_hat",
+      "acc_flannel_hat",
+      "acc_guard_cap",
+      "acc_capital_helmet",
+      "acc_beard",
+      "acc_leather_apron",
+      "acc_vest"
+    ],
+    "bones": [
+      "hips",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "upper_arm.L",
+      "forearm.L",
+      "hand.L",
+      "upper_arm.R",
+      "forearm.R",
+      "hand.R",
+      "thigh.L",
+      "shin.L",
+      "foot.L",
+      "thigh.R",
+      "shin.R",
+      "foot.R"
+    ],
+    "clips": [
+      "idle",
+      "walk",
+      "run",
+      "sleep",
+      "work",
+      "alert"
+    ],
+    "height": 1.74,
+    "slots": [
+      "skin",
+      "hair",
+      "shirt",
+      "pants",
+      "shoes",
+      "accent"
+    ]
+  }
+}

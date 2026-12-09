@@ -647,7 +647,7 @@ def build_bakery(b: Building) -> None:
     b.spot("oven", (2.8, -1.0, 0.05), 180.0)
     b.spot("work_table", (-1.0, -1.1, 0.05), 180.0)
     b.spot("bed", (-3.6, -2.3, 0.45))
-    b.spot("bed_helper", (-3.3, -0.65, 0.45))
+    b.spot("bed_helper", (-3.3, -0.65, 0.45), 90.0)  # crosswise bed: head to the west wall
     b.spot("firewood_drop", (3.9, -0.5, 0.05))
 
 
@@ -792,7 +792,7 @@ def build_tavern(b: Building) -> None:
     for x in (-2.0, 2.0):
         b.lamp_post(x, 4.6)
     b.spot("bar", (-1.8, -1.8, 0.05))
-    b.spot("bed", (3.6, -2.8, 0.45))
+    b.spot("bed", (3.6, -2.8, 0.45), -90.0)  # crosswise bed: head to the east wall
     b.spot("lamp", (0.0, 4.6, 0.05), 180.0)
 
 

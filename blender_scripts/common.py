@@ -88,6 +88,17 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "forest_canopy": (0.035, 0.11, 0.03),
     "forest_canopy_light": (0.07, 0.16, 0.04),
     "rock_mountain": (0.07, 0.075, 0.05),
+    # Characters (Stage 14): near-white slots that Godot tints per NPC (albedo_color × texture),
+    # plus fixed materials for eyes and trade accessories.
+    "skin": (0.92, 0.92, 0.92),
+    "hair": (0.92, 0.92, 0.92),
+    "shirt": (0.92, 0.92, 0.92),
+    "pants": (0.92, 0.92, 0.92),
+    "shoes": (0.92, 0.92, 0.92),
+    "accent": (0.92, 0.92, 0.92),
+    "eye_dark": (0.02, 0.015, 0.01),
+    "apron_white": (0.82, 0.80, 0.74),
+    "leather": (0.24, 0.13, 0.06),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -114,6 +125,8 @@ MATERIAL_PATTERN: dict[str, str] = {
     "roof_tile_dark": "tiles_moss",
     "lake_bed": "silt", "mud": "wet_earth", "grass_bank": "leaves",
     "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
+    "shirt": "plaster", "pants": "plaster", "accent": "plaster", "apron_white": "plaster",
+    "leather": "plaster",
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
@@ -576,8 +589,22 @@ def ridged2(x: float, y: float, scale: float, seed: float) -> float:
     return 1.0 - abs(fbm2(x, y, scale, seed))
 
 
-def export_glb(path: Path) -> None:
+def export_glb(path: Path, animations: bool = False) -> None:
+    """Exports the scene. With `animations`, every action becomes one glTF animation
+    named after it (skinned characters); otherwise no animation data is written."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    extra = {}
+    if animations:
+        extra = {
+            "export_animations": True,
+            "export_animation_mode": "ACTIONS",
+            "export_skins": True,
+            "export_force_sampling": True,
+            "export_def_bones": False,
+            "export_anim_single_armature": True,
+        }
+    else:
+        extra = {"export_animations": False}
     bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format="GLB",
@@ -587,6 +614,7 @@ def export_glb(path: Path) -> None:
         export_image_format="JPEG",
         export_jpeg_quality=88,
         use_selection=False,
+        **extra,
     )
     print(f"exported {path.relative_to(REPO_ROOT)}")
 
