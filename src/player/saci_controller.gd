@@ -23,6 +23,12 @@ const PLAYER_GROUP: StringName = &"player"
 @export var landing_noise_intensity: float = 0.6
 ## Multiplier applied to noise radius and intensity while sneaking.
 @export_range(0.0, 1.0) var sneak_noise_factor: float = 0.35
+## Knocking on walls/windows to keep sleepers awake (GDD §4.1 sleep sabotage).
+## Intentional, so sneaking does not soften it.
+@export var knock_noise_radius: float = 10.0
+@export var knock_noise_intensity: float = 0.8
+@export var knock_cooldown: float = 1.0
+@export var knock_duration: float = 0.3
 ## Movement is locked this long after an interaction.
 @export var interact_duration: float = 0.4
 @export var spawn_marker: StringName = &"SaciSpawn"
@@ -36,6 +42,8 @@ var state: State = State.IDLE
 var input_enabled: bool = true
 var _step_accumulator: float = 0.0
 var _interact_timer: float = 0.0
+var _knock_timer: float = 0.0
+var _sneaking: bool = false
 var _was_on_floor: bool = true
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
@@ -64,12 +72,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"interact"):
 		try_interact()
+	elif event.is_action_pressed(&"make_noise"):
+		make_noise()
 	elif event.is_action_pressed(&"toggle_camera"):
 		camera_rig.toggle_mode()
 
 
 ## One movement step; separated from input so tests can drive it.
 func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bool) -> void:
+	_sneaking = sneaking
+	_knock_timer = maxf(_knock_timer - delta, 0.0)
 	if _interact_timer > 0.0:
 		_interact_timer -= delta
 		input_dir = Vector2.ZERO
@@ -93,6 +105,11 @@ func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bo
 
 func is_first_person() -> bool:
 	return camera_rig != null and camera_rig.is_first_person()
+
+
+## Sneak flag of the last movement step (doors read it to open quietly).
+func is_sneaking() -> bool:
+	return _sneaking
 
 
 func get_noise_radius(base_radius: float, sneaking: bool) -> float:
@@ -122,9 +139,21 @@ func try_interact() -> bool:
 	var target: Interactable = get_interaction_target()
 	if target == null:
 		return false
-	_interact_timer = interact_duration
+	var duration: float = target.get_interact_duration(self)
+	_interact_timer = duration if duration >= 0.0 else interact_duration
 	target.interact(self)
 	_update_state(false)
+	return true
+
+
+## Knocks where the Saci stands (walls, windows, doors nearby). False while cooling down.
+func make_noise() -> bool:
+	if _knock_timer > 0.0:
+		return false
+	_knock_timer = knock_cooldown
+	_interact_timer = maxf(_interact_timer, knock_duration)
+	emit_noise(knock_noise_radius, knock_noise_intensity, &"knock")
+	_update_state(_sneaking)
 	return true
 
 
