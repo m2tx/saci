@@ -2,8 +2,10 @@
 
 [ext_resource type="PackedScene" path="res://src/npcs/npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://assets/data/npcs/bia.tres" id="2_profile"]
-
+[ext_resource type="Script" path="res://src/npcs/rumor_spreader.gd" id="3_rumor"]
 
 [node name="Bia" instance=ExtResource("1_npc")]
 profile = ExtResource("2_profile")
 
+[node name="RumorSpreader" type="Node" parent="."]
+script = ExtResource("3_rumor")

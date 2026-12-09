@@ -2,8 +2,10 @@
 
 [ext_resource type="PackedScene" path="res://src/npcs/npc.tscn" id="1_npc"]
 [ext_resource type="Resource" path="res://assets/data/npcs/zulmira.tres" id="2_profile"]
-
+[ext_resource type="Script" path="res://src/npcs/folk_sign_watcher.gd" id="3_signs"]
 
 [node name="Zulmira" instance=ExtResource("1_npc")]
 profile = ExtResource("2_profile")
 
+[node name="FolkSignWatcher" type="Node" parent="."]
+script = ExtResource("3_signs")
