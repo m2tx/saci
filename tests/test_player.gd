@@ -129,7 +129,8 @@ func test_game_scene_wires_player_items_and_cave() -> void:
 	# Walk-free pickup: move next to the axe and interact through the real physics query.
 	saci.input_enabled = false
 	saci.global_position = rack.global_position + Vector3(0.6, -0.85, 0.0)
-	await wait_frames(4)
+	# Area overlaps update on physics ticks, not render frames.
+	await _physics_frames(4)
 	check(saci.get_interaction_target() == axe, "axe is the interaction target")
 	check(saci.try_interact(), "interaction succeeds")
 	check(saci.carry.is_carrying(), "Saci carries the axe")

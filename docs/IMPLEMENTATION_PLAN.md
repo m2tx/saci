@@ -262,6 +262,8 @@ Notes:
   because interiors stay in the hidden roof's shadow.
 - `tests/test_player.gd` has an integration test that runs `game.tscn` with physics
   (spawn, item placement, pickup via the real overlap query, interior hiding, deposit).
+  After moving bodies, wait **physics** frames before reading Area3D overlaps
+  (`await tree.physics_frame`); render frames can outpace physics headless and make it flaky.
 
 ## Stage 5 — Sound, doors & sleep
 GDD: §3 doors/windows, §4.1, §8.4 C
