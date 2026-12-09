@@ -61,6 +61,34 @@ func test_props_import() -> void:
 		root.free()
 
 
+func test_every_glb_is_imported() -> void:
+	var expected: Array[String] = []
+	for building: String in BUILDINGS:
+		expected.append("res://assets/models/buildings/%s.glb" % building)
+	for prop: String in STATIC_PROPS + STEALABLE_PROPS:
+		expected.append("res://assets/models/props/%s.glb" % prop)
+	var found: Array[String] = _find_glb("res://assets/models")
+	found.sort()
+	expected.sort()
+	check_eq(found, expected, "glb files on disk")
+	for path: String in found:
+		check(FileAccess.file_exists(path + ".import"), "%s has a .import file" % path)
+		check(load(path) is PackedScene, "%s imports as a scene" % path)
+
+
+func _find_glb(dir_path: String) -> Array[String]:
+	var result: Array[String] = []
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return result
+	for file_name: String in dir.get_files():
+		if file_name.ends_with(".glb"):
+			result.append(dir_path.path_join(file_name))
+	for sub_dir: String in dir.get_directories():
+		result.append_array(_find_glb(dir_path.path_join(sub_dir)))
+	return result
+
+
 func _instantiate(path: String) -> Node:
 	var scene: PackedScene = load(path) as PackedScene
 	check(scene != null, "cannot load %s (run make assets && make import)" % path)
