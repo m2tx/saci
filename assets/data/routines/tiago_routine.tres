@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_8qvrm"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_ujxax"]
+
+[sub_resource type="Resource" id="Resource_36pia"]
+script = ExtResource("1_8qvrm")
+start_hour = 2.0
+target_marker = &"guard_post_spot_seat"
+action_state = 0
+
+[sub_resource type="Resource" id="Resource_d6bdt"]
+script = ExtResource("1_8qvrm")
+start_hour = 8.0
+target_marker = &"VillagePatrolRoute"
+action_state = 3
+
+[sub_resource type="Resource" id="Resource_dfder"]
+script = ExtResource("1_8qvrm")
+start_hour = 14.0
+target_marker = &"guard_post_spot_seat"
+action_state = 0
+
+[sub_resource type="Resource" id="Resource_rq6vv"]
+script = ExtResource("1_8qvrm")
+start_hour = 15.0
+target_marker = &"VillagePatrolRoute"
+action_state = 3
+
+[sub_resource type="Resource" id="Resource_wal4u"]
+script = ExtResource("1_8qvrm")
+start_hour = 19.0
+target_marker = &"guard_post_spot_seat"
+action_state = 2
+
+[resource]
+script = ExtResource("2_ujxax")
+npc_id = &"tiago"
+blocks = Array[ExtResource("1_8qvrm")]([SubResource("Resource_36pia"), SubResource("Resource_d6bdt"), SubResource("Resource_dfder"), SubResource("Resource_rq6vv"), SubResource("Resource_wal4u")])

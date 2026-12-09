@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_uq4e5"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_eo37l"]
+
+[sub_resource type="Resource" id="Resource_qbjyq"]
+script = ExtResource("1_uq4e5")
+start_hour = 4.0
+target_marker = &"bakery_spot_oven"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_uy54a"]
+script = ExtResource("1_uq4e5")
+start_hour = 7.0
+target_marker = &"bakery_spot_counter"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_8wrv6"]
+script = ExtResource("1_uq4e5")
+start_hour = 13.0
+target_marker = &"bakery_spot_work_table"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_uva8o"]
+script = ExtResource("1_uq4e5")
+start_hour = 16.0
+target_marker = &"PlazaMarker"
+action_state = 6
+
+[sub_resource type="Resource" id="Resource_eig6p"]
+script = ExtResource("1_uq4e5")
+start_hour = 18.0
+target_marker = &"bakery_spot_work_table"
+
+[sub_resource type="Resource" id="Resource_be1vf"]
+script = ExtResource("1_uq4e5")
+start_hour = 19.0
+target_marker = &"bakery_spot_bed"
+action_state = 0
+
+[resource]
+script = ExtResource("2_eo37l")
+npc_id = &"clara"
+blocks = Array[ExtResource("1_uq4e5")]([SubResource("Resource_qbjyq"), SubResource("Resource_uy54a"), SubResource("Resource_8wrv6"), SubResource("Resource_uva8o"), SubResource("Resource_eig6p"), SubResource("Resource_be1vf")])

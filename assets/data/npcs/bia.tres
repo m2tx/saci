@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/bia_routine.tres" id="1_c1qnf"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_5vu5n"]
+
+[resource]
+script = ExtResource("2_5vu5n")
+id = &"bia"
+display_name_key = "NPC_BIA"
+role_key = "ROLE_HELPER"
+home_building = &"bakery"
+routine = ExtResource("1_c1qnf")
+time_to_deep_sleep_hours = 5.0
+color = Color(0.85, 0.4, 0.6, 1)

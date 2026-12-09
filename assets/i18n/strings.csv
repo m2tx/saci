@@ -1,2 +1,29 @@
 keys,pt_BR
 GAME_TITLE,Saci: Sabotagem no Vilarejo
+PHASE_DAWN,Amanhecer
+PHASE_DAY,Dia
+PHASE_DUSK,Entardecer
+PHASE_NIGHT,Noite
+NPC_BENTO,Seu Bento
+NPC_JOAQUIM,Seu Joaquim
+NPC_TIAGO,Vigia Tiago
+NPC_CLARA,Dona Clara
+NPC_OTTO,Mestre Otto
+NPC_ZULMIRA,Dona Zulmira
+NPC_TADEU,Seu Tadeu
+NPC_BIA,Bia
+NPC_ZE,Zé da Noite
+ROLE_LUMBERJACK,Lenhador
+ROLE_FRUIT_SELLER,Vendedor de Frutas
+ROLE_GUARD,Guarda Local
+ROLE_BAKER,Padeira
+ROLE_BLACKSMITH,Ferreiro
+ROLE_HEALER,Benzedeira
+ROLE_FARMER,Fazendeiro
+ROLE_HELPER,Ajudante
+ROLE_TAVERN_KEEPER,Taverneiro
+ITEM_LUMBERJACK_AXE,Machado do lenhador
+ITEM_BREAD,Pão
+ITEM_FRUIT_CRATE,Caixote de frutas
+ITEM_FRUIT_SCALE,Balança da quitanda
+ITEM_GUARD_LANTERN,Lanterna do vigia

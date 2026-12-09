@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/otto_routine.tres" id="1_8rhml"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_7tp7s"]
+
+[resource]
+script = ExtResource("2_7tp7s")
+id = &"otto"
+display_name_key = "NPC_OTTO"
+role_key = "ROLE_BLACKSMITH"
+home_building = &"smithy"
+routine = ExtResource("1_8rhml")
+time_to_deep_sleep_hours = 7.0
+tiredness_factor = 0.9
+color = Color(0.3, 0.3, 0.33, 1)

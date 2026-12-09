@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/zulmira_routine.tres" id="1_42u0u"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_i74ko"]
+
+[resource]
+script = ExtResource("2_i74ko")
+id = &"zulmira"
+display_name_key = "NPC_ZULMIRA"
+role_key = "ROLE_HEALER"
+home_building = &"healer_house"
+routine = ExtResource("1_42u0u")
+time_to_deep_sleep_hours = 10.0
+tiredness_factor = 0.7
+color = Color(0.4, 0.6, 0.3, 1)

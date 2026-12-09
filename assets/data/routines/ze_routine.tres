@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_rvugg"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_pacqd"]
+
+[sub_resource type="Resource" id="Resource_lkd3t"]
+script = ExtResource("1_rvugg")
+start_hour = 3.0
+target_marker = &"tavern_spot_bed"
+action_state = 0
+
+[sub_resource type="Resource" id="Resource_ljffq"]
+script = ExtResource("1_rvugg")
+start_hour = 11.0
+target_marker = &"tavern_spot_bar"
+
+[sub_resource type="Resource" id="Resource_ekam2"]
+script = ExtResource("1_rvugg")
+start_hour = 14.0
+target_marker = &"tavern_spot_bar"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_fbx6b"]
+script = ExtResource("1_rvugg")
+start_hour = 17.0
+target_marker = &"tavern_spot_lamp"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_jgsgq"]
+script = ExtResource("1_rvugg")
+start_hour = 17.5
+target_marker = &"tavern_spot_bar"
+action_state = 2
+
+[resource]
+script = ExtResource("2_pacqd")
+npc_id = &"ze"
+blocks = Array[ExtResource("1_rvugg")]([SubResource("Resource_lkd3t"), SubResource("Resource_ljffq"), SubResource("Resource_ekam2"), SubResource("Resource_fbx6b"), SubResource("Resource_jgsgq")])

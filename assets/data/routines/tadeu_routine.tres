@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_05t77"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_ckq45"]
+
+[sub_resource type="Resource" id="Resource_pthbs"]
+script = ExtResource("1_05t77")
+start_hour = 5.0
+target_marker = &"farm_spot_yard"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_e1cnw"]
+script = ExtResource("1_05t77")
+start_hour = 9.0
+target_marker = &"fruit_stand_spot_stock"
+action_state = 5
+
+[sub_resource type="Resource" id="Resource_ikt6b"]
+script = ExtResource("1_05t77")
+start_hour = 11.0
+target_marker = &"farm_spot_yard"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_pkoo4"]
+script = ExtResource("1_05t77")
+start_hour = 13.0
+target_marker = &"farm_spot_sacks"
+
+[sub_resource type="Resource" id="Resource_i5bbj"]
+script = ExtResource("1_05t77")
+start_hour = 14.0
+target_marker = &"farm_spot_cart"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_r8ig5"]
+script = ExtResource("1_05t77")
+start_hour = 18.0
+target_marker = &"farm_spot_sacks"
+
+[sub_resource type="Resource" id="Resource_u05rk"]
+script = ExtResource("1_05t77")
+start_hour = 20.5
+target_marker = &"farm_spot_bed"
+action_state = 0
+
+[resource]
+script = ExtResource("2_ckq45")
+npc_id = &"tadeu"
+blocks = Array[ExtResource("1_05t77")]([SubResource("Resource_pthbs"), SubResource("Resource_e1cnw"), SubResource("Resource_ikt6b"), SubResource("Resource_pkoo4"), SubResource("Resource_i5bbj"), SubResource("Resource_r8ig5"), SubResource("Resource_u05rk")])

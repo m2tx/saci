@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/tadeu_routine.tres" id="1_ms38b"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_berbi"]
+
+[resource]
+script = ExtResource("2_berbi")
+id = &"tadeu"
+display_name_key = "NPC_TADEU"
+role_key = "ROLE_FARMER"
+home_building = &"farm"
+routine = ExtResource("1_ms38b")
+time_to_deep_sleep_hours = 4.0
+color = Color(0.6, 0.5, 0.2, 1)

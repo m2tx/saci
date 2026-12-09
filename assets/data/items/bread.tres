@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/props/bread.glb" id="1_x7411"]
+[ext_resource type="Script" path="res://src/world/item_data.gd" id="2_cwiuk"]
+
+[resource]
+script = ExtResource("2_cwiuk")
+id = &"bread"
+display_name_key = "ITEM_BREAD"
+owner_npc_id = &"clara"
+model = ExtResource("1_x7411")

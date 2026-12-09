@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/props/scale.glb" id="1_l5wcd"]
+[ext_resource type="Script" path="res://src/world/item_data.gd" id="2_u68vd"]
+
+[resource]
+script = ExtResource("2_u68vd")
+id = &"fruit_scale"
+display_name_key = "ITEM_FRUIT_SCALE"
+relevance = 3
+owner_npc_id = &"joaquim"
+model = ExtResource("1_l5wcd")

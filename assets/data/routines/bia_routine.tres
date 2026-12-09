@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_x2yey"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_3ohxu"]
+
+[sub_resource type="Resource" id="Resource_eawdd"]
+script = ExtResource("1_x2yey")
+start_hour = 6.5
+target_marker = &"bakery_spot_work_table"
+
+[sub_resource type="Resource" id="Resource_36a8t"]
+script = ExtResource("1_x2yey")
+start_hour = 7.0
+target_marker = &"bakery_spot_counter"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_kskm0"]
+script = ExtResource("1_x2yey")
+start_hour = 10.0
+target_marker = &"PlazaMarker"
+action_state = 6
+
+[sub_resource type="Resource" id="Resource_qqte2"]
+script = ExtResource("1_x2yey")
+start_hour = 12.0
+target_marker = &"fruit_stand_spot_stall"
+action_state = 5
+
+[sub_resource type="Resource" id="Resource_b1ww2"]
+script = ExtResource("1_x2yey")
+start_hour = 13.0
+target_marker = &"bakery_spot_counter"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_w3ek0"]
+script = ExtResource("1_x2yey")
+start_hour = 17.0
+target_marker = &"PlazaMarker"
+action_state = 6
+
+[sub_resource type="Resource" id="Resource_d5241"]
+script = ExtResource("1_x2yey")
+start_hour = 19.0
+target_marker = &"tavern_spot_bar"
+action_state = 6
+
+[sub_resource type="Resource" id="Resource_4n2gy"]
+script = ExtResource("1_x2yey")
+start_hour = 21.5
+target_marker = &"bakery_spot_bed_helper"
+action_state = 0
+
+[resource]
+script = ExtResource("2_3ohxu")
+npc_id = &"bia"
+blocks = Array[ExtResource("1_x2yey")]([SubResource("Resource_eawdd"), SubResource("Resource_36a8t"), SubResource("Resource_kskm0"), SubResource("Resource_qqte2"), SubResource("Resource_b1ww2"), SubResource("Resource_w3ek0"), SubResource("Resource_d5241"), SubResource("Resource_4n2gy")])

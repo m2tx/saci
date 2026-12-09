@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/tiago_routine.tres" id="1_cgcd2"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_pq4ky"]
+
+[resource]
+script = ExtResource("2_pq4ky")
+id = &"tiago"
+display_name_key = "NPC_TIAGO"
+role_key = "ROLE_GUARD"
+home_building = &"guard_post"
+routine = ExtResource("1_cgcd2")
+time_to_deep_sleep_hours = 8.0
+tiredness_factor = 0.8
+color = Color(0.2, 0.3, 0.7, 1)

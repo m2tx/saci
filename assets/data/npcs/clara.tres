@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/clara_routine.tres" id="1_xxhr8"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_ym3uh"]
+
+[resource]
+script = ExtResource("2_ym3uh")
+id = &"clara"
+display_name_key = "NPC_CLARA"
+role_key = "ROLE_BAKER"
+home_building = &"bakery"
+routine = ExtResource("1_xxhr8")
+tiredness_factor = 1.1
+color = Color(0.95, 0.9, 0.75, 1)

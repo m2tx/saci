@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_5ruf7"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_ekwlx"]
+
+[sub_resource type="Resource" id="Resource_gypm4"]
+script = ExtResource("1_5ruf7")
+start_hour = 1.5
+target_marker = &"healer_house_spot_cauldron"
+
+[sub_resource type="Resource" id="Resource_cos7m"]
+script = ExtResource("1_5ruf7")
+start_hour = 2.5
+target_marker = &"healer_house_spot_bed"
+action_state = 0
+
+[sub_resource type="Resource" id="Resource_cicxh"]
+script = ExtResource("1_5ruf7")
+start_hour = 5.5
+target_marker = &"healer_house_spot_cauldron"
+
+[sub_resource type="Resource" id="Resource_erpos"]
+script = ExtResource("1_5ruf7")
+start_hour = 6.0
+target_marker = &"ForestEdgeHerbsMarker"
+action_state = 4
+
+[sub_resource type="Resource" id="Resource_4aqfa"]
+script = ExtResource("1_5ruf7")
+start_hour = 10.0
+target_marker = &"healer_house_spot_cauldron"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_0eqxf"]
+script = ExtResource("1_5ruf7")
+start_hour = 14.0
+target_marker = &"healer_house_spot_herb_garden"
+action_state = 4
+
+[sub_resource type="Resource" id="Resource_4x6sa"]
+script = ExtResource("1_5ruf7")
+start_hour = 17.0
+target_marker = &"healer_house_spot_herb_shelf"
+action_state = 2
+
+[sub_resource type="Resource" id="Resource_u2vdx"]
+script = ExtResource("1_5ruf7")
+start_hour = 22.0
+target_marker = &"healer_house_spot_bed"
+action_state = 0
+
+[resource]
+script = ExtResource("2_ekwlx")
+npc_id = &"zulmira"
+blocks = Array[ExtResource("1_5ruf7")]([SubResource("Resource_gypm4"), SubResource("Resource_cos7m"), SubResource("Resource_cicxh"), SubResource("Resource_erpos"), SubResource("Resource_4aqfa"), SubResource("Resource_0eqxf"), SubResource("Resource_4x6sa"), SubResource("Resource_u2vdx")])

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/joaquim_routine.tres" id="1_dv028"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_not0j"]
+
+[resource]
+script = ExtResource("2_not0j")
+id = &"joaquim"
+display_name_key = "NPC_JOAQUIM"
+role_key = "ROLE_FRUIT_SELLER"
+home_building = &"fruit_stand"
+routine = ExtResource("1_dv028")
+time_to_deep_sleep_hours = 0.75
+tiredness_factor = 1.2
+color = Color(0.95, 0.6, 0.1, 1)

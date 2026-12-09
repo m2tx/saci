@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/bento_routine.tres" id="1_dnsgc"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="2_newmn"]
+
+[resource]
+script = ExtResource("2_newmn")
+id = &"bento"
+display_name_key = "NPC_BENTO"
+role_key = "ROLE_LUMBERJACK"
+home_building = &"lumberjack_house"
+routine = ExtResource("1_dnsgc")
+time_to_deep_sleep_hours = 2.5
+color = Color(0.55, 0.35, 0.15, 1)
