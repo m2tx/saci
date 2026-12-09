@@ -107,6 +107,22 @@ func test_building_walls_have_identity() -> void:
 		"buildings use varied wall materials (got %s)" % [wall_materials.keys()])
 
 
+## The cave is a mountain much larger than the hideout chamber inside it (its "roof").
+func test_cave_is_a_mountain() -> void:
+	var root: Node = _instantiate("res://assets/models/buildings/cave.glb")
+	if root == null:
+		return
+	var mountain: MeshInstance3D = root.find_child("cave_roof", true, false) as MeshInstance3D
+	var chamber: MeshInstance3D = root.find_child("cave_walls_ns", true, false) as MeshInstance3D
+	var size: Vector3 = mountain.get_aabb().size
+	check(size.x >= 30.0 and size.z >= 20.0 and size.y >= 15.0,
+		"cave mountain is large (got %s)" % size)
+	check(size.x >= 3.0 * chamber.get_aabb().size.x, "mountain dwarfs the chamber")
+	var entry: Dictionary = _load_metadata().get("cave", {})
+	check(entry.get("outline", []).size() >= 16, "cave metadata lists the mountain outline")
+	root.free()
+
+
 func test_every_glb_is_imported() -> void:
 	var expected: Array[String] = []
 	for building: String in BUILDINGS:

@@ -86,6 +86,15 @@ func _step_camera_and_interiors() -> void:
 	_check(_hidden(bakery), "bakery, back to 3rd person: hidden again")
 
 	var cave: Building = game.find_child("Cave", true, false) as Building
+	# From the clearing: a mountain with a cave mouth, not a house.
+	var mouth: Node3D = cave.find_child("cave_entrance_0", true, false) as Node3D
+	await _place(mouth.global_position - mouth.global_basis.z * 9.0 + Vector3(0, 0.1, 0))
+	saci.camera_rig.yaw.global_rotation.y = mouth.global_rotation.y + PI
+	saci.camera_rig._set_pitch(-20.0)
+	_check(not cave.get_interior_zone().is_player_inside(), "cave clearing: Saci outside")
+	_check(not _hidden(cave), "cave, outside: mountain visible")
+	await _shot("05a_cave_mountain")
+	saci.camera_rig._set_pitch(saci.camera_rig.third_person_pitch)
 	await _place(_interior_point(cave))
 	_check(not _hidden(bakery), "bakery restored after leaving")
 	_check(_hidden(cave), "cave, 3rd person: top removed")

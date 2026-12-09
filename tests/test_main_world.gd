@@ -120,15 +120,24 @@ func test_cave_is_hidden_in_the_forest() -> void:
 		var plane: MeshInstance3D = road as MeshInstance3D
 		var north_end: float = plane.position.z - (plane.mesh as PlaneMesh).size.y / 2.0
 		check(north_end >= forest_south_z - 0.01, "%s stops at the forest edge" % plane.name)
-	var cave: Vector3 = _global_position(world.get_node(^"Buildings/Cave"))
+	var cave: Node3D = world.get_node(^"Buildings/Cave")
+	# The approach just outside the mouth (the mountain faces -Z in its own space).
+	var approach: Vector3 = _global_position(cave.find_child("cave_entrance_0", true, false)) \
+		+ _global_transform(cave).basis * Vector3(0, 0, -5)
+	var outline: PackedVector2Array = _cave_outline(cave)
 	var kinds: Dictionary = {}
-	var near_cave: int = 0
+	var near_mouth: int = 0
+	var on_mountain: int = 0
 	for tree: Node in world.get_node(^"Forest").get_children():
 		kinds[(tree as Node3D).scene_file_path] = true
-		if _global_position(tree).distance_to(cave) < 20.0:
-			near_cave += 1
+		var p: Vector3 = _global_position(tree)
+		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), outline):
+			on_mountain += 1
+		elif p.distance_to(approach) < 16.0:
+			near_mouth += 1
 	check(kinds.size() >= 4, "forest mixes tree kinds (got %d)" % kinds.size())
-	check(near_cave >= 8, "the cave is surrounded by trees (got %d within 20 m)" % near_cave)
+	check(near_mouth >= 8, "the cave mouth is hidden among trees (got %d within 16 m)" % near_mouth)
+	check_eq(on_mountain, 0, "no forest tree grows inside the cave mountain")
 	check(world.get_node(^"Undergrowth").get_child_count() > 0, "forest has undergrowth")
 	world.free()
 
@@ -208,13 +217,18 @@ func _marker_position(world: Node, marker: StringName) -> Vector3:
 
 ## The world is not inside the tree in tests, so compose transforms by hand.
 func _global_position(node: Node) -> Vector3:
+	return _global_transform(node).origin
+
+
+## Like Node3D.global_transform, for a world that is not in the scene tree.
+func _global_transform(node: Node) -> Transform3D:
 	var xform: Transform3D = Transform3D.IDENTITY
 	var current: Node = node
 	while current != null:
 		if current is Node3D:
 			xform = (current as Node3D).transform * xform
 		current = current.get_parent()
-	return xform.origin
+	return xform
 
 
 func _create_nav_map(navmesh: NavigationMesh) -> RID:
@@ -252,3 +266,14 @@ func _check_reachable(map: RID, from: Vector3, to: Vector3, label: String) -> vo
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+
+
+## The cave mountain's base outline (buildings.json, building-local x/z) in world x/z.
+func _cave_outline(cave: Node3D) -> PackedVector2Array:
+	var metadata: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://assets/models/buildings/buildings.json"))
+	var result: PackedVector2Array = PackedVector2Array()
+	for point: Array in metadata["cave"]["outline"]:
+		var world_point: Vector3 = _global_transform(cave) * Vector3(point[0], 0.0, point[1])
+		result.append(Vector2(world_point.x, world_point.z))
+	return result
