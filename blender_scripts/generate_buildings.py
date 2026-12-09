@@ -3,9 +3,10 @@
 Usage: blender --background --factory-startup --python blender_scripts/generate_buildings.py
 
 Every building is exported to assets/models/buildings/<name>.glb with:
-    <name>_roof            roof / cave top (hidden in 3rd person when inside)
-    <name>_walls_ns        north/south walls (always visible)
-    <name>_walls_ew        east/west walls (hidden in 3rd person when inside)
+    <name>_roof            roof / the cave's whole mountain (hidden in 3rd person when inside)
+    <name>_walls_ns        north/south walls; cave: lower chamber rock (always visible)
+    <name>_walls_ew        east/west walls; cave: upper chamber rock and stalactites
+                           (hidden in 3rd person when inside)
     <name>_floor_interior  floor, fixed furniture, outdoor fixtures (always visible)
     <name>_col             StaticBody3D for walls + floor + furniture (from `-colonly`)
     <name>_roof_col        StaticBody3D for the roof (from `-colonly`)
@@ -16,7 +17,8 @@ Every building is exported to assets/models/buildings/<name>.glb with:
 
 Door and window openings are left empty: interactive door/window scenes are
 added in Godot. A metadata file assets/models/buildings/buildings.json lists
-footprints, interior bounds and openings in Godot coordinates (Y up, front -Z).
+footprints, interior bounds and openings in Godot coordinates (Y up, front -Z); the
+cave also lists the `outline` of its mountain base as [x, z] points.
 """
 
 from __future__ import annotations
@@ -24,6 +26,8 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+
+from mathutils import Vector, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -91,6 +95,7 @@ class Building:
         self.interior: dict | None = None
         self.footprint: tuple[float, float] = (0.0, 0.0)
         self.wall_height = 0.0
+        self.outline: list[list[float]] = []
         self.style = BUILDING_STYLE.get(name, {})
 
     # --- structure -------------------------------------------------------
@@ -274,7 +279,7 @@ class Building:
         for label, (location, yaw) in self.spots.items():
             common.add_empty(f"{n}_spot_{label}", location, yaw)
         common.export_glb(OUTPUT_DIR / f"{n}.glb")
-        return {
+        entry = {
             "scene": f"res://assets/models/buildings/{n}.glb",
             "footprint": [self.footprint[0], self.footprint[1]],
             "wall_height": self.wall_height,
@@ -282,29 +287,324 @@ class Building:
             "openings": self.openings,
             "spots": sorted(f"{n}_spot_{label}" for label in self.spots),
         }
+        if self.outline:
+            entry["outline"] = self.outline
+        return entry
 
 
 # --- building definitions (front = north = Blender +Y) -------------------------
 
 
+# --- cave: a mountain with the Saci's hideout inside ------------------------------
+# The chamber sits at the origin with its mouth towards the front (+Y). The mountain
+# around it is much larger and peaks behind it. Inside in 3rd person, the mountain and
+# the chamber's upper rock are hidden (shadows kept), like a house roof.
+
+CHAMBER_AXES = (4.8, 3.8)  # inner rock ring, semi-axes along x / y
+CHAMBER_WALL = 1.0
+CHAMBER_RIM = 2.2  # lower rock ring top: always visible
+CHAMBER_TOP = 3.7  # upper rock ring top (+- noise): hidden with the mountain
+CEILING_AXES, CEILING_EDGE, CEILING_RISE = (6.6, 5.6), 2.9, 1.1
+MOUTH_HALF, MOUTH_TOP, MOUTH_SPRING = 1.1, 2.7, 2.0  # rough arch
+MOUNTAIN_CENTER = (0.0, -9.0)
+# Semi-axes of the base along x and towards the back; towards the front the base
+# outline meets the rock face's outer corners.
+MOUNTAIN_AXES = (23.0, 13.0)
+MOUNTAIN_PEAK = 20.0
+# Rock face holding the mouth: at y = CLIFF_FRONT_Y in the middle, curving forwards into
+# buttresses either side (an alcove that hides the mouth), CLIFF_HALF wide each way.
+CLIFF_FRONT_Y, CLIFF_HALF, CLIFF_CURVE = 6.0, 7.5, 0.05
+# Steep foot all round (not climbable: > 45 degrees), then a rough cone.
+SKIRT_HEIGHT, SKIRT_DEPTH = 3.0, 1.0
+FRONT_FACE_TOP = (3.9, 6.3)  # min / max height of the rock face's top edge
+# Extra summits: x, y, height, radius.
+MOUNTAIN_SHOULDERS = ((-14.0, -6.0, 5.0, 6.0), (13.0, -13.0, 7.0, 6.5), (-5.0, -18.0, 4.0, 5.0))
+# The mountain never comes below this height over the chamber and the passage.
+MOUNTAIN_CLEARANCE = 4.8
+
+
+def _noise2(x: float, y: float, scale: float, seed: float) -> float:
+    return noise.noise(Vector((x * scale + seed * 7.31, y * scale + seed * 3.17, seed * 5.53)))
+
+
+def _fbm2(x: float, y: float, scale: float, seed: float, octaves: int = 3) -> float:
+    total, amplitude = 0.0, 1.0
+    for i in range(octaves):
+        total += amplitude * _noise2(x, y, scale * 2 ** i, seed + i)
+        amplitude *= 0.5
+    return total
+
+
+def _ellipse_radius(theta: float, ax: float, ay: float) -> float:
+    return 1.0 / math.sqrt((math.cos(theta) / ax) ** 2 + (math.sin(theta) / ay) ** 2)
+
+
+def _angle_gap(a: float, b: float) -> float:
+    return abs((a - b + math.pi) % math.tau - math.pi)
+
+
+def _cliff_y(x: float) -> float:
+    return CLIFF_FRONT_Y + CLIFF_CURVE * x * x
+
+
+def _above_chamber(x: float, y: float) -> bool:
+    ax, ay = CHAMBER_AXES
+    if (x / (ax + CHAMBER_WALL + 1.5)) ** 2 + (y / (ay + CHAMBER_WALL + 1.5)) ** 2 < 1.0:
+        return True
+    return abs(x) < 2.5 and 0.0 < y < CLIFF_FRONT_Y + 0.5
+
+
+def _ridged2(x: float, y: float, scale: float, seed: float) -> float:
+    """0..1 noise with sharp crests: ridges and gullies down the slopes."""
+    return 1.0 - abs(_fbm2(x, y, scale, seed))
+
+
+def _mountain_height(x: float, y: float, s: float, d: float, front: bool) -> float:
+    """`s`: fraction of the way from the centre to the base outline; `d`: metres in from it."""
+    foot = min(1.0, d / 3.0)
+    # Behind the front face the slope starts above the face's top edge (FRONT_FACE_TOP).
+    h = FRONT_FACE_TOP[1] + 0.5 if front else SKIRT_HEIGHT * min(1.0, d / SKIRT_DEPTH)
+    h += (MOUNTAIN_PEAK - SKIRT_HEIGHT) * (1.0 - s) ** 1.15
+    for sx, sy, sh, sr in MOUNTAIN_SHOULDERS:
+        h += sh * math.exp(-((x - sx) ** 2 + (y - sy) ** 2) / (sr * sr)) * foot
+    h += (5.0 * (_ridged2(x, y, 0.07, 1.7) - 0.6) + 1.5 * _fbm2(x, y, 0.25, 3.1)) * foot
+    if _above_chamber(x, y):
+        h = max(h, MOUNTAIN_CLEARANCE)
+    return h
+
+
+def _mountain_face_material(points) -> str:
+    """Bare rock, darker low down; a little green cover on the gentlest high slopes."""
+    a, b, c = (Vector(p) for p in points[:3])
+    normal = (b - a).cross(c - a)
+    if normal.length < 1e-9:
+        return "stone"
+    slope = abs(normal.normalized().z)
+    centre = sum((Vector(p) for p in points), Vector()) / len(points)
+    variation = _noise2(centre.x, centre.y, 0.15, 4.2)
+    if slope > 0.86 + 0.06 * variation and centre.z > 6.0:
+        return "leaves_dark"
+    return "rock_dark" if centre.z + 4.0 * variation < 7.0 else "stone"
+
+
+def _build_mountain(b: Building) -> None:
+    """Heightfield on a polar grid round MOUNTAIN_CENTER (steep foot, dome, summits),
+    a vertical rock face at the front with the cave mouth, boulders round the foot."""
+    cx, cy = MOUNTAIN_CENTER
+    ax, ay_back = MOUNTAIN_AXES
+    ay_front = (_cliff_y(CLIFF_HALF) - cy) / math.sqrt(1.0 - (CLIFF_HALF / ax) ** 2)
+    front_xs = [CLIFF_HALF, 6.0, 4.6, 3.3, 2.1, MOUTH_HALF,
+                -MOUTH_HALF, -2.1, -3.3, -4.6, -6.0, -CLIFF_HALF]
+    front_points = [(x, _cliff_y(x)) for x in front_xs]
+    front_angles = [math.atan2(y - cy, x - cx) for x, y in front_points]
+    first, last = front_angles[0], front_angles[-1]
+    others = 60
+    angles = [(a, point) for a, point in zip(front_angles, front_points)]
+    angles += [(last + (first + math.tau - last) * i / others, None) for i in range(1, others)]
+    edge_depths = [0.0, 0.5, SKIRT_DEPTH, 2.0, 3.2]
+    inner_fractions = [0.75, 0.66, 0.57, 0.48, 0.39, 0.3, 0.21, 0.12]
+    rings = len(edge_depths) + len(inner_fractions)
+
+    verts: list[tuple[float, float, float]] = []
+    for theta, front_point in angles:
+        front = front_point is not None
+        c, s = math.cos(theta), math.sin(theta)
+        if front:
+            radius = math.hypot(front_point[0] - cx, front_point[1] - cy)
+        else:
+            radius = _ellipse_radius(theta, ax, ay_front if s > 0 else ay_back)
+            # The outline wobbles, but meets the rock face corners exactly.
+            fade = min(1.0, min(_angle_gap(theta, first), _angle_gap(theta, last)) / math.radians(25))
+            radius *= 1.0 + fade * (0.13 * noise.noise(Vector((c * 1.5, s * 1.5, 0.37)))
+                                    + 0.05 * noise.noise(Vector((c * 5.0, s * 5.0, 1.37))))
+        fractions = [1.0 - d / radius for d in edge_depths] + inner_fractions
+        for k, f in enumerate(fractions):
+            x, y = cx + c * radius * f, cy + s * radius * f
+            if k > len(edge_depths):  # break up the rings away from the foot
+                x += 0.8 * _noise2(x, y, 0.3, 6.1)
+                y += 0.8 * _noise2(x, y, 0.3, 7.3)
+            if k == 0:
+                lo, hi = FRONT_FACE_TOP
+                z = lo + (hi - lo) * (0.5 + 0.5 * _noise2(x, y, 0.35, 2.3)) if front else -0.5
+            else:
+                z = _mountain_height(x, y, f, (1.0 - f) * radius, front)
+            verts.append((x, y, z))
+        outer = verts[-rings]
+        b.outline.append([round(outer[0], 3), round(-outer[1], 3)])  # Godot x, z
+    apex = len(verts)
+    verts.append((cx, cy, _mountain_height(cx, cy, 0.0, 99.0, False)))
+
+    n = len(angles)
+    faces: list[tuple[int, ...]] = []
+
+    def at(i: int, k: int) -> int:
+        return (i % n) * rings + k
+
+    for i in range(n):
+        for k in range(rings - 1):
+            faces.append((at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)))
+        faces.append((at(i, rings - 1), at(i + 1, rings - 1), apex))
+
+    # Rock face from the front outline down into the ground, open at the mouth. It leans
+    # back and its middle row bulges in and out, except right round the mouth.
+    face_count = len(front_angles)
+    bottoms, middles = [], []
+    for i in range(face_count):
+        x, y, z = verts[at(i, 0)]
+        near_mouth = abs(x) < 2.5
+        lean = 0.0 if near_mouth else 0.6 + 0.5 * _noise2(x, 2.0, 0.5, 8.1)
+        bottoms.append(len(verts))
+        verts.append((x, y + lean, -0.5))
+        bulge = 0.0 if near_mouth else 0.4 + 0.9 * _noise2(x, 0.0, 0.6, 8.8)
+        mid_z = MOUTH_TOP + 0.5 if near_mouth else MOUTH_TOP + 0.3 + 0.6 * _noise2(x, 1.0, 0.8, 9.4)
+        middles.append(len(verts))
+        verts.append((x, y + bulge, mid_z))
+    for i in range(face_count - 1):
+        top_a, top_b = at(i, 0), at(i + 1, 0)
+        xa, xb = verts[top_a][0], verts[top_b][0]
+        faces.append((middles[i], middles[i + 1], top_b, top_a))
+        if abs(xa + xb) < 1e-6 and abs(xa) <= MOUTH_HALF + 1e-6:
+            arch = [(xa, MOUTH_SPRING), (0.7 * xa, MOUTH_TOP - 0.25), (0.15 * xa, MOUTH_TOP),
+                    (0.2 * xb, MOUTH_TOP - 0.05), (0.75 * xb, MOUTH_TOP - 0.3), (xb, MOUTH_SPRING)]
+            first_arch = len(verts)
+            verts += [(x, _cliff_y(x), z) for x, z in arch]
+            faces.append(tuple(range(first_arch, first_arch + len(arch))) + (middles[i + 1], middles[i]))
+        else:
+            faces.append((bottoms[i], bottoms[i + 1], middles[i + 1], middles[i]))
+    # Close the sides where the face meets the sloping foot.
+    faces += [(bottoms[0], middles[0], at(n - 1, 0)), (middles[0], at(0, 0), at(n - 1, 0))]
+    faces += [(bottoms[-1], at(face_count, 0), middles[-1]),
+              (middles[-1], at(face_count, 0), at(face_count - 1, 0))]
+
+    materials = [_mountain_face_material([verts[i] for i in f]) for f in faces]
+    for j in range(len(faces) - 2 * (face_count - 1) - 4, len(faces)):
+        materials[j] = "rock_cliff"  # the rock face round the mouth
+    b.roof.polyhedron(verts, faces, materials)
+
+    # Boulders round the foot (not in front of the face) and framing the mouth.
+    for i in range(14):
+        r = 1.2 + 1.1 * (0.5 + 0.5 * math.sin(i * 2.7))
+        x, y, _ = verts[at(face_count + 2 + i * (others - 6) // 14, 0)]
+        inward = Vector((cx - x, cy - y, 0.0)).normalized() * r * 0.6
+        b.roof.blob((x + inward.x, y + inward.y, 0.2), r, "stone", scale=(1.0, 1.0, 0.7), seed=i)
+    for side in (-1, 1):
+        b.roof.blob((side * 2.6, _cliff_y(2.6) + 0.4, 0.5), 0.9, "stone", scale=(1.0, 0.8, 1.1),
+                    seed=20 + side)
+        b.roof.blob((side * 4.0, _cliff_y(4.0) + 0.6, 0.3), 0.8, "rock_dark", scale=(1.2, 0.9, 0.8),
+                    seed=24 + side)
+
+
+def _ceiling_height(x: float, y: float) -> float:
+    s2 = (x / CEILING_AXES[0]) ** 2 + (y / CEILING_AXES[1]) ** 2
+    return CEILING_EDGE + CEILING_RISE * (1.0 - s2)
+
+
+def _build_chamber_ceiling(b: Building) -> None:
+    """Low irregular rock dome over the chamber (part of the hidden mountain), so the
+    view up from inside shows rock; plus a slab over the mouth passage."""
+    segments, fractions = 32, [1.0, 0.8, 0.6, 0.4, 0.2]
+    verts = []
+    for i in range(segments):
+        theta = i * math.tau / segments
+        for f in fractions:
+            x = math.cos(theta) * CEILING_AXES[0] * f
+            y = math.sin(theta) * CEILING_AXES[1] * f
+            verts.append((x, y, _ceiling_height(x, y) + 0.15 * _noise2(x, y, 0.6, 5.1)))
+    apex = len(verts)
+    verts.append((0.0, 0.0, CEILING_EDGE + CEILING_RISE))
+    rings = len(fractions)
+    faces = []
+    for i in range(segments):
+        j = (i + 1) % segments
+        for k in range(rings - 1):
+            faces.append((i * rings + k, i * rings + k + 1, j * rings + k + 1, j * rings + k))
+        faces.append((i * rings + rings - 1, apex, j * rings + rings - 1))
+    b.roof.polyhedron(verts, faces, "rock_dark")
+    b.roof.box_minmax((-1.8, CHAMBER_AXES[1] - 0.4, MOUTH_TOP), (1.8, CLIFF_FRONT_Y - 0.05, MOUTH_TOP + 0.5),
+                      "rock_dark")
+
+
+def _rock_ring(builder: MeshBuilder, angles: list[float], radii: list[float],
+               bottoms: list[float], tops: list[float], mat: str) -> None:
+    """Open arc of rock wall CHAMBER_WALL thick, with end caps."""
+    verts = []
+    for theta, r, z0, z1 in zip(angles, radii, bottoms, tops, strict=True):
+        c, s = math.cos(theta), math.sin(theta)
+        r_out = r + CHAMBER_WALL
+        verts += [(c * r, s * r, z0), (c * r, s * r, z1), (c * r_out, s * r_out, z1),
+                  (c * r_out, s * r_out, z0)]
+    faces = []
+    for i in range(len(angles) - 1):
+        a, n = 4 * i, 4 * (i + 1)
+        faces += [(a, n, n + 1, a + 1), (a + 1, n + 1, n + 2, a + 2), (a + 2, n + 2, n + 3, a + 3)]
+    last = 4 * (len(angles) - 1)
+    faces += [(0, 1, 2, 3), (last + 3, last + 2, last + 1, last)]
+    builder.polyhedron(verts, faces, mat)
+
+
+def _build_chamber_walls(b: Building) -> None:
+    """Irregular rock ring round the chamber, open at the mouth passage. Its lower part
+    stays visible; its upper part (and a lintel over the passage) hides with the mountain."""
+    ax, ay = CHAMBER_AXES
+    gap = math.atan2(ay, MOUTH_HALF)  # angle of the mouth's right edge (x = +MOUTH_HALF)
+    start, end = math.pi - gap, gap + math.tau
+    segments = 44
+    angles = [start + (end - start) * i / segments for i in range(segments + 1)]
+
+    def radius(theta: float) -> float:
+        wobble = 1.0 - max(0.0, math.sin(theta))  # none at the front: the face is close
+        r = _ellipse_radius(theta, ax, ay)
+        return r * (1.0 + 0.06 * wobble * noise.noise(Vector((math.cos(theta) * 2, math.sin(theta) * 2, 0.8))))
+
+    radii = [radius(t) for t in angles]
+    tops = [CHAMBER_TOP + 0.3 * noise.noise(Vector((math.cos(t) * 3, math.sin(t) * 3, 1.9))) for t in angles]
+    count = len(angles)
+    _rock_ring(b.walls_ns, angles, radii, [-0.2] * count, [CHAMBER_RIM] * count, "stone")
+    _rock_ring(b.walls_ew, angles, radii, [CHAMBER_RIM] * count, tops, "rock_dark")
+    lintel = [gap, math.pi / 2, math.pi - gap]
+    _rock_ring(b.walls_ew, lintel, [radius(t) for t in lintel], [MOUTH_TOP] * 3,
+               [tops[-1], CHAMBER_TOP, tops[0]], "rock_dark")
+    # Jambs of the mouth passage, from the chamber to the rock face; above the rim they
+    # hide with the mountain, like the ring.
+    for side in (-1, 1):
+        x0, x1 = sorted((side * MOUTH_HALF, side * (MOUTH_HALF + 0.9)))
+        face_y = _cliff_y(MOUTH_HALF)
+        b.walls_ns.box_minmax((x0, ay - 0.4, -0.2), (x1, face_y, CHAMBER_RIM), "rock_cliff")
+        b.walls_ew.box_minmax((x0, ay - 0.4, CHAMBER_RIM), (x1, face_y, MOUTH_TOP), "rock_dark")
+    b._record_opening("entrance", "north", "x", ay + 0.6, 0.0, 2 * MOUTH_HALF, 0.0, MOUTH_TOP)
+    # Stalactites hanging from the ceiling (hidden with it).
+    for i, (x, y) in enumerate(((-3.0, 0.6), (-1.6, -1.2), (2.0, 1.6), (3.6, 0.2), (-2.4, 2.2),
+                                (1.2, -0.6), (-3.8, -1.6), (2.6, -2.0))):
+        length = 0.5 + 0.4 * (0.5 + 0.5 * math.sin(i * 1.9))
+        top = _ceiling_height(x, y) + 0.3
+        b.walls_ew.cylinder((x, y, top - length - 0.3), 0.02, length + 0.3, "rock_dark",
+                            segments=6, radius_top=0.12 + 0.05 * (i % 3))
+
+
 def build_cave(b: Building) -> None:
-    w, d, h = 10.0, 8.0, 3.2
-    b.footprint = (w, d)
-    b.shell(w, d, h, t=0.8, wall_mat="stone", floor_mat="floor_stone",
-            north=[entrance(0.0, 1.4, 2.2)])
-    b.flat_roof((-w / 2 - 0.3, -d / 2 - 0.3, h), (w / 2 + 0.3, d / 2 + 0.3, h + 0.8), "rock_dark")
-    for x, y, r in ((-3.0, -2.0, 1.8), (2.5, -1.5, 2.0), (0.0, 1.5, 1.5), (3.5, 2.5, 1.2)):
-        b.roof.sphere((x, y, h + 0.8), r, "rock_dark", scale=(1.0, 1.0, 0.5))
-    for x, y, r in ((-5.6, 3.6, 1.0), (5.4, 3.8, 1.1), (-5.5, -3.0, 1.3), (5.6, -2.5, 1.2)):
-        b.roof.sphere((x, y, 0.6), r, "stone", scale=(1.0, 1.0, 1.2))
+    _build_mountain(b)
+    _build_chamber_ceiling(b)
+    _build_chamber_walls(b)
+    xs = [p[0] for p in b.outline]
+    zs = [p[1] for p in b.outline]
+    b.footprint = (round(max(xs) - min(xs), 2), round(max(zs) - min(zs), 2))
+    b.wall_height = CHAMBER_TOP
+    b.interior = {"center": to_godot((0.0, 0.0, 1.6)), "size": size_to_godot((8.4, 6.4, 3.2))}
+    ax, ay = CHAMBER_AXES
+    b.floor.box_minmax((-ax - CHAMBER_WALL - 0.4, -ay - CHAMBER_WALL - 0.4, -0.2),
+                       (ax + CHAMBER_WALL + 0.4, CLIFF_FRONT_Y + 0.3, 0.05), "rock_dark")
     # Stash platform where the stolen items are dropped.
     b.floor.box_minmax((-2.5, -3.5, 0.05), (2.5, -2.2, 0.35), "stone")
-    b.floor.box_minmax((-4.5, -3.0, 0.05), (-3.6, 1.5, 1.0), "rock_dark")  # ledge
+    b.floor.box_minmax((-4.5, -3.0, 0.05), (-3.6, 1.5, 1.0), "stone")  # ledge
     b.floor.box((3.0, -1.5, 0.15), (1.4, 2.2, 0.2), "straw")  # Saci's rest
     for i in range(6):
         a = i * math.tau / 6
         b.floor.sphere((0.6 * math.cos(a), 0.2 + 0.6 * math.sin(a), 0.1), 0.15, "stone")
     b.floor.box((0.0, 0.2, 0.12), (0.5, 0.15, 0.12), "firewood")
+    # Loose rocks along the chamber wall.
+    for i, (x, y, r) in enumerate(((-4.2, 2.0, 0.5), (4.3, 1.6, 0.6), (3.9, -2.4, 0.45),
+                                   (-1.6, 3.2, 0.35), (1.7, 3.3, 0.4))):
+        b.floor.blob((x, y, 0.1), r, "stone", scale=(1.0, 1.0, 0.7), seed=40 + i)
     b.spot("drop_zone", (0.0, -2.85, 0.35))
     b.spot("rest", (3.0, -1.5, 0.25))
     b.spot("fire", (0.0, 0.2, 0.05))

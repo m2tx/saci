@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmhy271frcnvy"
-path="res://.godot/imported/cave_floor_stone_normal.jpg-64cbbfc85e863024514e44cf0e07f790.ctex"
+uid="uid://6m5a43vj0mds"
+path="res://.godot/imported/cave_leaves_dark_albedo.jpg-c556f290023dd51d824f81c3f0ac6e41.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "78ea83973c74f3fbed74882335df076b"
+"md5": "882087aebd687e8ca76da9e0665daf22"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/cave_floor_stone_normal.jpg"
-dest_files=["res://.godot/imported/cave_floor_stone_normal.jpg-64cbbfc85e863024514e44cf0e07f790.ctex"]
+source_file="res://assets/models/buildings/cave_leaves_dark_albedo.jpg"
+dest_files=["res://.godot/imported/cave_leaves_dark_albedo.jpg-c556f290023dd51d824f81c3f0ac6e41.ctex"]
 
 [params]
 

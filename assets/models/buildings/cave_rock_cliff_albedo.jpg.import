@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpbcbxcmoypp1"
-path="res://.godot/imported/cave_floor_stone_albedo.jpg-bf037a96fd85b691555965b0c76f0600.ctex"
+uid="uid://d0ogu2nornpgq"
+path="res://.godot/imported/cave_rock_cliff_albedo.jpg-4cd4e2f080e28c67406131d3476cb0e6.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "df6c7dc3c243ed101652373d86f6fb55"
+"md5": "793e1276f9c61ac71183a65e2fb0ac27"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/cave_floor_stone_albedo.jpg"
-dest_files=["res://.godot/imported/cave_floor_stone_albedo.jpg-bf037a96fd85b691555965b0c76f0600.ctex"]
+source_file="res://assets/models/buildings/cave_rock_cliff_albedo.jpg"
+dest_files=["res://.godot/imported/cave_rock_cliff_albedo.jpg-4cd4e2f080e28c67406131d3476cb0e6.ctex"]
 
 [params]
 

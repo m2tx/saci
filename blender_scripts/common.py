@@ -36,6 +36,7 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "floor_stone": (0.50, 0.50, 0.50),
     "stone": (0.42, 0.40, 0.38),
     "rock_dark": (0.30, 0.28, 0.27),
+    "rock_cliff": (0.19, 0.18, 0.17),
     "furniture": (0.60, 0.42, 0.25),
     "fabric": (0.70, 0.20, 0.20),
     "bed_sheet": (0.85, 0.85, 0.80),
@@ -88,7 +89,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "roof_tile": "tiles",
     "roof_thatch": "thatch", "straw": "thatch",
     "brick": "bricks",
-    "floor_stone": "stones", "stone": "rock", "rock_dark": "rock",
+    "floor_stone": "stones", "stone": "rock", "rock_dark": "rock", "rock_cliff": "rock",
     "bark": "bark", "bark_light": "bark", "bark_palm": "bark",
     "leaves": "leaves", "leaves_dark": "leaves", "leaves_light": "leaves",
     "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
@@ -462,10 +463,15 @@ class MeshBuilder:
         faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)]
         self.polyhedron(verts, faces, mat)
 
-    def polyhedron(self, verts, faces, mat: str) -> None:
+    def polyhedron(self, verts, faces, mat: str | list[str]) -> None:
+        """Faces over shared vertices; `mat` is one material, or one per face."""
         bm_verts = [self.bm.verts.new(v) for v in verts]
         new_faces = [self.bm.faces.new([bm_verts[i] for i in f]) for f in faces]
-        self._assign(new_faces, mat)
+        if isinstance(mat, str):
+            self._assign(new_faces, mat)
+        else:
+            for face, face_mat in zip(new_faces, mat, strict=True):
+                self._assign([face], face_mat)
 
     def to_object(self, name: str) -> bpy.types.Object:
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
