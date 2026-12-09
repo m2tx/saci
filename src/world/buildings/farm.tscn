@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_qipck"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/farm.glb" id="2_gshj5"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_u01bg"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6dple"]
+size = Vector3(6.6, 2.8, 5.6)
+
+[node name="Farm" type="Node3D" unique_id=1088823066]
+script = ExtResource("1_qipck")
+building_id = &"farm"
+
+[node name="Model" type="Node3D" parent="." unique_id=108469586 instance=ExtResource("2_gshj5")]
+
+[node name="InteriorZone" type="Area3D" parent="." unique_id=2028120758]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_u01bg")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=105698676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+shape = SubResource("BoxShape3D_6dple")

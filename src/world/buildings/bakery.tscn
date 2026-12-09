@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_0qo7o"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/bakery.glb" id="2_um725"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_h6j3c"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gr2wp"]
+size = Vector3(8.6, 3, 6.6)
+
+[node name="Bakery" type="Node3D" unique_id=1566582679]
+script = ExtResource("1_0qo7o")
+building_id = &"bakery"
+
+[node name="Model" type="Node3D" parent="." unique_id=181435140 instance=ExtResource("2_um725")]
+
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1167876232]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_h6j3c")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1395244694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("BoxShape3D_gr2wp")

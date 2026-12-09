@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_ndkis"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/healer_house.glb" id="2_0eyf8"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_rba4o"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_flowr"]
+size = Vector3(5.6, 2.7, 5.6)
+
+[node name="HealerHouse" type="Node3D" unique_id=2144934493]
+script = ExtResource("1_ndkis")
+building_id = &"healer_house"
+
+[node name="Model" type="Node3D" parent="." unique_id=1966364834 instance=ExtResource("2_0eyf8")]
+
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1369703008]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_rba4o")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1630640156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("BoxShape3D_flowr")

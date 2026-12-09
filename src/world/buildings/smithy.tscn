@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_lt8vy"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/smithy.glb" id="2_m75h8"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_n1u3k"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_l1x54"]
+size = Vector3(9.6, 3.2, 6.6)
+
+[node name="Smithy" type="Node3D" unique_id=1737016599]
+script = ExtResource("1_lt8vy")
+building_id = &"smithy"
+
+[node name="Model" type="Node3D" parent="." unique_id=1240597140 instance=ExtResource("2_m75h8")]
+
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1947468473]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_n1u3k")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=950796285]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("BoxShape3D_l1x54")
