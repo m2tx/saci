@@ -4,8 +4,9 @@
 ##
 ## 1. Generates building wrapper scenes src/world/buildings/<id>.tscn
 ##    (imported .glb + InteriorZone sized from buildings.json).
-## 2. Lays out scenes/main_world.tscn: ground, roads, buildings, forest, forest edge,
-##    cave, lights, day/night cycle and the routine markers.
+## 2. Lays out scenes/main_world.tscn: textured ground, roads, buildings, a mixed forest
+##    with undergrowth (the cave sits deep inside it, with no road leading there),
+##    forest edge, lights, day/night cycle and the routine markers.
 ## 3. Bakes one NavigationMesh from the static colliders (roofs excluded) into
 ##    scenes/main_world_navmesh.res.
 ## Gameplay nodes (player, NPCs, UI) do NOT belong here: instance main_world.tscn
@@ -16,7 +17,21 @@ const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const WRAPPER_DIR: String = "res://src/world/buildings"
 const WORLD_PATH: String = "res://scenes/main_world.tscn"
 const NAVMESH_PATH: String = "res://scenes/main_world_navmesh.res"
-const TREE_SCENE: String = "res://assets/models/props/tree.glb"
+## Tree variants and their relative weights in the forest.
+const TREE_SCENES: Dictionary = {
+	"res://assets/models/props/tree_broadleaf.glb": 5.0,
+	"res://assets/models/props/tree_embauba.glb": 2.0,
+	"res://assets/models/props/tree_araucaria.glb": 1.5,
+	"res://assets/models/props/tree_palm.glb": 1.5,
+	"res://assets/models/props/tree_ipe.glb": 1.0,
+	"res://assets/models/props/tree_ipe_pink.glb": 0.6,
+}
+## Undergrowth: visual only (no collision), so it never changes the navmesh.
+const UNDERGROWTH_SCENES: Dictionary = {
+	"res://assets/models/props/bush_a.glb": 2.0,
+	"res://assets/models/props/bush_b.glb": 1.5,
+	"res://assets/models/props/fern.glb": 3.0,
+}
 const STUMP_SCENE: String = "res://assets/models/props/tree_stump.glb"
 # Scripts that use autoloads are loaded at runtime: autoload names are not registered
 # yet when the --script main script compiles, so class_name references would fail.
@@ -59,16 +74,22 @@ const LAYOUT: Dictionary = {
 const GROUND_CENTER: Vector3 = Vector3(0, 0, -30)
 const GROUND_SIZE: Vector2 = Vector2(160, 160)
 const FOREST_SOUTH_Z: float = -30.0
-const TRAIL_X: float = -10.0
-const CAVE_ENTRANCE_Z: float = -80.0
+## The Saci's hidden way through the trees from the village side to the cave. There is
+## no road: it only sets the edge-tree cut order (trees nearest it fall last, GDD §4.2)
+## and where the lumberjack's footpath ends at the forest edge.
+const CAVE_APPROACH_X: float = -10.0
+## Small clearing in front of the cave entrance (entrance at z = -81.4, facing +Z).
+const CAVE_CLEARING_CENTER: Vector3 = Vector3(-10, 0, -78.5)
+const CAVE_CLEARING_RADIUS: float = 4.0
 const EDGE_BAND_Z: Vector2 = Vector2(-42, -31)
 const EDGE_BAND_X: Vector2 = Vector2(-30, 10)
-const TRAIL_HALF_WIDTH: float = 2.0
-const FOREST_TREE_COUNT: int = 170
+const FOREST_TREE_COUNT: int = 260
+const FOREST_SPACING: Vector2 = Vector2(2.8, 4.5)
+const UNDERGROWTH_COUNT: int = 260
 const FOREST_SEED: int = 1907
 
 const WORLD_MARKERS: Dictionary = {
-	"ForestCutMarker": Vector3(TRAIL_X + 4.0, 0, FOREST_SOUTH_Z + 1.5),
+	"ForestCutMarker": Vector3(CAVE_APPROACH_X + 4.0, 0, FOREST_SOUTH_Z + 1.5),
 	"ForestEdgeHerbsMarker": Vector3(-40, 0, -31),
 	"PlazaMarker": Vector3(-2, 0, 2),
 	"SaciSpawn": Vector3(-10, 0.1, -86),
@@ -207,8 +228,11 @@ func _build_world() -> Node3D:
 		instance.position = LAYOUT[id][0]
 		instance.rotation_degrees.y = LAYOUT[id][1]
 		_add(buildings, instance, instance.name, world)
-	_build_forest(world)
-	_build_forest_edge(world)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = FOREST_SEED
+	var trees: Array[Vector3] = _build_forest(world, rng)
+	_build_undergrowth(world, rng, trees)
+	_build_forest_edge(world, rng)
 	_build_markers(world)
 	_build_street_lamps(world)
 	var region: NavigationRegion3D = _add(world, NavigationRegion3D.new(), "Navigation")
@@ -255,48 +279,92 @@ func _build_ground(world: Node3D) -> void:
 	box.size = Vector3(GROUND_SIZE.x, 1.0, GROUND_SIZE.y)
 	shape.shape = box
 	shape.position.y = -0.5
-	_add_plane(ground, "Grass", Vector3.ZERO, GROUND_SIZE, Color(0.36, 0.5, 0.22), world)
+	_add_plane(ground, "Grass", Vector3.ZERO, GROUND_SIZE, _ground_material(
+		Color(0.36, 0.5, 0.22), Color(0.26, 0.4, 0.16), Color(0.48, 0.58, 0.28), 14.0), world)
 
 	var forest_depth: float = FOREST_SOUTH_Z - (GROUND_CENTER.z - GROUND_SIZE.y / 2.0)
 	var forest_center: Vector3 = Vector3(0, 0.01, FOREST_SOUTH_Z - forest_depth / 2.0) - GROUND_CENTER
+	# Forest floor: dark green moss mixed with brown leaf litter.
 	_add_plane(ground, "ForestFloor", forest_center, Vector2(GROUND_SIZE.x, forest_depth),
-		Color(0.2, 0.3, 0.13), world)
+		_ground_material(Color(0.2, 0.3, 0.13), Color(0.12, 0.2, 0.08), Color(0.32, 0.25, 0.14), 9.0), world)
 
-	var dirt: Color = Color(0.5, 0.4, 0.28)
+	var dirt: StandardMaterial3D = _ground_material(
+		Color(0.5, 0.4, 0.28), Color(0.4, 0.31, 0.21), Color(0.6, 0.5, 0.36), 6.0)
 	var roads: Node3D = _add(world, Node3D.new(), "Roads")
 	_add_plane(roads, "Street", Vector3(0, 0.02, 0), Vector2(80, 5), dirt, world)
 	_add_plane(roads, "Plaza", Vector3(-2, 0.02, 1), Vector2(14, 10), dirt, world)
-	_add_plane(roads, "TrailVillage", Vector3(TRAIL_X, 0.02, -24), Vector2(2.5, 20), dirt, world)
-	_add_plane(roads, "TrailForest", Vector3(TRAIL_X, 0.02, -57), Vector2(1.8, 46), dirt.darkened(0.2), world)
+	# The lumberjack's footpath stops at the forest edge: no road leads to the cave.
+	var path_length: float = absf(FOREST_SOUTH_Z) - 14.0
+	_add_plane(roads, "FootpathToForest", Vector3(CAVE_APPROACH_X, 0.02, -14.0 - path_length / 2.0),
+		Vector2(1.6, path_length), dirt, world)
 	_add_plane(roads, "FarmRoad", Vector3(27, 0.02, 12), Vector2(3, 22), dirt, world)
 
 
-func _build_forest(world: Node3D) -> void:
+## Tiling world-space noise texture between `dark`, `base` and `light`; one tile spans
+## `tile_metres`, so every plane shares the same texel density.
+func _ground_material(base: Color, dark: Color, light: Color, tile_metres: float) -> StandardMaterial3D:
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = FOREST_SEED
+	noise.frequency = 0.02
+	noise.fractal_octaves = 5
+	var ramp: Gradient = Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	ramp.colors = PackedColorArray([dark, base, light])
+	var texture: NoiseTexture2D = NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.roughness = 1.0
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE / tile_metres
+	return material
+
+
+func _build_forest(world: Node3D, rng: RandomNumberGenerator) -> Array[Vector3]:
 	var forest: Node3D = _add(world, Node3D.new(), "Forest")
-	var tree_scene: PackedScene = load(TREE_SCENE)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = FOREST_SEED
+	var picker: Callable = _weighted_picker(TREE_SCENES)
 	var placed: Array[Vector3] = []
 	var attempts: int = 0
-	while placed.size() < FOREST_TREE_COUNT and attempts < 20000:
+	while placed.size() < FOREST_TREE_COUNT and attempts < 40000:
 		attempts += 1
 		var p: Vector3 = Vector3(rng.randf_range(-76, 76), 0, rng.randf_range(-106, EDGE_BAND_Z.x - 1.0))
-		if not _is_free_forest_spot(p, placed, 4.0):
+		if not _is_free_forest_spot(p, placed, rng.randf_range(FOREST_SPACING.x, FOREST_SPACING.y)):
 			continue
 		placed.append(p)
-		var tree: Node3D = tree_scene.instantiate()
+		var tree: Node3D = (picker.call(rng.randf()) as PackedScene).instantiate()
 		tree.position = p
-		tree.rotation_degrees.y = rng.randf_range(0, 360)
-		var s: float = rng.randf_range(0.85, 1.25)
-		tree.scale = Vector3(s, s, s)
+		_vary_transform(tree, rng, Vector2(0.8, 1.25))
 		_add(forest, tree, "Tree%03d" % placed.size(), world)
+	return placed
+
+
+## Bushes and ferns between the trunks, off the cave clearing.
+func _build_undergrowth(world: Node3D, rng: RandomNumberGenerator, trees: Array[Vector3]) -> void:
+	var undergrowth: Node3D = _add(world, Node3D.new(), "Undergrowth")
+	var picker: Callable = _weighted_picker(UNDERGROWTH_SCENES)
+	var count: int = 0
+	var attempts: int = 0
+	while count < UNDERGROWTH_COUNT and attempts < 20000:
+		attempts += 1
+		var p: Vector3 = Vector3(rng.randf_range(-76, 76), 0, rng.randf_range(-106, EDGE_BAND_Z.x - 0.5))
+		if _in_cave_area(p, 0.0) or p.distance_to(LAYOUT["healer_house"][0]) < 10.0:
+			continue
+		if trees.any(func(t: Vector3) -> bool: return p.distance_to(t) < 1.0):
+			continue
+		count += 1
+		var plant: Node3D = (picker.call(rng.randf()) as PackedScene).instantiate()
+		plant.position = p
+		_vary_transform(plant, rng, Vector2(0.7, 1.3))
+		_add(undergrowth, plant, "Plant%03d" % count, world)
 
 
 func _is_free_forest_spot(p: Vector3, placed: Array[Vector3], spacing: float) -> bool:
-	if absf(p.x - TRAIL_X) < TRAIL_HALF_WIDTH + 1.5 and p.z > CAVE_ENTRANCE_Z - 2.0:
-		return false  # keep the trail clear
-	var cave: Vector3 = LAYOUT["cave"][0]
-	if absf(p.x - cave.x) < 9.0 and absf(p.z - cave.z) < 8.0:
+	if _in_cave_area(p, 1.0):
 		return false
 	var healer: Vector3 = LAYOUT["healer_house"][0]
 	if p.distance_to(healer) < 12.0:
@@ -307,11 +375,42 @@ func _is_free_forest_spot(p: Vector3, placed: Array[Vector3], spacing: float) ->
 	return true
 
 
-## Edge trees: two rows on both sides of the trail; cut order = farthest from the
-## trail first, so the trail cover disappears last (GDD §4.2).
-func _build_forest_edge(world: Node3D) -> void:
+## Inside the cave footprint (plus `margin`) or its entrance clearing.
+func _in_cave_area(p: Vector3, margin: float) -> bool:
+	var cave: Vector3 = LAYOUT["cave"][0]
+	if absf(p.x - cave.x) < 5.5 + margin and absf(p.z - cave.z) < 4.5 + margin:
+		return true
+	return p.distance_to(CAVE_CLEARING_CENTER) < CAVE_CLEARING_RADIUS + margin
+
+
+## Random yaw, size and a slight independent height stretch, so no two plants match.
+func _vary_transform(node: Node3D, rng: RandomNumberGenerator, size_range: Vector2) -> void:
+	node.rotation_degrees.y = rng.randf_range(0, 360)
+	var s: float = rng.randf_range(size_range.x, size_range.y)
+	node.scale = Vector3(s, s * rng.randf_range(0.9, 1.15), s)
+
+
+## Returns a Callable mapping a uniform roll in [0, 1) to one of the weighted scenes.
+func _weighted_picker(weights: Dictionary) -> Callable:
+	var scenes: Array[PackedScene] = []
+	var cumulative: Array[float] = []
+	var total: float = 0.0
+	for path: String in weights:
+		total += float(weights[path])
+		scenes.append(load(path))
+		cumulative.append(total)
+	return func(roll: float) -> PackedScene:
+		for i: int in cumulative.size():
+			if roll * total < cumulative[i]:
+				return scenes[i]
+		return scenes[-1]
+
+
+## Edge trees: rows across the band; cut order = farthest from the cave approach first,
+## so the cover over the Saci's way to the cave disappears last (GDD §4.2).
+func _build_forest_edge(world: Node3D, rng: RandomNumberGenerator) -> void:
 	var edge: Node3D = _add(world, _new_node(FOREST_EDGE_SCRIPT), "ForestEdge")
-	var tree_scene: PackedScene = load(TREE_SCENE)
+	var picker: Callable = _weighted_picker(TREE_SCENES)
 	var stump_scene: PackedScene = load(STUMP_SCENE)
 	var spots: Array[Vector3] = []
 	var z: float = EDGE_BAND_Z.y
@@ -319,19 +418,19 @@ func _build_forest_edge(world: Node3D) -> void:
 	while z >= EDGE_BAND_Z.x:
 		var x: float = EDGE_BAND_X.x + (1.75 if row % 2 == 1 else 0.0)
 		while x <= EDGE_BAND_X.y:
-			if absf(x - TRAIL_X) > TRAIL_HALF_WIDTH + 0.8:
-				spots.append(Vector3(x, 0, z))
+			spots.append(Vector3(x + rng.randf_range(-0.5, 0.5), 0, z + rng.randf_range(-0.5, 0.5)))
 			x += 3.5
 		z -= 3.6
 		row += 1
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool:
-		var da: float = absf(a.x - TRAIL_X) - (a.z - EDGE_BAND_Z.x) * 0.1
-		var db: float = absf(b.x - TRAIL_X) - (b.z - EDGE_BAND_Z.x) * 0.1
+		var da: float = absf(a.x - CAVE_APPROACH_X) - (a.z - EDGE_BAND_Z.x) * 0.1
+		var db: float = absf(b.x - CAVE_APPROACH_X) - (b.z - EDGE_BAND_Z.x) * 0.1
 		return da > db)
 	for i: int in spots.size():
 		var slot: Node3D = _add(edge, Node3D.new(), "EdgeTree%02d" % i, world)
 		slot.position = spots[i]
-		_add(slot, tree_scene.instantiate(), "Tree", world)
+		var tree: Node3D = _add(slot, (picker.call(rng.randf()) as PackedScene).instantiate(), "Tree", world)
+		_vary_transform(tree, rng, Vector2(0.85, 1.2))
 		var stump: Node3D = _add(slot, stump_scene.instantiate(), "Stump", world)
 		stump.visible = false
 		stump.process_mode = Node.PROCESS_MODE_DISABLED
@@ -448,12 +547,9 @@ func _add(parent: Node, child: Node, child_name: String, owner_node: Node = null
 
 
 func _add_plane(parent: Node3D, plane_name: String, position: Vector3, size: Vector2,
-		color: Color, owner_node: Node) -> void:
+		material: Material, owner_node: Node) -> void:
 	var mesh: PlaneMesh = PlaneMesh.new()
 	mesh.size = size
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
 	mesh.material = material
 	var instance: MeshInstance3D = _add(parent, MeshInstance3D.new(), plane_name, owner_node)
 	instance.mesh = mesh

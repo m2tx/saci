@@ -113,6 +113,26 @@ func test_forest_edge_follows_progress() -> void:
 	world.free()
 
 
+func test_cave_is_hidden_in_the_forest() -> void:
+	var world: Node = _load_world()
+	var forest_south_z: float = -30.0
+	for road: Node in world.get_node(^"Roads").get_children():
+		var plane: MeshInstance3D = road as MeshInstance3D
+		var north_end: float = plane.position.z - (plane.mesh as PlaneMesh).size.y / 2.0
+		check(north_end >= forest_south_z - 0.01, "%s stops at the forest edge" % plane.name)
+	var cave: Vector3 = _global_position(world.get_node(^"Buildings/Cave"))
+	var kinds: Dictionary = {}
+	var near_cave: int = 0
+	for tree: Node in world.get_node(^"Forest").get_children():
+		kinds[(tree as Node3D).scene_file_path] = true
+		if _global_position(tree).distance_to(cave) < 20.0:
+			near_cave += 1
+	check(kinds.size() >= 4, "forest mixes tree kinds (got %d)" % kinds.size())
+	check(near_cave >= 8, "the cave is surrounded by trees (got %d within 20 m)" % near_cave)
+	check(world.get_node(^"Undergrowth").get_child_count() > 0, "forest has undergrowth")
+	world.free()
+
+
 func test_day_night_lighting() -> void:
 	var world: Node = _load_world()
 	var cycle: Node = world.get_node(^"DayNightCycle")
