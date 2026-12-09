@@ -283,7 +283,7 @@ func test_game_scene_hud_and_debug_overlay() -> void:
 	check(not TimeManager.paused, "F5 toggles pause")
 	TimeManager.paused = true
 	var text: String = overlay.build_text()
-	check(text.contains("firewood 70"), "world state line")
+	check(text.contains("firewood %d" % WorldState.firewood_stock), "world state line")
 	for id: String in ["bento", "clara", "tiago", "ze"]:
 		check(text.contains(id), "NPC %s listed" % id)
 	check(text.contains("depth"), "sleepers show their depth")

@@ -4,7 +4,9 @@
 ## CAVE_WARNING_PROGRESS and exposes the cave at 1.0).
 ##
 ## The oven burns while the baker (Dona Clara) works at the oven marker, so a baker kept
-## awake at night burns less. Without a baker in the scene (tests), or for clock jumps
+## awake at night burns less. Her time at the oven is timestamped from her state changes,
+## so the result does not depend on the clock step or on which `time_advanced` handler
+## runs first (she may leave the oven in the same step that ends her shift). Without a baker in the scene (tests), or for clock jumps
 ## longer than `max_live_minutes` (NPCs do not simulate those), the oven follows
 ## `oven_hours` instead.
 class_name FirewoodEconomy
@@ -26,11 +28,18 @@ extends Node
 ## Fraction of a firewood unit burnt but not yet taken from the stock.
 var burn_carry: float = 0.0
 var _baker: Node
+## Absolute game minutes since which the baker works at the oven (NAN: not there).
+var _oven_start: float = NAN
+## Oven minutes of spans that ended since the last clock step.
+var _closed_oven_minutes: float = 0.0
+## Absolute game minutes up to which oven time has been counted.
+var _counted_until: float = -INF
 
 
 func _ready() -> void:
 	TimeManager.time_advanced.connect(_on_time_advanced)
 	EventBus.wood_cut.connect(on_wood_cut)
+	EventBus.npc_state_changed.connect(_on_npc_state_changed)
 
 
 ## Firewood units the oven burns per game minute while lit.
@@ -100,10 +109,37 @@ static func scheduled_minutes_between(from: float, to: float, window: Vector2) -
 
 
 func _on_time_advanced(game_minutes: float) -> void:
-	var baker: Node = get_baker()
-	if baker != null and game_minutes <= max_live_minutes:
-		if is_baker_at_oven(baker):
-			burn(game_minutes)
-		return
 	var now: float = TimeManager.total_minutes
+	var baker: Node = get_baker()
+	if baker != null and is_nan(_oven_start) and is_zero_approx(_closed_oven_minutes) \
+			and is_baker_at_oven(baker):
+		# Already at the oven when this economy started following her.
+		_oven_start = now - game_minutes
+	var live_minutes: float = _take_oven_minutes(now)
+	if baker != null and game_minutes <= max_live_minutes:
+		burn(live_minutes)
+		return
 	burn(scheduled_minutes_between(now - game_minutes, now, oven_hours))
+
+
+func _on_npc_state_changed(npc_id: StringName, _state: int) -> void:
+	if npc_id != baker_npc_id:
+		return
+	var baker: Node = get_baker()
+	var at_oven: bool = baker != null and is_baker_at_oven(baker)
+	var now: float = TimeManager.total_minutes
+	if at_oven and is_nan(_oven_start):
+		_oven_start = now
+	elif not at_oven and not is_nan(_oven_start):
+		_closed_oven_minutes += maxf(now - maxf(_oven_start, _counted_until), 0.0)
+		_oven_start = NAN
+
+
+## Oven minutes since the last call, up to `now`.
+func _take_oven_minutes(now: float) -> float:
+	var minutes: float = _closed_oven_minutes
+	if not is_nan(_oven_start):
+		minutes += maxf(now - maxf(_oven_start, _counted_until), 0.0)
+	_closed_oven_minutes = 0.0
+	_counted_until = now
+	return minutes
