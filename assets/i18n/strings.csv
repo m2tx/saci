@@ -88,3 +88,24 @@ MSG_WOKE_UP,%s acordou com o barulho.
 MSG_REST_DELAYED,%s dormiu mal e vai começar o dia atrasado.
 MSG_REST_FAILED,%s não pregou o olho e não vai trabalhar hoje.
 MSG_WOOD_CUT,%s voltou da mata com lenha.
+MENU_SUBTITLE,Uma travessura folclórica na beira da mata
+MENU_NEW_GAME,Novo Jogo
+MENU_STORY,História
+MENU_QUIT,Sair
+MENU_BACK,Voltar
+STORY_TITLE,A História do Saci
+STORY_WHO_HEADING,Quem é o Saci
+STORY_WHO_1,"O Saci-Pererê é um dos personagens mais conhecidos do folclore brasileiro: um menino negro, ágil e brincalhão, que tem uma perna só e vive pulando pelas matas. Usa uma carapuça vermelha na cabeça, fuma um cachimbo e anuncia sua chegada com um assobio fino que ninguém sabe dizer de onde vem."
+STORY_WHO_2,Dizem que a carapuça é a fonte dos seus poderes: com ela o Saci aparece e desaparece quando quer. Ele viaja escondido dentro dos redemoinhos de vento que levantam poeira e folhas secas nas estradas de terra.
+STORY_ORIGIN_HEADING,De onde ele veio
+STORY_ORIGIN_1,"A lenda nasceu entre os povos tupi-guarani do Sul do Brasil, onde um ser da mata chamado Yaci-Yaterê já era contado de geração em geração. Uma das explicações para o nome diz que ""saci"" vem de um pássaro de canto misterioso e que ""pererê"" quer dizer ir aos pulos, saltitando."
+STORY_ORIGIN_2,"Com o tempo, a história se espalhou pelo país e ganhou traços dos povos africanos e europeus: a pele negra, o cachimbo e o gorro vermelho, parecido com o de duendes das lendas portuguesas. Por isso muita gente vê no Saci um retrato da mistura de culturas que formou o Brasil."
+STORY_ORIGIN_3,"Escritores e pesquisadores como Monteiro Lobato e Câmara Cascudo registraram e popularizaram o personagem. Hoje o dia 31 de outubro é celebrado como o Dia do Saci, uma resposta bem brasileira ao Halloween."
+STORY_PRANKS_HEADING,As travessuras
+STORY_PRANKS_1,"O Saci adora uma bagunça. Some com objetos e os deixa nos lugares mais improváveis, dá nós e tranças nas crinas dos cavalos durante a noite, apaga o fogo das cozinhas, azeda o leite, queima a comida no forno e assusta os viajantes que passam pela estrada depois do anoitecer."
+STORY_PRANKS_2,"Contam os mais velhos que, para pegá-lo, é preciso jogar uma peneira sobre um redemoinho, tirar-lhe a carapuça e prendê-lo dentro de uma garrafa. Mas quem já tentou sabe: o Saci é esperto demais para cair fácil numa armadilha."
+STORY_GAME_HEADING,Saci: Sabotagem no Vilarejo
+STORY_GAME_1,"Neste jogo você é o Saci. Sua casa é uma caverna escondida na mata, e logo ali ao lado cresce um vilarejo. A padaria queima lenha, a lenha acaba, e o lenhador corta árvores cada vez mais perto do seu esconderijo."
+STORY_GAME_2,"Para proteger a floresta, observe a rotina dos moradores, entre de fininho nas casas e faça sumir os objetos de que eles mais precisam. Você só consegue carregar um item por vez até a caverna, então cada roubo é uma viagem de ida e volta."
+STORY_GAME_3,"De dia as lojas estão abertas, mas todos estão atentos. De noite o vilarejo dorme, mas as portas rangem e qualquer barulho pode acordar alguém. Assobie, atire pedrinhas, tire o sono de quem trabalha cedo e fuja pela mata quando for visto. Se exagerar, os Guardas da Capital vêm patrulhar as ruas."
+STORY_GAME_4,Seja esperto como o Saci da lenda: nunca deixe que descubram a sua caverna.

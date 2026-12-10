@@ -233,7 +233,7 @@ saci_sabotagem/
 │   ├── npcs/                   # Máquina de estados (FSM), rotinas, sono e percepção
 │   ├── world/                  # Construções, portas, janelas, estoque de lenha, navegação
 │   ├── systems/                # Propagação sonora, escalada de alerta, economia de lenha
-│   └── ui/                     # HUD minimalista, indicadores de som/sono/lenha
+│   └── ui/                     # Menu inicial (Novo Jogo, História do Saci), HUD minimalista, indicadores de som/sono/lenha
 └── scenes/
     └── main_world.tscn         # Mapa único contínuo
 ```
