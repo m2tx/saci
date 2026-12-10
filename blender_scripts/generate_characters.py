@@ -1,21 +1,23 @@
-"""Generates the rigged, animated characters (Stages 14 and 15).
+"""Generates the rigged, animated characters (Stages 14, 15 and 16).
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_characters.py
 
 Exports to assets/models/characters/:
-    villager_male.glb, villager_female.glb
-        A low-poly villager body bound to a humanoid skeleton (BONES), with recolourable
-        material slots (SLOTS: near-white textures that Godot tints per NPC) and trade
-        accessories `acc_<name>` (separate skinned meshes, hidden or shown per NPC).
-        Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert, all looping in place.
+    villager_<kind>.glb for kind in BODY_KINDS (male, male_stout, female, female_stout)
+        A cartoony low-poly villager (about 3.5 heads tall: big head, short chunky body,
+        mitten hands, boots) bound to a humanoid skeleton (BONES), with recolourable
+        material slots (SLOTS: near-white textures that Godot tints per NPC) and every
+        signature accessory `acc_<name>` (ACCESSORIES: separate skinned meshes, shown or
+        hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert.
     saci.glb
-        The one-legged Saci: red pointed cap (`cap`, `cap_tip` bones so its tip sways), clay
-        pipe, red shorts. Fixed material slots (SACI_SLOTS). Clips (SACI_CLIPS): hop cycles,
-        jump/fall/land, interact and the two-handed carry pose; root fixed in place.
+        The one-legged Saci: big head, floppy red cap (carapuça; `cap`, `cap_tip` bones so
+        its tip sways), big clay pipe, red shorts. Fixed material slots (SACI_SLOTS). Clips
+        (SACI_CLIPS): hop cycles, jump/fall/land, interact and the two-handed carry pose.
     characters.json
         Per model: bones, clips, material slots and accessories (read by the tests).
 
-Front faces Godot -Z (Blender +Y), origin between the feet, 1 unit = 1 m.
+Front faces Godot -Z (Blender +Y), origin between the feet, 1 unit = 1 m. Characters are
+smooth shaded (rigging.SHARP_ANGLE keeps box edges hard) with plain-colour textures.
 """
 
 from __future__ import annotations
@@ -23,6 +25,8 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -40,46 +44,130 @@ BONES = [
 ]
 SLOTS = ["skin", "hair", "shirt", "pants", "shoes", "accent"]
 VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert"]
-# Accessories per body: female ones are worn by Clara, Bia and Zulmira, male by the rest.
-ACCESSORIES = {
-    "male": ["acc_straw_hat", "acc_flannel_hat", "acc_guard_cap", "acc_capital_helmet",
-             "acc_beard", "acc_leather_apron", "acc_vest"],
-    "female": ["acc_apron", "acc_headscarf", "acc_straw_hat"],
-}
+BODY_KINDS = ["male", "male_stout", "female", "female_stout"]
+# Every body carries every accessory, so any profile can wear any of them.
+ACCESSORIES = [
+    "acc_straw_hat", "acc_wool_cap", "acc_guard_cap", "acc_capital_helmet", "acc_baker_hat",
+    "acc_headscarf", "acc_hair_bun", "acc_braids", "acc_hair_bow", "acc_goggles",
+    "acc_beard", "acc_mustache", "acc_kerchief", "acc_whistle", "acc_beads", "acc_shawl",
+    "acc_vest", "acc_suspenders", "acc_bar_towel", "acc_satchel", "acc_crossbelt",
+    "acc_herb_pouch", "acc_baton_belt", "acc_apron", "acc_leather_apron", "acc_gloves",
+]
 # The character's left is Blender -X (it faces +Y).
 SIDES = {"L": -1.0, "R": 1.0}
+# Head ellipsoid radii as multiples of Body.head_r (x, y, z).
+HEAD_SCALE = (1.0, 0.95, 1.18)
+
+# Per body kind. Torso rings are (z factor × scale, half_x, half_y, centre_y) from the top of
+# the pelvis to the base of the neck; `lower` rings are the trousers or the skirt below it.
+# `splay` moves the elbow and wrist outwards (stout arms clear the belly).
+KIND_SHAPE = {
+    "male": {
+        "scale": 1.0, "shoulder_x": 0.22, "splay": (0.03, 0.05), "leg_x": 0.1,
+        "arm_r": 0.058, "leg_r": 0.08, "hand_r": 0.075, "nose": (0.05, (0.8, 1.35, 1.0)),
+        "lower": [(0.55, 0.165, 0.12, 0.0)],
+        "torso": [(0.72, 0.175, 0.125, 0.0), (0.88, 0.19, 0.135, 0.005), (1.04, 0.225, 0.15, 0.01),
+                  (1.16, 0.15, 0.105, 0.0)],
+    },
+    "male_stout": {
+        "scale": 0.97, "shoulder_x": 0.25, "splay": (0.08, 0.12), "leg_x": 0.12,
+        "arm_r": 0.07, "leg_r": 0.092, "hand_r": 0.082, "nose": (0.068, (1.0, 1.0, 0.95)),
+        "lower": [(0.55, 0.22, 0.17, 0.01)],
+        "torso": [(0.72, 0.24, 0.2, 0.02), (0.8, 0.29, 0.25, 0.05), (0.88, 0.28, 0.23, 0.04),
+                  (1.04, 0.26, 0.185, 0.015), (1.16, 0.17, 0.125, 0.0)],
+    },
+    "female": {
+        "scale": 0.955, "shoulder_x": 0.19, "splay": (0.03, 0.05), "leg_x": 0.085,
+        "arm_r": 0.048, "leg_r": 0.062, "hand_r": 0.064, "nose": (0.038, (0.9, 1.1, 1.0)),
+        "lower": [(0.3, 0.27, 0.24, 0.01), (0.55, 0.215, 0.175, 0.0)],
+        "torso": [(0.72, 0.145, 0.11, 0.0), (0.88, 0.155, 0.115, 0.0), (1.03, 0.19, 0.14, 0.012),
+                  (1.16, 0.135, 0.1, 0.0)],
+    },
+    "female_stout": {
+        "scale": 0.93, "shoulder_x": 0.235, "splay": (0.07, 0.1), "leg_x": 0.11,
+        "arm_r": 0.064, "leg_r": 0.074, "hand_r": 0.072, "nose": (0.05, (1.0, 1.0, 0.95)),
+        "lower": [(0.3, 0.33, 0.3, 0.02), (0.55, 0.27, 0.23, 0.02)],
+        "torso": [(0.72, 0.22, 0.18, 0.02), (0.8, 0.25, 0.21, 0.04), (0.88, 0.25, 0.2, 0.03),
+                  (1.03, 0.255, 0.2, 0.025), (1.16, 0.16, 0.115, 0.0)],
+    },
+}
 
 
 class Body:
-    """Joint heights and widths of one body type (metres)."""
+    """Joint heights, widths and surface queries of one body kind (metres)."""
 
     def __init__(self, kind: str) -> None:
+        shape = KIND_SHAPE[kind]
         self.kind = kind
-        s = 1.0 if kind == "male" else 0.955
+        self.female = kind.startswith("female")
+        self.stout = kind.endswith("_stout")
+        s = shape["scale"]
         self.s = s
-        self.hip = 0.92 * s
-        self.pelvis_top = 1.02 * s
-        self.chest_base = 1.2 * s
-        self.neck_base = 1.42 * s
-        self.head_base = 1.52 * s
-        self.head_top = 1.74 * s
-        self.head_center = 1.62 * s
-        self.shoulder_x = 0.21 if kind == "male" else 0.18
-        self.shoulder_z = 1.39 * s
-        self.elbow_z = 1.12 * s
-        self.wrist_z = 0.88 * s
-        self.leg_x = 0.1 if kind == "male" else 0.085
-        self.knee = 0.5 * s
+        self.hip = 0.62 * s
+        self.pelvis_top = 0.72 * s
+        self.chest_base = 0.88 * s
+        self.neck_base = 1.16 * s
+        self.head_base = 1.21 * s
+        self.head_r = 0.2 * s
+        self.head_center = 1.44 * s
+        self.head_top = self.head_center + HEAD_SCALE[2] * self.head_r
+        self.shoulder_x = shape["shoulder_x"]
+        self.shoulder_z = 1.09 * s
+        self.elbow_z = 0.87 * s
+        self.wrist_z = 0.67 * s
+        self.splay = shape["splay"]
+        self.leg_x = shape["leg_x"]
+        self.knee = 0.34 * s
         self.ankle = 0.1 * s
-        # Torso half-widths (x) and half-depths (y).
-        self.waist = (0.17, 0.11) if kind == "male" else (0.145, 0.1)
-        self.chest = (0.21, 0.125) if kind == "male" else (0.18, 0.125)
+        self.arm_r = shape["arm_r"]
+        self.leg_r = shape["leg_r"]
+        self.hand_r = shape["hand_r"]
+        self.nose = shape["nose"]
+        self.lower = [(z * s, rx, ry, cy) for z, rx, ry, cy in shape["lower"]]
+        self.torso = [(z * s, rx, ry, cy) for z, rx, ry, cy in shape["torso"]]
+        # Every ring bottom to top: the outer surface queries interpolate between them.
+        self.rings = self.lower + self.torso
+
+    # Surface queries ------------------------------------------------------------------
+
+    def ring_at(self, z: float) -> tuple[float, float, float]:
+        """(half_x, half_y, centre_y) of the clothed body at height z."""
+        rings = self.rings
+        if z <= rings[0][0]:
+            return rings[0][1:]
+        for (z0, *a), (z1, *b) in zip(rings, rings[1:]):
+            if z <= z1:
+                t = (z - z0) / (z1 - z0)
+                return tuple(p + (q - p) * t for p, q in zip(a, b))
+        return rings[-1][1:]
+
+    def front_y(self, z: float, x: float = 0.0) -> float:
+        rx, ry, cy = self.ring_at(z)
+        return cy + ry * math.sqrt(max(0.0, 1.0 - (x / rx) ** 2))
+
+    def back_y(self, z: float, x: float = 0.0) -> float:
+        rx, ry, cy = self.ring_at(z)
+        return cy - ry * math.sqrt(max(0.0, 1.0 - (x / rx) ** 2))
+
+    def head_front(self, dx: float, dz: float) -> float:
+        """Y of the face surface at (dx, head_center + dz)."""
+        r = self.head_r
+        k = 1.0 - (dx / (HEAD_SCALE[0] * r)) ** 2 - (dz / (HEAD_SCALE[2] * r)) ** 2
+        return HEAD_SCALE[1] * r * math.sqrt(max(0.0, k))
+
+    # Skeleton ----------------------------------------------------------------------------
 
     def arm(self, side: str):
         x = SIDES[side]
         sx = self.shoulder_x
-        return ((x * sx, 0.0, self.shoulder_z), (x * (sx + 0.03), -0.01, self.elbow_z),
-                (x * (sx + 0.05), 0.0, self.wrist_z), (x * (sx + 0.05), 0.0, self.wrist_z - 0.1))
+        elbow_dx, wrist_dx = self.splay
+        return ((x * sx, 0.0, self.shoulder_z), (x * (sx + elbow_dx), -0.01, self.elbow_z),
+                (x * (sx + wrist_dx), 0.0, self.wrist_z),
+                (x * (sx + wrist_dx), 0.0, self.wrist_z - 0.1))
+
+    def hand_center(self, side: str):
+        wrist = self.arm(side)[2]
+        return (wrist[0], 0.01, wrist[2] - 0.8 * self.hand_r)
 
     def leg(self, side: str):
         x = SIDES[side] * self.leg_x
@@ -113,14 +201,14 @@ class Body:
 # --- shapes -------------------------------------------------------------------------------
 
 
-def loft(m: MeshBuilder, rings: list[tuple], mat: str, segments: int = 10,
-         cap_top: bool = True, cap_bottom: bool = True) -> None:
-    """Closed tube through elliptical rings (z, half_x, half_y, centre_y), bottom to top."""
+def loft(m: MeshBuilder, rings: list[tuple], mat: str, segments: int = 8,
+         cap_top: bool = True, cap_bottom: bool = True, x: float = 0.0) -> None:
+    """Tube through elliptical rings (z, half_x, half_y, centre_y), bottom to top."""
     verts, faces = [], []
     for z, rx, ry, cy in rings:
         for k in range(segments):
             a = 2.0 * math.pi * k / segments
-            verts.append((rx * math.cos(a), cy + ry * math.sin(a), z))
+            verts.append((x + rx * math.cos(a), cy + ry * math.sin(a), z))
     for r in range(len(rings) - 1):
         for k in range(segments):
             a, b = r * segments + k, r * segments + (k + 1) % segments
@@ -133,18 +221,85 @@ def loft(m: MeshBuilder, rings: list[tuple], mat: str, segments: int = 10,
     m.polyhedron(verts, faces, mat)
 
 
-def slab(m: MeshBuilder, profile: list[tuple], half_widths: list[float], thickness: float,
-         mat: str) -> None:
-    """Thin closed panel through a (y, z) polyline, `half_widths` along x per point."""
+def ellipsoid(m: MeshBuilder, center, radii, mat: str, segments: int = 8, rings: int = 4,
+              dome: bool = False) -> None:
+    """UV ellipsoid with pole vertices; `dome` keeps only the top half (open at the bottom)."""
+    cx, cy, cz = center
+    rx, ry, rz = radii
+    lats = [math.pi * i / (rings + 1) for i in range(1, rings + 1)]
+    if dome:
+        lats = [a for a in lats if a <= math.pi / 2 + 1e-6]
+        if lats[-1] < math.pi / 2 - 1e-6:
+            lats.append(math.pi / 2)
     verts, faces = [], []
-    for (y, z), w in zip(profile, half_widths, strict=True):
-        verts += [(-w, y, z), (w, y, z), (w, y - thickness, z), (-w, y - thickness, z)]
-    for i in range(len(profile) - 1):
+    for a in lats:  # from the top pole downwards
+        for k in range(segments):
+            t = 2.0 * math.pi * k / segments
+            verts.append((cx + rx * math.sin(a) * math.cos(t), cy + ry * math.sin(a) * math.sin(t),
+                          cz + rz * math.cos(a)))
+    n = len(lats)
+    for r in range(n - 1):
+        for k in range(segments):
+            a, b = r * segments + k, r * segments + (k + 1) % segments
+            faces.append((a, a + segments, b + segments, b))
+    top = len(verts)
+    verts.append((cx, cy, cz + rz))
+    for k in range(segments):
+        faces.append((top, k, (k + 1) % segments))
+    if not dome:
+        bottom = len(verts)
+        verts.append((cx, cy, cz - rz))
+        last = (n - 1) * segments
+        for k in range(segments):
+            faces.append((bottom, last + (k + 1) % segments, last + k))
+    m.polyhedron(verts, faces, mat)
+
+
+def ribbon(m: MeshBuilder, points: list[tuple], half_widths, thickness: float, mat: str,
+           x: float = 0.0) -> None:
+    """Flat strip along a (y, z) polyline, `half_widths` (one, or one per point) across x and
+    `thickness` across the line: aprons, towels, bandanas."""
+    if isinstance(half_widths, (int, float)):
+        half_widths = [half_widths] * len(points)
+    count = len(points)
+    verts, faces = [], []
+    for i, ((y, z), w) in enumerate(zip(points, half_widths, strict=True)):
+        y0, z0 = points[max(i - 1, 0)]
+        y1, z1 = points[min(i + 1, count - 1)]
+        ty, tz = y1 - y0, z1 - z0
+        length = math.hypot(ty, tz) or 1.0
+        ny, nz = -tz / length * thickness / 2.0, ty / length * thickness / 2.0
+        verts += [(x - w, y + ny, z + nz), (x + w, y + ny, z + nz),
+                  (x + w, y - ny, z - nz), (x - w, y - ny, z - nz)]
+    for i in range(count - 1):
         a, b = 4 * i, 4 * (i + 1)
         for k in range(4):
             faces.append((a + k, a + (k + 1) % 4, b + (k + 1) % 4, b + k))
     faces.append((3, 2, 1, 0))
-    last = 4 * (len(profile) - 1)
+    last = 4 * (count - 1)
+    faces.append((last, last + 1, last + 2, last + 3))
+    m.polyhedron(verts, faces, mat)
+
+
+def strap(m: MeshBuilder, points: list[tuple], radius: float, mat: str) -> None:
+    """One continuous square cord through 3D points (suspenders, bag straps, cords)."""
+    pts = [Vector(p) for p in points]
+    verts, faces = [], []
+    for i, p in enumerate(pts):
+        tangent = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        side = tangent.cross(Vector((1.0, 0.0, 0.0)))
+        if side.length < 0.3:
+            side = tangent.cross(Vector((0.0, 1.0, 0.0)))
+        side.normalize()
+        normal = tangent.cross(side)
+        for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            verts.append(tuple(p + (side * a + normal * b) * radius))
+    for i in range(len(pts) - 1):
+        a, b = 4 * i, 4 * (i + 1)
+        for k in range(4):
+            faces.append((a + k, a + (k + 1) % 4, b + (k + 1) % 4, b + k))
+    faces.append((3, 2, 1, 0))
+    last = 4 * (len(pts) - 1)
     faces.append((last, last + 1, last + 2, last + 3))
     m.polyhedron(verts, faces, mat)
 
@@ -152,166 +307,454 @@ def slab(m: MeshBuilder, profile: list[tuple], half_widths: list[float], thickne
 # --- villager body ----------------------------------------------------------------------
 
 
-def build_villager_body(b: Body, sk: SkinnedBuilder) -> None:
-    m = sk.mesh
-    s = b.s
-    female = b.kind == "female"
-    wx, wy = b.waist
-    cx, cy = b.chest
-
-    # Pelvis (trousers) or the top of the skirt, and a leather belt.
-    if female:
-        loft(m, [(0.42 * s, 0.29, 0.25, 0.01), (0.85 * s, 0.215, 0.165, 0.0),
-                 (b.pelvis_top + 0.02, wx + 0.01, wy + 0.01, 0.0)], "pants", segments=12)
-    else:
-        loft(m, [(0.84 * s, 0.16, 0.105, 0.0), (b.pelvis_top, wx, wy, 0.0)], "pants")
-    loft(m, [(b.pelvis_top - 0.02, wx + 0.012, wy + 0.012, 0.0),
-             (b.pelvis_top + 0.025, wx + 0.012, wy + 0.012, 0.0)], "accent")
-    sk.bind("hips")
-
-    loft(m, [(b.pelvis_top, wx, wy, 0.0), (b.chest_base, wx + 0.012, wy + 0.006, 0.0)], "shirt")
-    sk.bind("spine")
-
-    loft(m, [(b.chest_base, wx + 0.012, wy + 0.006, 0.0), (1.33 * s, cx, cy, 0.005),
-             (b.neck_base, cx - 0.04, cy - 0.015, 0.0), (b.neck_base + 0.03, 0.07, 0.06, 0.0)],
-         "shirt")
-    if female:
-        for side in ("L", "R"):
-            m.sphere((SIDES[side] * 0.06, 0.085, 1.29 * s), 0.06, "shirt", scale=(1.0, 0.8, 0.85))
-    for side in ("L", "R"):
-        m.sphere(b.arm(side)[0], 0.054, "shirt", subdivisions=2)
-    sk.bind("chest")
-
-    m.limb((0, 0, b.neck_base), (0, 0.01, b.head_base + 0.03), 0.05, "skin", segments=8)
-    sk.bind("neck")
-
-    hz = b.head_center
-    m.sphere((0, 0.005, hz), 0.11, "skin", scale=(0.92, 1.0, 1.12), subdivisions=2)
-    m.sphere((0, 0.105, hz - 0.02), 0.022, "skin", scale=(0.8, 1.2, 1.2))
+def build_head(b: Body, m: MeshBuilder) -> None:
+    """Head, face and hair (bound to `head` by the caller)."""
+    r, hz = b.head_r, b.head_center
+    ellipsoid(m, (0, 0, hz), tuple(k * r for k in HEAD_SCALE), "skin", segments=12, rings=6)
+    # Big caricature eyes, brows, nose, ears and a small mouth.
     for side in ("L", "R"):
         x = SIDES[side]
-        m.sphere((x * 0.1, 0.0, hz - 0.01), 0.025, "skin", scale=(0.5, 0.8, 1.0))
-        m.sphere((x * 0.038, 0.096, hz + 0.02), 0.014, "eye_dark")
-    m.sphere((0, -0.02, hz + 0.06), 0.115, "hair", scale=(0.97, 1.0, 0.7), subdivisions=2)
-    if female:
-        m.sphere((0, -0.06, hz - 0.04), 0.1, "hair", scale=(1.0, 0.7, 1.3), subdivisions=2)
-        m.sphere((0, -0.11, hz + 0.06), 0.05, "hair")
+        ex, ez = x * 0.36 * r, hz + 0.06 * r
+        fy = b.head_front(ex, ez - hz)
+        m.sphere((ex, fy - 0.03 * r, ez), 0.22 * r, "eye_white", scale=(0.9, 0.55, 1.1), subdivisions=2)
+        m.box((ex, fy + 0.085 * r, ez - 0.01 * r), (0.15 * r, 0.04 * r, 0.2 * r), "eye_dark")
+        by = b.head_front(ex, 0.38 * r)
+        m.box((ex, by + 0.02 * r, hz + 0.38 * r), (0.36 * r, 0.08 * r, 0.08 * r), "hair")
+        ellipsoid(m, (x * 0.98 * r, -0.05 * r, hz), (0.12 * r, 0.18 * r, 0.24 * r), "skin",
+                  segments=6, rings=3)
+    nose_r, nose_scale = b.nose
+    ny = b.head_front(0.0, -0.12 * r)
+    ellipsoid(m, (0, ny + 0.4 * nose_r, hz - 0.12 * r),
+              tuple(nose_r * k for k in nose_scale), "skin", segments=6, rings=3)
+    my = b.head_front(0.0, -0.52 * r)
+    m.box((0, my, hz - 0.52 * r), (0.34 * r, 0.05 * r, 0.06 * r), "eye_dark")
+    # Hair: a cap over the top and back; women also wear it down to the nape.
+    ellipsoid(m, (0, -0.2 * r, hz + 0.45 * r), (1.04 * r, 1.0 * r, 0.8 * r), "hair",
+              segments=10, rings=4)
+    if b.female:
+        ellipsoid(m, (0, -0.45 * r, hz - 0.3 * r), (1.02 * r, 0.62 * r, 0.95 * r), "hair",
+                  segments=8, rings=4)
+
+
+def build_villager_body(b: Body, sk: SkinnedBuilder) -> None:
+    m = sk.mesh
+    waist = b.torso[0]
+    pt = b.pelvis_top
+
+    # Trousers or skirt, and the belt.
+    if b.female:
+        loft(m, b.lower + [(pt + 0.02, waist[1] + 0.01, waist[2] + 0.01, waist[3])], "pants",
+             segments=10)
+    else:
+        loft(m, b.lower + [waist], "pants")
+    loft(m, [(pt - 0.02, waist[1] + 0.012, waist[2] + 0.012, waist[3]),
+             (pt + 0.025, waist[1] + 0.012, waist[2] + 0.012, waist[3])], "accent")
+    sk.bind("hips")
+
+    loft(m, [ring for ring in b.torso if ring[0] <= b.chest_base + 1e-6], "shirt")
+    sk.bind("spine")
+
+    upper = [ring for ring in b.torso if ring[0] >= b.chest_base - 1e-6]
+    loft(m, upper + [(b.neck_base + 0.02, 0.075, 0.065, 0.0)], "shirt")
+    for side in ("L", "R"):
+        m.sphere(b.arm(side)[0], b.arm_r + 0.014, "shirt", subdivisions=2)
+    sk.bind("chest")
+
+    m.limb((0, 0, b.neck_base), (0, 0.01, b.head_base + 0.04), 0.06, "skin", segments=6)
+    sk.bind("neck")
+
+    build_head(b, m)
     sk.bind("head")
 
+    sleeve = "shirt" if b.female else "skin"
     for side in ("L", "R"):
         shoulder, elbow, wrist, _hand = b.arm(side)
-        m.limb(shoulder, elbow, 0.052, "shirt", radius_end=0.046)
+        m.limb(shoulder, elbow, b.arm_r, "shirt", radius_end=b.arm_r * 0.9, segments=6)
         sk.bind(f"upper_arm.{side}")
-        m.sphere(elbow, 0.046, "shirt")
-        m.limb(elbow, wrist, 0.043, "shirt" if female else "skin", radius_end=0.036)
+        m.sphere(elbow, b.arm_r * 0.9, sleeve)
+        m.limb(elbow, wrist, b.arm_r * 0.88, sleeve, radius_end=b.arm_r * 0.78, segments=6)
         sk.bind(f"forearm.{side}")
-        m.sphere((wrist[0], 0.0, wrist[2] - 0.05), 0.045, "skin", scale=(0.65, 0.9, 1.25))
+        build_hand(b, m, side, "skin")
         sk.bind(f"hand.{side}")
 
     for side in ("L", "R"):
         hip, knee, ankle, _toe = b.leg(side)
-        if not female:
-            m.limb(hip, knee, 0.075, "pants", radius_end=0.06)
+        if not b.female:
+            m.limb(hip, knee, b.leg_r, "pants", radius_end=b.leg_r * 0.9, segments=6)
         sk.bind(f"thigh.{side}")
-        m.sphere(knee, 0.058, "skin" if female else "pants")
-        m.limb(knee, ankle, 0.054, "skin" if female else "pants", radius_end=0.043)
+        shin = "skin" if b.female else "pants"
+        m.sphere(knee, b.leg_r * 0.86, shin)
+        m.limb(knee, ankle, b.leg_r * 0.84, shin, radius_end=b.leg_r * 0.72, segments=6)
         sk.bind(f"shin.{side}")
-        m.sphere(ankle, 0.048, "shoes")
-        m.box((ankle[0], 0.045, 0.045), (0.1, 0.24, 0.09), "shoes")
+        boot = (0.075, 0.15, 0.065) if not b.female else (0.062, 0.125, 0.056)
+        k = 1.12 if b.stout else 1.0
+        ellipsoid(m, (ankle[0], 0.045, boot[2] - 0.004), (boot[0] * k, boot[1] * k, boot[2]),
+                  "shoes", segments=8, rings=3)
+        m.limb((ankle[0], -0.01, 0.03), (ankle[0], 0.0, ankle[2] + 0.03), b.leg_r * 0.8, "shoes",
+               segments=6)
         sk.bind(f"foot.{side}")
 
 
+def build_hand(b: Body, m: MeshBuilder, side: str, mat: str, grow: float = 1.0) -> None:
+    """Mitten hand with a thumb pointing forward."""
+    x = SIDES[side]
+    hr = b.hand_r * grow
+    cx, cy, cz = b.hand_center(side)
+    ellipsoid(m, (cx, cy, cz), (0.72 * hr, 0.92 * hr, 1.0 * hr), mat, segments=6, rings=3)
+    ellipsoid(m, (cx - x * 0.35 * hr, cy + 0.72 * hr, cz + 0.25 * hr), (0.3 * hr, 0.38 * hr, 0.42 * hr),
+              mat, segments=6, rings=2)
+
+
 # --- accessories --------------------------------------------------------------------------
+# Hats sit above head_center + 0.45 r (the brows are at + 0.38 r); body items follow the
+# clothed surface through Body.front_y / back_y.
 
 
 def acc_straw_hat(b: Body, sk: SkinnedBuilder) -> None:
-    top = b.head_center + 0.09
-    sk.mesh.cylinder((0, 0, top), 0.21, 0.018, "straw", segments=16)
-    sk.mesh.cylinder((0, 0, top), 0.115, 0.11, "straw", segments=12, radius_top=0.1)
-    sk.mesh.cylinder((0, 0, top + 0.01), 0.117, 0.028, "leather", segments=12)
+    r, hz = b.head_r, b.head_center
+    m = sk.mesh
+    m.cylinder((0, -0.12 * r, hz + 0.55 * r), 1.85 * r, 0.09 * r, "straw", segments=12)
+    m.cylinder((0, -0.12 * r, hz + 0.55 * r), 1.12 * r, 0.8 * r, "straw", segments=10,
+               radius_top=0.92 * r)
+    m.cylinder((0, -0.12 * r, hz + 0.62 * r), 1.14 * r, 0.17 * r, "leather", segments=10,
+               radius_top=1.1 * r)
     sk.bind("head")
 
 
-def acc_flannel_hat(b: Body, sk: SkinnedBuilder) -> None:
-    hz = b.head_center
-    sk.mesh.sphere((0, -0.01, hz + 0.07), 0.122, "accent", scale=(1.0, 1.0, 0.78), subdivisions=2)
-    sk.mesh.cylinder((0, -0.01, hz + 0.035), 0.124, 0.045, "accent", segments=12)
-    sk.mesh.sphere((0, -0.01, hz + 0.17), 0.03, "accent")
+def acc_wool_cap(b: Body, sk: SkinnedBuilder) -> None:
+    """Lumberjack's knitted cap (gorro) with a pompom."""
+    r, hz = b.head_r, b.head_center
+    ellipsoid(sk.mesh, (0, -0.16 * r, hz + 0.45 * r), (1.12 * r, 1.14 * r, 0.95 * r), "accent",
+              segments=10, rings=4, dome=True)
+    sk.mesh.cylinder((0, -0.16 * r, hz + 0.43 * r), 1.17 * r, 0.24 * r, "accent", segments=10)
+    ellipsoid(sk.mesh, (0, -0.2 * r, hz + 1.42 * r), (0.26 * r, 0.26 * r, 0.24 * r), "accent",
+              segments=6, rings=3)
     sk.bind("head")
 
 
 def acc_guard_cap(b: Body, sk: SkinnedBuilder) -> None:
-    hz = b.head_center
-    sk.mesh.cylinder((0, -0.005, hz + 0.04), 0.118, 0.075, "accent", segments=12)
-    sk.mesh.cylinder((0, -0.005, hz + 0.115), 0.128, 0.022, "accent", segments=12)
-    sk.mesh.box((0, 0.115, hz + 0.045), (0.17, 0.085, 0.012), "leather")
+    """Guard's kepi: tall crown, flat top, leather visor and band, brass badge."""
+    r, hz = b.head_r, b.head_center
+    m = sk.mesh
+    m.cylinder((0, -0.12 * r, hz + 0.45 * r), 1.13 * r, 0.62 * r, "accent", segments=10,
+               radius_top=1.2 * r)
+    m.cylinder((0, -0.12 * r, hz + 0.45 * r), 1.15 * r, 0.16 * r, "leather", segments=10)
+    m.box((0, 0.98 * r, hz + 0.5 * r), (1.3 * r, 0.6 * r, 0.07 * r), "leather")
+    m.box((0, 1.04 * r, hz + 0.8 * r), (0.26 * r, 0.06 * r, 0.26 * r), "brass")
     sk.bind("head")
 
 
 def acc_capital_helmet(b: Body, sk: SkinnedBuilder) -> None:
-    hz = b.head_center
-    sk.mesh.sphere((0, 0, hz + 0.06), 0.13, "metal", scale=(1.0, 1.05, 0.82), subdivisions=2)
-    sk.mesh.cylinder((0, 0, hz + 0.035), 0.19, 0.015, "metal", segments=16)
-    sk.mesh.box((0, 0, hz + 0.17), (0.02, 0.22, 0.05), "accent")
+    r, hz = b.head_r, b.head_center
+    ellipsoid(sk.mesh, (0, -0.12 * r, hz + 0.45 * r), (1.16 * r, 1.2 * r, 0.95 * r), "metal",
+              segments=10, rings=4, dome=True)
+    sk.mesh.cylinder((0, -0.12 * r, hz + 0.43 * r), 1.5 * r, 0.06 * r, "metal", segments=12)
+    sk.mesh.box((0, -0.12 * r, hz + 1.4 * r), (0.14 * r, 1.5 * r, 0.3 * r), "accent")
     sk.bind("head")
 
 
-def acc_beard(b: Body, sk: SkinnedBuilder) -> None:
-    hz = b.head_center
-    sk.mesh.sphere((0, 0.065, hz - 0.07), 0.085, "hair", scale=(1.1, 0.7, 0.9), subdivisions=2)
-    sk.mesh.box((0, 0.112, hz - 0.045), (0.09, 0.025, 0.022), "hair")
+def acc_baker_hat(b: Body, sk: SkinnedBuilder) -> None:
+    """Puffy white baker's toque."""
+    r, hz = b.head_r, b.head_center
+    sk.mesh.cylinder((0, -0.12 * r, hz + 0.45 * r), 1.1 * r, 0.5 * r, "cloth_white", segments=10,
+                     radius_top=1.14 * r)
+    ellipsoid(sk.mesh, (0, -0.12 * r, hz + 1.2 * r), (1.4 * r, 1.4 * r, 0.62 * r), "cloth_white",
+              segments=10, rings=4)
     sk.bind("head")
 
 
 def acc_headscarf(b: Body, sk: SkinnedBuilder) -> None:
-    hz = b.head_center
-    sk.mesh.sphere((0, -0.02, hz + 0.045), 0.127, "accent", scale=(1.0, 1.18, 0.82), subdivisions=2)
-    sk.mesh.sphere((0, -0.15, hz - 0.03), 0.045, "accent")
-    sk.mesh.limb((0.0, -0.15, hz - 0.05), (0.03, -0.17, hz - 0.17), 0.025, "accent", radius_end=0.01)
-    sk.mesh.limb((0.0, -0.15, hz - 0.05), (-0.03, -0.16, hz - 0.16), 0.025, "accent", radius_end=0.01)
+    """Scarf tied at the nape, two tails hanging."""
+    r, hz = b.head_r, b.head_center
+    ellipsoid(sk.mesh, (0, -0.18 * r, hz + 0.42 * r), (1.14 * r, 1.16 * r, 0.92 * r), "accent",
+              segments=10, rings=4, dome=True)
+    sk.mesh.cylinder((0, -0.18 * r, hz + 0.3 * r), 1.15 * r, 0.14 * r, "accent", segments=10,
+                     radius_top=1.14 * r)
+    knot = (0, -1.25 * r, hz + 0.1 * r)
+    ellipsoid(sk.mesh, knot, (0.3 * r, 0.22 * r, 0.24 * r), "accent", segments=6, rings=3)
+    for x in (-1.0, 1.0):
+        sk.mesh.limb(knot, (x * 0.22 * r, -1.35 * r, hz - 0.65 * r), 0.16 * r, "accent",
+                     radius_end=0.06 * r, segments=4)
     sk.bind("head")
 
 
+def acc_hair_bun(b: Body, sk: SkinnedBuilder) -> None:
+    r, hz = b.head_r, b.head_center
+    ellipsoid(sk.mesh, (0, -0.98 * r, hz + 0.62 * r), (0.45 * r, 0.4 * r, 0.42 * r), "hair",
+              segments=8, rings=3)
+    sk.bind("head")
+
+
+def acc_braids(b: Body, sk: SkinnedBuilder) -> None:
+    r, hz = b.head_r, b.head_center
+    for x in (-1.0, 1.0):
+        for i, (dz, size) in enumerate(((-0.55, 0.24), (-0.95, 0.22), (-1.32, 0.19))):
+            ellipsoid(sk.mesh, (x * (0.82 + 0.04 * i) * r, -0.62 * r, hz + dz * r),
+                      (size * r, size * r, size * 1.2 * r), "hair", segments=6, rings=3)
+        ellipsoid(sk.mesh, (x * 0.9 * r, -0.62 * r, hz - 1.55 * r), (0.12 * r, 0.12 * r, 0.1 * r),
+                  "accent", segments=6, rings=2)
+    sk.bind("head")
+
+
+def acc_hair_bow(b: Body, sk: SkinnedBuilder) -> None:
+    r, hz = b.head_r, b.head_center
+    center = (0.5 * r, -0.25 * r, hz + 1.12 * r)
+    for x in (-1.0, 1.0):
+        ellipsoid(sk.mesh, (center[0] + x * 0.3 * r, center[1], center[2]), (0.3 * r, 0.12 * r, 0.22 * r),
+                  "accent", segments=6, rings=3)
+    ellipsoid(sk.mesh, center, (0.12 * r, 0.14 * r, 0.13 * r), "accent", segments=6, rings=2)
+    sk.bind("head")
+
+
+def acc_goggles(b: Body, sk: SkinnedBuilder) -> None:
+    """Smith's goggles pushed up on the forehead."""
+    r, hz = b.head_r, b.head_center
+    m = sk.mesh
+    m.cylinder((0, -0.16 * r, hz + 0.44 * r), 1.13 * r, 0.15 * r, "leather", segments=10)
+    for x in (-1.0, 1.0):
+        y = b.head_front(0.4 * r, 0.6 * r)
+        m.cylinder((x * 0.4 * r, y, hz + 0.6 * r), 0.26 * r, 0.26 * r, "brass", segments=8, axis="y")
+        m.cylinder((x * 0.4 * r, y + 0.1 * r, hz + 0.6 * r), 0.19 * r, 0.18 * r, "eye_dark",
+                   segments=8, axis="y")
+    sk.bind("head")
+
+
+def _mustache(b: Body, m: MeshBuilder, size: float = 1.0) -> None:
+    r, hz = b.head_r, b.head_center
+    z = hz - 0.34 * r
+    y = b.head_front(0.0, -0.34 * r) + 0.05 * r
+    ellipsoid(m, (0, y, z), (0.2 * r * size, 0.12 * r, 0.12 * r * size), "hair", segments=6, rings=2)
+    for x in (-1.0, 1.0):
+        end = (x * 0.62 * r * size, b.head_front(0.6 * r, -0.48 * r) + 0.04 * r, z - 0.14 * r)
+        m.limb((x * 0.08 * r, y, z), end, 0.13 * r * size, "hair", radius_end=0.05 * r, segments=6)
+
+
+def acc_mustache(b: Body, sk: SkinnedBuilder) -> None:
+    _mustache(b, sk.mesh)
+    sk.bind("head")
+
+
+def acc_beard(b: Body, sk: SkinnedBuilder) -> None:
+    """Full bushy beard with sideburns and a mustache."""
+    r, hz = b.head_r, b.head_center
+    ellipsoid(sk.mesh, (0, 0.55 * r, hz - 0.62 * r), (0.92 * r, 0.6 * r, 0.7 * r), "hair",
+              segments=8, rings=4)
+    for x in (-1.0, 1.0):
+        ellipsoid(sk.mesh, (x * 0.84 * r, 0.12 * r, hz - 0.2 * r), (0.22 * r, 0.42 * r, 0.5 * r),
+                  "hair", segments=6, rings=3)
+    _mustache(b, sk.mesh, 1.1)
+    sk.bind("head")
+
+
+def acc_kerchief(b: Body, sk: SkinnedBuilder) -> None:
+    """Farmer's neck bandana knotted with its point down the chest."""
+    nb = b.neck_base
+    loft(sk.mesh, [(nb - 0.01, 0.105, 0.095, 0.0), (nb + 0.045, 0.085, 0.078, 0.005)], "accent")
+    z2 = nb - 0.15
+    ribbon(sk.mesh, [(b.front_y(nb - 0.005) + 0.004, nb - 0.005), (b.front_y(z2) + 0.012, z2)],
+           [0.1, 0.012], 0.012, "accent")
+    sk.bind("chest")
+
+
+def acc_whistle(b: Body, sk: SkinnedBuilder) -> None:
+    """Brass whistle on a cord around the guard's neck."""
+    nb = b.neck_base
+    z1 = nb - 0.17
+    y1 = b.front_y(z1) + 0.012
+    strap(sk.mesh, [(-0.075, b.front_y(nb, 0.075) + 0.008, nb + 0.01), (0.0, y1, z1),
+                    (0.075, b.front_y(nb, 0.075) + 0.008, nb + 0.01)], 0.006, "leather")
+    sk.mesh.cylinder((-0.03, y1 + 0.022, z1 - 0.025), 0.02, 0.06, "brass", segments=8, axis="x")
+    sk.mesh.box((-0.04, y1 + 0.022, z1 - 0.005), (0.02, 0.025, 0.02), "brass")
+    sk.bind("chest")
+
+
+def acc_beads(b: Body, sk: SkinnedBuilder) -> None:
+    """Healer's necklace of red and white beads (guias)."""
+    nb = b.neck_base
+    count = 11
+    for i in range(count):
+        t = -1.0 + 2.0 * i / (count - 1)
+        x = 0.1 * t
+        z = nb + 0.005 - 0.16 * (1.0 - t * t)
+        y = b.front_y(z, x) + 0.016
+        mat = "beads_red" if i % 2 == 0 else "cloth_white"
+        sk.mesh.box((x, y, z), (0.03, 0.03, 0.03), mat)
+    sk.bind("chest")
+
+
+def acc_shawl(b: Body, sk: SkinnedBuilder) -> None:
+    """White shawl over the shoulders, knotted in front."""
+    reach = b.shoulder_x + b.arm_r + 0.03
+    z1, z2 = b.shoulder_z - 0.15, b.shoulder_z + 0.03
+    _rx1, ry1, cy1 = b.ring_at(z1)
+    _rx2, ry2, cy2 = b.ring_at(z2)
+    loft(sk.mesh, [(z1, reach, ry1 + 0.045, cy1), (z2, reach - 0.015, ry2 + 0.04, cy2),
+                   (b.neck_base + 0.02, 0.105, 0.095, 0.0)], "cloth_white", segments=10,
+         cap_top=False, cap_bottom=False)
+    ellipsoid(sk.mesh, (0, cy1 + ry1 + 0.05, z1 + 0.01), (0.05, 0.035, 0.04), "cloth_white",
+              segments=6, rings=2)
+    sk.bind("chest")
+
+
 def acc_vest(b: Body, sk: SkinnedBuilder) -> None:
-    s = b.s
-    wx, wy = b.waist
-    cx, cy = b.chest
-    loft(sk.mesh, [(b.pelvis_top + 0.02, wx + 0.02, wy + 0.015, 0.0),
-                   (b.chest_base, wx + 0.03, wy + 0.02, 0.0)], "accent")
+    """Tavern keeper's vest with brass buttons."""
+    grow = [(z, rx + 0.018, ry + 0.018, cy) for z, rx, ry, cy in b.torso]
+    loft(sk.mesh, [ring for ring in grow if ring[0] <= b.chest_base + 1e-6], "accent",
+         cap_top=False, cap_bottom=False)
     sk.bind("spine")
-    loft(sk.mesh, [(b.chest_base, wx + 0.03, wy + 0.02, 0.0), (1.33 * s, cx + 0.012, cy + 0.012, 0.005),
-                   (b.neck_base - 0.01, cx - 0.03, cy - 0.005, 0.0)], "accent")
+    top = b.neck_base - 0.04
+    rx, ry, cy = b.ring_at(top)
+    loft(sk.mesh, [ring for ring in grow if b.chest_base - 1e-6 <= ring[0] < top]
+         + [(top, rx + 0.018, ry + 0.018, cy)], "accent", cap_top=False, cap_bottom=False)
+    for z in (b.pelvis_top + 0.05, b.chest_base + 0.0, b.chest_base + 0.09):
+        sk.mesh.box((0, b.front_y(z) + 0.022, z), (0.022, 0.012, 0.022), "brass")
     sk.bind("chest")
 
 
-def _apron(b: Body, sk: SkinnedBuilder, mat: str, skirt_profile: list[tuple],
-           skirt_widths: list[float]) -> None:
-    s = b.s
-    cy = b.chest[1]
-    slab(sk.mesh, [(cy + 0.015, b.chest_base), (cy + 0.022, 1.36 * s)], [0.11, 0.1], 0.012, mat)
+def acc_suspenders(b: Body, sk: SkinnedBuilder) -> None:
+    pt, cb, mid = b.pelvis_top, b.chest_base, 1.04 * b.s
+    lift = 0.012
+    for x in (-1.0, 1.0):
+        strap(sk.mesh, [(x * 0.09, b.front_y(pt, 0.09) + lift, pt),
+                        (x * 0.1, b.front_y(cb, 0.1) + lift, cb)], 0.016, "accent")
+        strap(sk.mesh, [(x * 0.06, b.back_y(pt, 0.06) - lift, pt),
+                        (x * 0.08, b.back_y(cb, 0.08) - lift, cb)], 0.016, "accent")
+    sk.bind("spine")
+    for x in (-1.0, 1.0):
+        strap(sk.mesh, [(x * 0.1, b.front_y(cb, 0.1) + lift, cb),
+                        (x * 0.11, b.front_y(mid, 0.11) + lift, mid),
+                        (x * 0.115, 0.0, b.neck_base + 0.02),
+                        (x * 0.1, b.back_y(mid, 0.1) - lift, mid),
+                        (x * 0.08, b.back_y(cb, 0.08) - lift, cb)], 0.016, "accent")
+        sk.mesh.box((x * 0.1, b.front_y(cb, 0.1) + lift + 0.01, cb), (0.03, 0.012, 0.03), "brass")
     sk.bind("chest")
-    slab(sk.mesh, skirt_profile, skirt_widths, 0.012, mat)
+
+
+def acc_bar_towel(b: Body, sk: SkinnedBuilder) -> None:
+    """White bar towel over the left shoulder."""
+    x0 = -0.72 * b.shoulder_x
+    sz = b.shoulder_z
+    top = b.neck_base + 0.015
+    points = [(b.back_y(sz - 0.24, x0) - 0.01, sz - 0.24), (b.back_y(sz - 0.04, x0) - 0.012, sz - 0.04),
+              (0.0, top), (b.front_y(sz - 0.04, x0) + 0.012, sz - 0.04),
+              (b.front_y(sz - 0.27, x0) + 0.01, sz - 0.27)]
+    ribbon(sk.mesh, points, 0.055, 0.012, "cloth_white", x=x0)
+    sk.bind("chest")
+
+
+def _cross_strap(b: Body, sk: SkinnedBuilder, to_side: float, mat: str, radius: float) -> None:
+    """Strap from one shoulder across the chest and back to the opposite hip."""
+    nb, pt = b.neck_base, b.pelvis_top
+    s = to_side
+    zs = [b.chest_base + 0.17, b.chest_base + 0.05, b.pelvis_top + 0.06]
+    xs = [-s * 0.06, s * 0.05, s * 0.16]
+    front = [(-s * 0.12, 0.0, nb + 0.02)]
+    back = [(-s * 0.12, 0.0, nb + 0.02)]
+    for x, z in zip(xs, zs):
+        rx = b.ring_at(z)[0]
+        x = max(-rx * 0.9, min(rx * 0.9, x))
+        front.append((x, b.front_y(z, x) + 0.014, z))
+        back.append((x, b.back_y(z, x) - 0.014, z))
+    hip_x = s * (b.ring_at(pt - 0.04)[0] + 0.01)
+    front.append((hip_x, 0.02, pt - 0.04))
+    back.append((hip_x, 0.0, pt - 0.04))
+    strap(sk.mesh, front, radius, mat)
+    strap(sk.mesh, back, radius, mat)
+
+
+def acc_satchel(b: Body, sk: SkinnedBuilder) -> None:
+    """Errand bag on a strap from the left shoulder to the right hip."""
+    _cross_strap(b, sk, 1.0, "leather", 0.014)
+    sk.bind("chest")
+    rx = b.ring_at(b.pelvis_top - 0.08)[0]
+    sk.mesh.box((rx + 0.04, 0.02, b.pelvis_top - 0.1), (0.07, 0.2, 0.16), "leather")
+    sk.mesh.box((rx + 0.077, 0.02, b.pelvis_top - 0.05), (0.012, 0.2, 0.07), "accent")
+    sk.bind("hips")
+
+
+def acc_crossbelt(b: Body, sk: SkinnedBuilder) -> None:
+    """Soldier's white crossbelt with a brass plate, and a leather belt."""
+    _cross_strap(b, sk, -1.0, "cloth_white", 0.02)
+    z = b.chest_base + 0.07
+    x = b.ring_at(z)[0] * 0.0
+    sk.mesh.box((x, b.front_y(z, x) + 0.03, z), (0.05, 0.012, 0.05), "brass")
+    sk.bind("chest")
+    _belt(b, sk)
+    sk.bind("hips")
+
+
+def _belt(b: Body, sk: SkinnedBuilder) -> None:
+    pt = b.pelvis_top
+    rx, ry, cy = b.ring_at(pt)
+    loft(sk.mesh, [(pt - 0.025, rx + 0.022, ry + 0.022, cy), (pt + 0.03, rx + 0.022, ry + 0.022, cy)],
+         "leather", cap_top=False, cap_bottom=False)
+    sk.mesh.box((0, cy + ry + 0.028, pt + 0.002), (0.06, 0.014, 0.05), "brass")
+
+
+def acc_herb_pouch(b: Body, sk: SkinnedBuilder) -> None:
+    """Healer's herb pouch at the left hip, sprigs poking out."""
+    _cross_strap(b, sk, -1.0, "leather", 0.012)
+    sk.bind("chest")
+    rx = b.ring_at(b.pelvis_top - 0.1)[0]
+    c = (-(rx + 0.05), 0.02, b.pelvis_top - 0.12)
+    ellipsoid(sk.mesh, c, (0.055, 0.09, 0.1), "leather", segments=6, rings=3)
+    for dy, dz in ((-0.03, 0.12), (0.02, 0.14), (0.05, 0.1)):
+        ellipsoid(sk.mesh, (c[0], c[1] + dy, c[2] + dz), (0.03, 0.03, 0.05), "herbs", segments=5, rings=2)
+    sk.bind("hips")
+
+
+def acc_baton_belt(b: Body, sk: SkinnedBuilder) -> None:
+    """Guard's leather belt with a wooden baton at the right hip."""
+    _belt(b, sk)
+    pt = b.pelvis_top
+    rx = b.ring_at(pt)[0] + 0.035
+    sk.mesh.limb((rx, 0.06, pt + 0.04), (rx + 0.01, 0.1, pt - 0.32), 0.022, "leather", segments=6)
+    sk.bind("hips")
+
+
+def _apron(b: Body, sk: SkinnedBuilder, mat: str, bottom: float, bib_top: float, wide: float) -> None:
+    lift = 0.016
+    pt, cb = b.pelvis_top, b.chest_base
+
+    def panel(z_top: float, z_bottom: float, w_top: float, w_bottom: float, steps: int) -> None:
+        zs = [z_top + (z_bottom - z_top) * i / steps for i in range(steps + 1)]
+        ws = [w_top + (w_bottom - w_top) * i / steps for i in range(steps + 1)]
+        ribbon(sk.mesh, [(b.front_y(z) + lift, z) for z in zs], ws, 0.012, mat)
+
+    w = 0.04 if b.stout else 0.0
+    panel(bib_top, cb, 0.1 + w * 0.5, 0.11 + w, 2)
+    for x in (-1.0, 1.0):
+        sk.mesh.limb((x * 0.085, b.front_y(bib_top) + lift, bib_top),
+                     (x * 0.07, 0.0, b.neck_base + 0.02), 0.009, mat, segments=4)
+    sk.bind("chest")
+    panel(cb, pt + 0.03, 0.11 + w, 0.12 + w, 2)
+    sk.bind("spine")
+    rx, ry, cy = b.ring_at(pt)
+    loft(sk.mesh, [(pt + 0.0, rx + 0.016, ry + 0.016, cy), (pt + 0.035, rx + 0.016, ry + 0.016, cy)],
+         mat, cap_top=False, cap_bottom=False)
+    panel(pt + 0.03, bottom, 0.12 + w, wide + w, 3)
     sk.bind("hips")
 
 
 def acc_apron(b: Body, sk: SkinnedBuilder) -> None:
-    s = b.s
-    _apron(b, sk, "apron_white",
-           [(0.125, b.pelvis_top + 0.02), (0.185, 0.85 * s), (0.235, 0.58 * s)], [0.15, 0.17, 0.18])
+    _apron(b, sk, "apron_white", 0.4 * b.s, 1.03 * b.s, 0.17)
 
 
 def acc_leather_apron(b: Body, sk: SkinnedBuilder) -> None:
-    s = b.s
-    _apron(b, sk, "leather",
-           [(0.128, b.pelvis_top + 0.02), (0.13, 0.84 * s), (0.135, 0.6 * s)], [0.16, 0.17, 0.17])
+    _apron(b, sk, "leather", 0.3 * b.s, 1.07 * b.s, 0.17)
 
 
-ACCESSORY_BUILDERS = {
-    "acc_straw_hat": acc_straw_hat, "acc_flannel_hat": acc_flannel_hat,
-    "acc_guard_cap": acc_guard_cap, "acc_capital_helmet": acc_capital_helmet,
-    "acc_beard": acc_beard, "acc_headscarf": acc_headscarf, "acc_vest": acc_vest,
-    "acc_apron": acc_apron, "acc_leather_apron": acc_leather_apron,
-}
+def acc_gloves(b: Body, sk: SkinnedBuilder) -> None:
+    """Smith's thick leather gloves."""
+    for side in ("L", "R"):
+        wrist = b.arm(side)[2]
+        build_hand(b, sk.mesh, side, "leather", grow=1.14)
+        sk.mesh.limb((wrist[0], 0.005, wrist[2] + 0.05), (wrist[0], 0.008, wrist[2] - 0.02),
+                     b.arm_r * 1.12, "leather", radius_end=b.arm_r * 1.25, segments=6)
+        sk.bind(f"hand.{side}")
+
+
+ACCESSORY_BUILDERS = {name: globals()[name] for name in ACCESSORIES}
 
 
 # --- villager clips ---------------------------------------------------------------------
@@ -330,7 +773,7 @@ def _limbs(pose: dict, side: str, thigh=0.0, shin=0.0, foot=0.0, arm=(0.0, 0.0),
 def idle_pose(t: float) -> dict:
     breath = wave(t)
     pose = {"chest": (1.5 * breath, 0.0, 0.0), "head": (-2.0, 0.0, 4.0 * wave(t, 1, 0.2)),
-            "spine": (-1.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.004 + 0.004 * breath)}
+            "spine": (-1.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.003 + 0.003 * breath)}
     for side in ("L", "R"):
         _limbs(pose, side, arm=(2.0, 5.0 + 1.5 * breath), forearm=10.0)
     return pose
@@ -339,22 +782,22 @@ def idle_pose(t: float) -> dict:
 def _gait(t: float, thigh: float, knee: float, arm: float, forearm: float, lean: float,
           bob: float) -> dict:
     s, c = wave(t), wave(t, 1, 0.25)
-    pose = {"hips": (0.0, 0.0, 5.0 * s), "chest": (0.0, 0.0, -7.0 * s),
-            "spine": (-lean, 0.0, 0.0), "head": (lean * 0.6, 0.0, 2.0 * s),
+    pose = {"hips": (0.0, 0.0, 6.0 * s), "chest": (0.0, 0.0, -8.0 * s),
+            "spine": (-lean, 0.0, 0.0), "head": (lean * 0.6, 0.0, 3.0 * s),
             ROOT_OFFSET: (0.0, 0.0, bob * wave(t, 2, 0.25) - bob)}
     _limbs(pose, "L", thigh=thigh * s, shin=-(5.0 + knee * max(0.0, c)), foot=6.0 * max(0.0, -s),
-           arm=(-arm * s, 6.0), forearm=forearm + 10.0 * max(0.0, -s))
+           arm=(-arm * s, 8.0), forearm=forearm + 10.0 * max(0.0, -s))
     _limbs(pose, "R", thigh=-thigh * s, shin=-(5.0 + knee * max(0.0, -c)), foot=6.0 * max(0.0, s),
-           arm=(arm * s, 6.0), forearm=forearm + 10.0 * max(0.0, s))
+           arm=(arm * s, 8.0), forearm=forearm + 10.0 * max(0.0, s))
     return pose
 
 
 def walk_pose(t: float) -> dict:
-    return _gait(t, thigh=26.0, knee=38.0, arm=22.0, forearm=14.0, lean=3.0, bob=0.022)
+    return _gait(t, thigh=34.0, knee=42.0, arm=28.0, forearm=14.0, lean=3.0, bob=0.022)
 
 
 def run_pose(t: float) -> dict:
-    return _gait(t, thigh=46.0, knee=80.0, arm=42.0, forearm=75.0, lean=12.0, bob=0.045)
+    return _gait(t, thigh=50.0, knee=85.0, arm=46.0, forearm=75.0, lean=12.0, bob=0.04)
 
 
 def sleep_pose(t: float) -> dict:
@@ -368,7 +811,7 @@ def sleep_pose(t: float) -> dict:
 def work_pose(t: float) -> dict:
     s = wave(t)
     pose = {"spine": (-9.0 - 4.0 * s, 0.0, 0.0), "chest": (-3.0, 0.0, 3.0 * s),
-            "head": (-14.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.01 - 0.008 * s)}
+            "head": (-14.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.008 - 0.006 * s)}
     _limbs(pose, "L", arm=(52.0 + 20.0 * s, 8.0), forearm=48.0 - 22.0 * s, thigh=3.0, shin=-4.0)
     _limbs(pose, "R", arm=(52.0 - 20.0 * s, 8.0), forearm=48.0 + 22.0 * s, thigh=3.0, shin=-4.0)
     return pose
@@ -377,17 +820,18 @@ def work_pose(t: float) -> dict:
 def alert_pose(t: float) -> dict:
     look = wave(t)
     pose = {"head": (3.0, 0.0, 38.0 * look), "chest": (2.0, 0.0, 12.0 * look),
-            "spine": (1.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.012)}
+            "spine": (1.0, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.01)}
     for side in ("L", "R"):
         _limbs(pose, side, thigh=8.0, shin=-14.0, foot=6.0, arm=(14.0, 12.0), forearm=32.0)
     return pose
 
 
-# (clip, frames at 24 fps, pose, samples)
+# (clip, frames at 24 fps, pose, samples). Short legs: walk and run cycles are quicker than a
+# realistic body's (NpcAppearance.walk_clip_speed / run_clip_speed match their stride).
 VILLAGER_CLIP_SPECS = [
     ("idle", 72, idle_pose, 8),
-    ("walk", 26, walk_pose, 8),
-    ("run", 16, run_pose, 8),
+    ("walk", 18, walk_pose, 8),
+    ("run", 14, run_pose, 8),
     ("sleep", 96, sleep_pose, 6),
     ("work", 32, work_pose, 8),
     ("alert", 96, alert_pose, 8),
@@ -400,16 +844,19 @@ def generate_villager(kind: str) -> dict:
     armature = rigging.build_armature("Armature", body.bones())
     sk = SkinnedBuilder(BONES)
     build_villager_body(body, sk)
+    counts = {f"villager_{kind}": len(sk.mesh.bm.verts)}
     sk.to_object(f"villager_{kind}", armature)
-    for acc in ACCESSORIES[kind]:
+    for acc in ACCESSORIES:
         acc_sk = SkinnedBuilder(BONES)
         ACCESSORY_BUILDERS[acc](body, acc_sk)
+        counts[acc] = len(acc_sk.mesh.bm.verts)
         acc_sk.to_object(acc, armature)
+    print(f"villager_{kind} vertices: {counts}")
     for name, frames, pose_at, samples in VILLAGER_CLIP_SPECS:
         rigging.add_clip(armature, name, frames, pose_at, samples)
     common.export_glb(OUTPUT_DIR / f"villager_{kind}.glb", animations=True)
     return {"bones": BONES, "clips": VILLAGER_CLIPS, "slots": SLOTS,
-            "accessories": ACCESSORIES[kind], "height": round(body.head_top + 0.0, 3)}
+            "accessories": ACCESSORIES, "height": round(body.head_top, 3)}
 
 
 # --- the Saci -----------------------------------------------------------------------------
@@ -422,18 +869,23 @@ SACI_BONES = [
 SACI_SLOTS = ["saci_skin", "saci_cap", "saci_shorts", "saci_pipe"]
 SACI_CLIPS = ["idle", "hop", "sneak_idle", "sneak_hop", "jump", "fall", "land", "interact",
               "carry_idle", "carry_hop"]
-# Joints (metres). The single leg stands under the middle of the body.
-SACI_HIP, SACI_KNEE, SACI_ANKLE = 0.5, 0.27, 0.06
-SACI_PELVIS_TOP, SACI_CHEST_BASE, SACI_NECK_BASE, SACI_HEAD_BASE = 0.58, 0.7, 0.84, 0.89
-SACI_HEAD_CENTER, SACI_HEAD_TOP = 0.985, 1.09
-SACI_CAP_BASE, SACI_CAP_MID, SACI_CAP_TIP = 1.03, (0.0, -0.02, 1.2), (0.0, -0.11, 1.4)
-SACI_SHOULDER_X, SACI_SHOULDER_Z = 0.13, 0.82
+# Joints (metres). The single leg stands under the middle of the body; the big head is
+# about 40% of the height. Shoulder to chest base stays 0.12 m so the carry pose's hands
+# still meet at the CarryAnchor (saci.tscn).
+SACI_HIP, SACI_KNEE, SACI_ANKLE = 0.4, 0.23, 0.06
+SACI_PELVIS_TOP, SACI_CHEST_BASE, SACI_NECK_BASE, SACI_HEAD_BASE = 0.47, 0.55, 0.69, 0.71
+SACI_HEAD_R = 0.19
+SACI_HEAD_CENTER = 0.88
+SACI_HEAD_TOP = round(SACI_HEAD_CENTER + 1.15 * SACI_HEAD_R, 3)
+SACI_CAP_BASE, SACI_CAP_MID, SACI_CAP_TIP = 0.97, (0.0, -0.05, 1.21), (0.0, -0.3, 1.13)
+SACI_SHOULDER_X, SACI_SHOULDER_Z = 0.12, 0.67
+SACI_HAND_R = 0.05
 
 
 def saci_arm(side: str):
     x = SIDES[side]
-    return ((x * SACI_SHOULDER_X, 0.0, SACI_SHOULDER_Z), (x * 0.15, -0.01, 0.65),
-            (x * 0.16, 0.0, 0.5), (x * 0.16, 0.0, 0.43))
+    return ((x * SACI_SHOULDER_X, 0.0, SACI_SHOULDER_Z), (x * 0.145, -0.01, 0.51),
+            (x * 0.16, 0.0, 0.37), (x * 0.16, 0.0, 0.3))
 
 
 def saci_bones() -> list[tuple]:
@@ -461,64 +913,98 @@ def saci_bones() -> list[tuple]:
     return result
 
 
+def _saci_face_y(dx: float, dz: float) -> float:
+    r = SACI_HEAD_R
+    return 0.95 * r * math.sqrt(max(0.0, 1.0 - (dx / r) ** 2 - (dz / (1.15 * r)) ** 2))
+
+
 def build_saci_body(sk: SkinnedBuilder) -> None:
     m = sk.mesh
-    loft(m, [(0.4, 0.115, 0.085, 0.0), (SACI_PELVIS_TOP + 0.02, 0.12, 0.088, 0.0)], "saci_shorts")
-    loft(m, [(SACI_PELVIS_TOP - 0.01, 0.124, 0.092, 0.0), (SACI_PELVIS_TOP + 0.025, 0.124, 0.092, 0.0)],
+    loft(m, [(0.3, 0.11, 0.095, 0.0), (SACI_PELVIS_TOP + 0.02, 0.118, 0.1, 0.005)], "saci_shorts")
+    loft(m, [(SACI_PELVIS_TOP - 0.005, 0.122, 0.104, 0.005), (SACI_PELVIS_TOP + 0.03, 0.122, 0.104, 0.005)],
          "saci_shorts")
     sk.bind("hips")
 
-    loft(m, [(SACI_PELVIS_TOP, 0.11, 0.08, 0.0), (0.64, 0.12, 0.092, 0.006),
-             (SACI_CHEST_BASE, 0.115, 0.08, 0.0)], "saci_skin")
+    # A little potbelly.
+    loft(m, [(SACI_PELVIS_TOP, 0.11, 0.095, 0.005), (0.51, 0.122, 0.11, 0.015),
+             (SACI_CHEST_BASE, 0.112, 0.088, 0.005)], "saci_skin")
     sk.bind("spine")
 
-    loft(m, [(SACI_CHEST_BASE, 0.115, 0.08, 0.0), (0.78, 0.13, 0.085, 0.0),
-             (SACI_NECK_BASE, 0.1, 0.07, 0.0), (SACI_NECK_BASE + 0.02, 0.045, 0.04, 0.0)], "saci_skin")
+    loft(m, [(SACI_CHEST_BASE, 0.112, 0.088, 0.005), (0.62, 0.118, 0.085, 0.0),
+             (SACI_NECK_BASE, 0.085, 0.065, 0.0), (SACI_NECK_BASE + 0.02, 0.045, 0.04, 0.0)], "saci_skin")
     for side in ("L", "R"):
-        m.sphere(saci_arm(side)[0], 0.04, "saci_skin", subdivisions=2)
+        m.sphere(saci_arm(side)[0], 0.038, "saci_skin", subdivisions=2)
     sk.bind("chest")
 
-    m.limb((0, 0, SACI_NECK_BASE), (0, 0.005, SACI_HEAD_BASE + 0.03), 0.035, "saci_skin", segments=8)
+    m.limb((0, 0, SACI_NECK_BASE - 0.01), (0, 0.005, SACI_HEAD_BASE + 0.05), 0.04, "saci_skin", segments=6)
     sk.bind("neck")
 
-    hz = SACI_HEAD_CENTER
-    m.sphere((0, 0.01, hz), 0.11, "saci_skin", scale=(0.95, 1.0, 1.05), subdivisions=2)
-    m.sphere((0, 0.11, hz - 0.015), 0.02, "saci_skin", scale=(0.9, 1.1, 1.0))
-    m.sphere((0, -0.01, hz + 0.035), 0.112, "eye_dark", scale=(0.98, 1.0, 0.75), subdivisions=2)
+    r, hz = SACI_HEAD_R, SACI_HEAD_CENTER
+    ellipsoid(m, (0, 0, hz), (r, 0.95 * r, 1.15 * r), "saci_skin", segments=12, rings=6)
     for side in ("L", "R"):
         x = SIDES[side]
-        m.sphere((x * 0.105, 0.0, hz - 0.005), 0.028, "saci_skin", scale=(0.45, 0.8, 1.0))
-        m.sphere((x * 0.04, 0.093, hz + 0.015), 0.021, "eye_white", scale=(1.0, 0.6, 1.1))
-        m.sphere((x * 0.04, 0.106, hz + 0.013), 0.011, "eye_dark")
-    m.box((0.0, 0.1, hz - 0.05), (0.05, 0.012, 0.012), "eye_white")  # grin
-    # Clay pipe in the corner of the mouth.
-    m.limb((0.02, 0.1, hz - 0.05), (0.06, 0.17, hz - 0.05), 0.007, "saci_pipe", segments=6)
-    m.cylinder((0.06, 0.17, hz - 0.06), 0.022, 0.045, "saci_pipe", segments=8, radius_top=0.026)
+        ex, ez = x * 0.37 * r, hz + 0.08 * r
+        fy = _saci_face_y(ex, ez - hz)
+        m.sphere((ex, fy - 0.03 * r, ez), 0.25 * r, "eye_white", scale=(0.9, 0.55, 1.15), subdivisions=2)
+        # Pupils glance to the side: a mischievous look.
+        m.box((ex + 0.07 * r, fy + 0.1 * r, ez - 0.02 * r), (0.15 * r, 0.04 * r, 0.22 * r), "eye_dark")
+        # Brows raised at the outer end.
+        by = _saci_face_y(ex, 0.42 * r) + 0.03 * r
+        m.limb((x * 0.12 * r, by + 0.02 * r, hz + 0.36 * r), (x * 0.6 * r, by - 0.04 * r, hz + 0.5 * r),
+               0.05 * r, "eye_dark", segments=4)
+        # Pointed ears.
+        m.limb((x * 0.9 * r, -0.05 * r, hz), (x * 1.45 * r, -0.12 * r, hz + 0.32 * r), 0.2 * r,
+               "saci_skin", radius_end=0.02 * r, segments=5)
+    ellipsoid(m, (0, _saci_face_y(0, -0.15 * r) + 0.12 * r, hz - 0.15 * r), (0.2 * r, 0.2 * r, 0.18 * r),
+              "saci_skin", segments=6, rings=3)
+    # Wide grin: a dark arc with a row of teeth.
+    arc = []
+    for i in range(5):
+        t = -1.0 + 0.5 * i
+        dx, dz = 0.55 * r * t, -0.5 * r + 0.16 * r * t * t
+        arc.append((dx, _saci_face_y(dx, dz) + 0.005, hz + dz))
+    for a, b in zip(arc, arc[1:]):
+        m.limb(a, b, 0.065 * r, "eye_dark", segments=4)
+    m.box((0, _saci_face_y(0, -0.44 * r) + 0.004, hz - 0.44 * r), (0.4 * r, 0.03 * r, 0.06 * r), "eye_white")
+    # Big clay pipe in the corner of the mouth.
+    corner = (0.45 * r, _saci_face_y(0.45 * r, -0.45 * r), hz - 0.45 * r)
+    bowl = (1.05 * r, corner[1] + 0.45 * r, hz - 0.62 * r)
+    m.limb(corner, bowl, 0.012, "saci_pipe", segments=6)
+    m.cylinder((bowl[0], bowl[1], bowl[2] - 0.035), 0.034, 0.08, "saci_pipe", segments=8,
+               radius_top=0.042)
+    m.cylinder((bowl[0], bowl[1], bowl[2] + 0.04), 0.03, 0.006, "eye_dark", segments=8)
     sk.bind("head")
 
-    m.cylinder((0, 0, SACI_CAP_BASE - 0.005), 0.12, 0.035, "saci_cap", segments=12)
-    m.limb((0, 0, SACI_CAP_BASE), SACI_CAP_MID, 0.112, "saci_cap", radius_end=0.066, segments=12)
+    # Carapuça: a floppy red cap on the cap/cap_tip bones, rolled brim.
+    m.cylinder((0, -0.02, SACI_CAP_BASE - 0.035), 0.205, 0.065, "saci_cap", segments=12, radius_top=0.2)
+    m.limb((0, -0.02, SACI_CAP_BASE), SACI_CAP_MID, 0.19, "saci_cap", radius_end=0.085, segments=12)
     sk.bind("cap")
-    m.limb(SACI_CAP_MID, SACI_CAP_TIP, 0.066, "saci_cap", radius_end=0.012, segments=12)
+    m.limb(SACI_CAP_MID, SACI_CAP_TIP, 0.085, "saci_cap", radius_end=0.012, segments=10)
+    ellipsoid(m, SACI_CAP_MID, (0.085, 0.085, 0.085), "saci_cap", segments=10, rings=4)
     sk.bind("cap_tip")
 
     for side in ("L", "R"):
+        x = SIDES[side]
         shoulder, elbow, wrist, _hand = saci_arm(side)
-        m.limb(shoulder, elbow, 0.033, "saci_skin", radius_end=0.029)
+        m.limb(shoulder, elbow, 0.03, "saci_skin", radius_end=0.027, segments=6)
         sk.bind(f"upper_arm.{side}")
-        m.sphere(elbow, 0.029, "saci_skin")
-        m.limb(elbow, wrist, 0.028, "saci_skin", radius_end=0.024)
+        m.sphere(elbow, 0.027, "saci_skin")
+        m.limb(elbow, wrist, 0.026, "saci_skin", radius_end=0.023, segments=6)
         sk.bind(f"forearm.{side}")
-        m.sphere((wrist[0], 0.0, wrist[2] - 0.035), 0.032, "saci_skin", scale=(0.65, 0.9, 1.2))
+        hr = SACI_HAND_R
+        c = (wrist[0], 0.01, wrist[2] - 0.8 * hr)
+        ellipsoid(m, c, (0.72 * hr, 0.92 * hr, hr), "saci_skin", segments=6, rings=3)
+        ellipsoid(m, (c[0] - x * 0.35 * hr, c[1] + 0.72 * hr, c[2] + 0.25 * hr), (0.3 * hr, 0.38 * hr, 0.42 * hr),
+                  "saci_skin", segments=6, rings=2)
         sk.bind(f"hand.{side}")
 
-    m.limb((0, 0, SACI_HIP + 0.04), (0, 0, SACI_KNEE), 0.055, "saci_skin", radius_end=0.045)
+    m.limb((0, 0, SACI_HIP + 0.04), (0, 0, SACI_KNEE), 0.058, "saci_skin", radius_end=0.048, segments=6)
     sk.bind("thigh")
-    m.sphere((0, 0, SACI_KNEE), 0.044, "saci_skin")
-    m.limb((0, 0, SACI_KNEE), (0, 0, SACI_ANKLE), 0.042, "saci_skin", radius_end=0.033)
+    m.sphere((0, 0, SACI_KNEE), 0.047, "saci_skin")
+    m.limb((0, 0, SACI_KNEE), (0, 0, SACI_ANKLE), 0.045, "saci_skin", radius_end=0.036, segments=6)
     sk.bind("shin")
-    m.sphere((0, 0, SACI_ANKLE), 0.036, "saci_skin")
-    m.box((0, 0.04, 0.03), (0.075, 0.17, 0.06), "saci_skin")
+    m.sphere((0, 0, SACI_ANKLE), 0.04, "saci_skin")
+    ellipsoid(m, (0, 0.05, 0.035), (0.055, 0.11, 0.04), "saci_skin", segments=8, rings=3)
     sk.bind("foot")
 
 
@@ -652,6 +1138,7 @@ def generate_saci() -> dict:
     armature = rigging.build_armature("Armature", saci_bones())
     sk = SkinnedBuilder(SACI_BONES)
     build_saci_body(sk)
+    print(f"saci vertices: {len(sk.mesh.bm.verts)}")
     sk.to_object("saci", armature)
     for name, frames, pose_at, samples, loop in SACI_CLIP_SPECS:
         rigging.add_clip(armature, name, frames, pose_at, samples, loop=loop)
@@ -663,10 +1150,11 @@ def generate_saci() -> dict:
 
 def main() -> None:
     metadata = {}
-    for kind in ("male", "female"):
+    for kind in BODY_KINDS:
         metadata[f"villager_{kind}"] = generate_villager(kind)
     metadata["saci"] = generate_saci()
     common.write_json(OUTPUT_DIR / "characters.json", metadata)
 
 
-main()
+if __name__ == "__main__":
+    main()

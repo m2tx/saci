@@ -103,12 +103,14 @@ func test_camera_rig_switches_modes() -> void:
 	check(not body_meshes.is_empty(), "the Saci has a model")
 	check(body_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.cast_shadow == ONLY_SHADOWS),
 		"body hidden in first person")
+	check(not saci.pipe_smoke.visible, "pipe smoke hidden in first person")
 	rig.set_mode(CameraRig.Mode.THIRD_PERSON)
 	# The tween runs in real time; headless frames can be much shorter than 1/60 s.
 	await _tree().create_timer(0.4).timeout
 	check(is_equal_approx(rig.spring_arm.spring_length, rig.third_person_distance), "tween back to third person")
 	check(body_meshes.all(func(mesh: MeshInstance3D) -> bool: return mesh.cast_shadow == SHADOWS_ON),
 		"body visible again in third person")
+	check(saci.pipe_smoke.visible, "pipe smoke back in third person")
 	check_eq(modes, [true, false] as Array[bool], "camera_mode_changed relayed by the Saci")
 	saci.queue_free()
 	await wait_frames(1)
@@ -153,7 +155,8 @@ func test_saci_animator_picks_clips() -> void:
 	check(anchor.get_parent() is BoneAttachment3D, "carry anchor rides the chest bone")
 	check_eq(saci.carry.held_visual.get_parent(), anchor, "the bread is in the Saci's hands")
 	var local: Vector3 = saci.global_transform.affine_inverse() * anchor.global_position
-	check(local.y > 0.55 and local.y < 0.85 and local.z < -0.15, "item held in front of the chest (%s)" % local)
+	# Stage 16 Saci: short torso, the hands meet about 0.6 m up in the carry pose.
+	check(local.y > 0.45 and local.y < 0.85 and local.z < -0.15, "item held in front of the chest (%s)" % local)
 	saci.carry.deposit()
 	saci.queue_free()
 	await wait_frames(1)

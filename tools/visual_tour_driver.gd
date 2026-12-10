@@ -86,13 +86,13 @@ func _step_characters() -> void:
 	for i: int in profiles.size():
 		var appearance: NpcAppearance = NpcAppearance.new()
 		lineup.add_child(appearance)
-		appearance.global_position = _ground(origin + Vector3((i - (profiles.size() - 1) / 2.0) * 0.85, 0, 0))
+		appearance.global_position = _ground(origin + Vector3((i - (profiles.size() - 1) / 2.0) * 0.95, 0, 0))
 		appearance.apply(profiles[i])
 		appearances.append(appearance)
 	_check(appearances.all(func(a: NpcAppearance) -> bool: return a.model != null), "lineup: every villager model built")
 	var camera: Camera3D = Camera3D.new()
 	game.add_child(camera)
-	camera.global_position = _ground(origin) + Vector3(0, 1.3, -6.2)
+	camera.global_position = _ground(origin) + Vector3(0, 1.3, -6.8)
 	camera.look_at(_ground(origin) + Vector3(0, 0.95, 0))
 	camera.current = true
 	await _shot("01b_villagers")

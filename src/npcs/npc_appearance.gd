@@ -6,16 +6,19 @@ extends Node3D
 
 const BODY_SCENES: Dictionary = {
 	&"male": "res://assets/models/characters/villager_male.glb",
+	&"male_stout": "res://assets/models/characters/villager_male_stout.glb",
 	&"female": "res://assets/models/characters/villager_female.glb",
+	&"female_stout": "res://assets/models/characters/villager_female_stout.glb",
 }
 const CLIPS: Array[StringName] = [&"idle", &"walk", &"run", &"sleep", &"work", &"alert"]
 const ACCESSORY_PREFIX: String = "acc_"
 ## Below this horizontal speed (m/s) the villager stands still.
 const MOVING_SPEED: float = 0.1
 
-## Ground speed (m/s) at which the walk and run clips play at speed 1 (no foot sliding).
-@export var walk_clip_speed: float = 2.2
-@export var run_clip_speed: float = 3.8
+## Ground speed (m/s) at which the walk and run clips play at speed 1 (no foot sliding):
+## stride of the short cartoon legs (2 · 0.52 m · sin(thigh swing) per step) over the cycle.
+@export var walk_clip_speed: float = 1.55
+@export var run_clip_speed: float = 2.8
 
 var npc: Npc
 var model: Node3D

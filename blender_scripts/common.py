@@ -105,6 +105,10 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "saci_cap": (0.72, 0.035, 0.025),
     "saci_shorts": (0.50, 0.05, 0.035),
     "saci_pipe": (0.40, 0.22, 0.10),
+    # Stage 16 accessories.
+    "cloth_white": (0.86, 0.85, 0.81),
+    "brass": (0.60, 0.42, 0.12),
+    "beads_red": (0.62, 0.04, 0.03),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -131,8 +135,6 @@ MATERIAL_PATTERN: dict[str, str] = {
     "roof_tile_dark": "tiles_moss",
     "lake_bed": "silt", "mud": "wet_earth", "grass_bank": "leaves",
     "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
-    "shirt": "plaster", "pants": "plaster", "accent": "plaster", "apron_white": "plaster",
-    "leather": "plaster", "saci_cap": "plaster", "saci_shorts": "plaster",
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {

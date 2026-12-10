@@ -19,12 +19,21 @@ const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
 ## Rigged, animated characters (Stage 14+), described by characters.json.
-const CHARACTERS: Array[String] = ["villager_male", "villager_female", "saci"]
+const CHARACTERS: Array[String] = [
+	"villager_male", "villager_male_stout", "villager_female", "villager_female_stout", "saci",
+]
 ## Body height (feet to top of the head, metres) per character.
 const CHARACTER_HEIGHTS: Dictionary = {
-	"villager_male": Vector2(1.55, 1.85), "villager_female": Vector2(1.55, 1.85),
+	"villager_male": Vector2(1.5, 1.85), "villager_male_stout": Vector2(1.5, 1.85),
+	"villager_female": Vector2(1.5, 1.85), "villager_female_stout": Vector2(1.5, 1.85),
 	"saci": Vector2(1.0, 1.2),
 }
+## Stage 16 low-poly budget: imported vertices (after normal splits) of a body mesh and
+## of any one accessory. The Stage 14/15 bodies had 2500-2900.
+const BODY_VERTEX_BUDGET: int = 1400
+const ACCESSORY_VERTEX_BUDGET: int = 300
+## Cartoon proportions: the head is at least this share of the body height (~3.5 heads).
+const MIN_HEAD_SHARE: float = 0.25
 const CHARACTERS_JSON: String = "res://assets/models/characters/characters.json"
 
 
@@ -207,6 +216,38 @@ func test_character_models() -> void:
 		var height: float = info["height"]
 		var limits: Vector2 = CHARACTER_HEIGHTS[character]
 		check(height > limits.x and height < limits.y, "%s: height %.2f m" % [character, height])
+		root.free()
+
+
+## Stage 16: cartoony, low-poly bodies.
+func test_character_poly_budget() -> void:
+	for character: String in CHARACTERS:
+		var root: Node = _instantiate("res://assets/models/characters/%s.glb" % character)
+		if root == null:
+			continue
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var count: int = 0
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			for surface: int in mesh.get_surface_count():
+				count += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var budget: int = ACCESSORY_VERTEX_BUDGET if String(node.name).begins_with("acc_") \
+				else BODY_VERTEX_BUDGET
+			check(count <= budget, "%s/%s: %d vertices (budget %d)" % [character, node.name, count, budget])
+		root.free()
+
+
+func test_character_head_proportion() -> void:
+	var metadata: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARACTERS_JSON))
+	for character: String in CHARACTERS:
+		var root: Node = _instantiate("res://assets/models/characters/%s.glb" % character)
+		if root == null:
+			continue
+		var skeleton: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+		var head: int = skeleton.find_bone("head")
+		var head_base: float = skeleton.get_bone_global_rest(head).origin.y
+		var height: float = metadata[character]["height"]
+		var share: float = (height - head_base) / height
+		check(share >= MIN_HEAD_SHARE, "%s: head is %.0f%% of the height" % [character, share * 100.0])
 		root.free()
 
 

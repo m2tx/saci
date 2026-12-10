@@ -24,6 +24,8 @@ import common
 from common import MeshBuilder
 
 ROOT_OFFSET = "root_offset"
+# Edges whose faces meet at more than this (degrees) are shaded hard: box edges, cylinder caps.
+SHARP_ANGLE = 62.0
 
 
 def build_armature(name: str, bones: list[tuple]) -> bpy.types.Object:
@@ -70,13 +72,19 @@ class SkinnedBuilder:
                 weights[index] = 1.0
 
     def to_object(self, name: str, armature: bpy.types.Object) -> bpy.types.Object:
+        """Smooth-shaded mesh (edges sharper than SHARP_ANGLE stay hard) with every UV on
+        one texel: character textures are plain colours, so UV seams would only split
+        vertices on export."""
         unbound = sum(1 for vert in self.mesh.bm.verts if len(vert[self._deform]) == 0)
         assert unbound == 0, f"{name}: {unbound} unbound vertices"
         obj = self.mesh.to_object(name)
         for bone in self.bones:
             obj.vertex_groups.new(name=bone)
         for poly in obj.data.polygons:
-            poly.use_smooth = False
+            poly.use_smooth = True
+        obj.data.set_sharp_from_angle(angle=math.radians(SHARP_ANGLE))
+        for loop_uv in obj.data.uv_layers.active.data:
+            loop_uv.uv = (0.5, 0.5)
         obj.parent = armature
         modifier = obj.modifiers.new("Armature", "ARMATURE")
         modifier.object = armature

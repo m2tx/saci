@@ -11,9 +11,9 @@ const FLOOR_Y: float = 0.05
 const MAX_STUCK_WARPS: int = 5
 const NAV_PROBE: Vector3 = Vector3(1000.0, 0.0, 1000.0)
 ## Depth of the model behind its origin: raises the lying body so its back rests on the spot.
-const LYING_BACK_HEIGHT: float = 0.14
+const LYING_BACK_HEIGHT: float = 0.2
 ## Half the villager's height: from the feet (model origin) to the middle of the body.
-const LYING_CENTER_OFFSET: float = 0.85
+const LYING_CENTER_OFFSET: float = 0.8
 
 @export var profile: NpcProfile
 @export var walk_speed: float = 2.2

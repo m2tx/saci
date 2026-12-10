@@ -37,6 +37,8 @@ const PLAYER_GROUP: StringName = &"player"
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var interaction_area: Area3D = $InteractionArea
 @onready var visual: Node3D = $Visual
+## Smoke puffing from the pipe bowl (head bone attachment); hidden in first person.
+@onready var pipe_smoke: GPUParticles3D = $Visual/Model/Armature/Skeleton3D/HeadBone/PipeSmoke
 
 var state: State = State.IDLE
 var input_enabled: bool = true
@@ -157,9 +159,10 @@ func make_noise() -> bool:
 	return true
 
 
-## In first person the camera is inside the head: keep only the body's shadow. The
-## carried item (under the carry anchor) stays visible in the hands.
+## In first person the camera is inside the head: keep only the body's shadow and hide the
+## pipe smoke. The carried item (under the carry anchor) stays visible in the hands.
 func _on_camera_mode_changed(first_person: bool) -> void:
+	pipe_smoke.visible = not first_person
 	for mesh: MeshInstance3D in get_body_meshes():
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
 			if first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

@@ -15,7 +15,7 @@ extends Resource
 @export_range(0.1, 3.0, 0.05) var tiredness_factor: float = 1.0
 ## Look (Stage 14, NpcAppearance). `color` is the shirt: each villager's own colour.
 @export var color: Color = Color.WHITE
-## Base model: &"male" or &"female" (NpcAppearance.BODY_SCENES).
+## Base model: &"male", &"male_stout", &"female" or &"female_stout" (NpcAppearance.BODY_SCENES).
 @export var body: StringName = &"male"
 @export var skin_color: Color = Color(0.78, 0.56, 0.4)
 @export var hair_color: Color = Color(0.15, 0.1, 0.06)
