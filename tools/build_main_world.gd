@@ -114,7 +114,7 @@ const LAKE_TREE_MARGIN: float = 4.0
 ## Forest density: the last THICKET_INSIDE metres before the wall thicken from
 ## THICKET_SPACING.x to .y between trunks; beyond the wall a band THICKET_OUTSIDE deep
 ## stays as thick, then the distant forest thins out to DISTANT_SPACING over DISTANT_REACH.
-const THICKET_INSIDE: float = 18.0
+const THICKET_INSIDE: float = 9.0
 const THICKET_OUTSIDE: float = 14.0
 const THICKET_SPACING: Vector2 = Vector2(3.4, 2.2)
 const THICKET_OUTSIDE_SPACING: float = 2.4
@@ -151,12 +151,16 @@ const CAVE_APPROACH_X: float = -10.0
 ## Small clearing in front of the cave mouth (rock face at z = -79, facing +Z).
 const CAVE_CLEARING_CENTER: Vector3 = Vector3(-10, 0, -75.5)
 const CAVE_CLEARING_RADIUS: float = 4.0
+## Forest trees placed first within CAVE_COVER_RADIUS of the cave clearing, so the mouth
+## is always hidden among trees whatever the random scatter does elsewhere.
+const CAVE_COVER_TREES: int = 12
+const CAVE_COVER_RADIUS: float = 14.0
 const EDGE_BAND_Z: Vector2 = Vector2(-42, -31)
 const EDGE_BAND_X: Vector2 = Vector2(-30, 10)
 ## Walkable forest (inside the thicket): same density as the original north forest.
-const FOREST_TREE_COUNT: int = 430
+const FOREST_TREE_COUNT: int = 560
 const FOREST_SPACING: Vector2 = Vector2(2.8, 4.5)
-const UNDERGROWTH_COUNT: int = 440
+const UNDERGROWTH_COUNT: int = 570
 const FOREST_SEED: int = 1907
 
 const WORLD_MARKERS: Dictionary = {
@@ -515,6 +519,9 @@ func _build_forest(world: Node3D, rng: RandomNumberGenerator) -> Array[Vector3]:
 	while placed.size() < FOREST_TREE_COUNT and attempts < 60000:
 		attempts += 1
 		var p: Vector3 = _random_point(rng, area)
+		if placed.size() < CAVE_COVER_TREES:  # cover the cave mouth first
+			var offset: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * CAVE_COVER_RADIUS
+			p = CAVE_CLEARING_CENTER + Vector3(offset.x, 0, offset.y)
 		var spacing: float = rng.randf_range(FOREST_SPACING.x, FOREST_SPACING.y)
 		if not _is_forest_ground(p, 1.0, 12.0) or _has_neighbour(grid, p, spacing):
 			continue

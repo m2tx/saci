@@ -18,67 +18,67 @@ size = Vector3(1.4, 2, 1.2)
 [sub_resource type="BoxShape3D" id="BoxShape3D_b0cx6"]
 size = Vector3(1.4, 2, 1.2)
 
-[node name="HealerHouse" type="Node3D" unique_id=348428813]
+[node name="HealerHouse" type="Node3D" unique_id=1737313309]
 script = ExtResource("1_rba4o")
 building_id = &"healer_house"
 
 [node name="Model" type="Node3D" parent="." unique_id=1840989627 instance=ExtResource("2_flowr")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=1392410222]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=725143168]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
 script = ExtResource("3_a1n52")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1373561821]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1085376680]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
 shape = SubResource("BoxShape3D_vynlj")
 
-[node name="Windows" type="Node3D" parent="." unique_id=266365234]
+[node name="Windows" type="Node3D" parent="." unique_id=1551237014]
 
-[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=652488061]
+[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=1374274282]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.4, 1.35, -3.6000001)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_ytski")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=1886004544]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=593850081]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_df5si")
 
-[node name="WindowArea_1" type="Area3D" parent="Windows" unique_id=254015649]
+[node name="WindowArea_1" type="Area3D" parent="Windows" unique_id=610787776]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.6000001, 1.35, -0.5)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_ytski")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_1" unique_id=2054667781]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_1" unique_id=463099787]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_febun")
 
-[node name="WindowArea_2" type="Area3D" parent="Windows" unique_id=313603108]
+[node name="WindowArea_2" type="Area3D" parent="Windows" unique_id=1243385248]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.6000001, 1.35, 0.5)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_ytski")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_2" unique_id=383908275]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_2" unique_id=2139692484]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_b0cx6")
 
-[node name="Doors" type="Node3D" parent="." unique_id=104928578]
+[node name="Doors" type="Node3D" parent="." unique_id=468121193]
 
-[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=1102732192]
+[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=496398950]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0, -2.9)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_erj5q")
 
-[node name="InteractiveDoor_1" type="Area3D" parent="Doors" unique_id=2129497920]
+[node name="InteractiveDoor_1" type="Area3D" parent="Doors" unique_id=613209901]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 2.9)
 collision_layer = 8
 collision_mask = 0
