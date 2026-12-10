@@ -839,3 +839,42 @@ Notes:
 - Tests: `test_models::test_character_poly_budget` (body ≤ 1400, accessory ≤ 300 imported
   vertices), `test_character_head_proportion` (head ≥ 25% of the height), the four bodies in
   `test_character_models`; `test_player` checks the smoke hiding. Tour lineup spacing 0.95 m.
+
+
+## Stage 17 — Opened doors let characters through
+GDD: §4.1, §8.4 C, §8.5
+- [x] Reproduce: an opened door still blocked the Saci (test first).
+- [x] Fix the door swing so the Panel's collider and mesh follow the opening.
+- [x] Tests: collider matches the swing, the Saci walks through an opened door (both swing
+      directions, over the 5 cm threshold step), a closed door still blocks.
+Notes:
+- **Cause**: `InteractiveDoor` tweened a `Hinge` Node3D and the `Panel` (AnimatableBody3D) was
+  its child. An AnimatableBody3D with `sync_to_physics` only takes its *own* transform changes
+  and writes the physics state back to the node, so a rotating parent left both the collider
+  and the mesh across the doorway.
+- **Fix**: no more `Hinge` node. The Panel is a direct child of the door, and the tweened
+  `angle_degrees` property sets `panel.transform` as a rotation around the hinge
+  (x = -width/2). `InteractiveDoor.hinge` is gone; `panel` is still exposed.
+- NPCs still ignore layer 4 and walk through doors (unchanged).
+- Tests: `tests/test_doors.gd`.
+
+
+## Stage 18 — Village props and fire torches
+GDD: §2, §6 (village), §8.3
+- [ ] New low-poly props with collision: barrels, crates, hay bale, water trough, cart, sacks.
+- [ ] Place them around the village (tavern, farm, smithy, market) clear of roads, doors and routes.
+- [ ] Street lamps become fire torches (`torch_post` prop + runtime `Torch` node: flickering
+      light and flame); tavern lamp posts become wall torches. No electricity in the village.
+- [ ] Tests: props in the models list, torches on at dusk/night, off by day.
+Notes:
+
+
+## Stage 19 — Rare rain; doused torches relit by the guard
+GDD: §6 ("Clima e tochas"), §5 (Tiago), §8.4
+- [ ] `WeatherManager` autoload: small daily chance of a few hours of rain (seedable).
+- [ ] Rain visuals (particles, clouds, darker light) and a mild stealth bonus (noise masking,
+      shorter NPC sight).
+- [ ] Rain douses the outdoor torches; they stay out until Tiago relights them at the end of
+      the next afternoon (routine block `LIGHT_TORCHES`, `TorchRoute`).
+- [ ] GDD and strings updated; tests for weather, torches and the guard routine.
+Notes:

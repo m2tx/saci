@@ -1,7 +1,9 @@
 ## A door the Saci opens by hand (GDD §3, §4.1, §8.4 C). States CLOSED / OPEN / LOCKED.
-## The root is the Interactable area (both sides of the doorway); a Hinge node swings
-## a Panel (AnimatableBody3D on layer 4 `interactables`: it blocks the Saci but is not
-## part of the layer-1 navmesh). Opening emits `door_open` noise; sneaking cuts the radius
+## The root is the Interactable area (both sides of the doorway); a Panel (AnimatableBody3D
+## on layer 4 `interactables`: it blocks the Saci but is not part of the layer-1 navmesh)
+## swings around the hinge at x = -width/2. The swing is applied to the Panel's own
+## transform: an AnimatableBody3D ignores transforms inherited from a moving parent, so a
+## rotating parent node would leave the collider (and the mesh) across the doorway. Opening emits `door_open` noise; sneaking cuts the radius
 ## by 40 % and makes the interaction longer. A locked door can be forced: every attempt
 ## is loud (`door_force`) and the lock gives after `force_attempts`.
 ## Origin = bottom centre of the doorway, local -Z = outward (like the building markers).
@@ -33,8 +35,10 @@ const PANEL_COLOR: Color = Color(0.42, 0.27, 0.14)
 @export var open_duration: float = 0.5
 @export var sneak_duration_factor: float = 2.0
 
-var hinge: Node3D
 var panel: AnimatableBody3D
+## Current swing around the hinge; 0 = closed. Tweened by open()/close().
+var angle_degrees: float = 0.0:
+	set = _apply_angle
 var force_count: int = 0
 var _tween: Tween
 
@@ -142,20 +146,29 @@ func _emit_noise(radius: float, intensity: float, source_type: StringName) -> vo
 	EventBus.noise_emitted.emit(origin + Vector3.UP * height * 0.5, radius, intensity, source_type)
 
 
-func _swing(angle_degrees: float, duration: float) -> void:
+func _swing(target_degrees: float, duration: float) -> void:
 	if _tween != null:
 		_tween.kill()
-	if hinge == null or not is_inside_tree() or duration <= 0.0:
-		_apply_angle(angle_degrees)
+	if panel == null or not is_inside_tree() or duration <= 0.0:
+		angle_degrees = target_degrees
 		return
 	_tween = create_tween()
-	_tween.tween_property(hinge, ^"rotation_degrees:y", angle_degrees, duration) \
+	_tween.tween_property(self, ^"angle_degrees", target_degrees, duration) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
-func _apply_angle(angle_degrees: float) -> void:
-	if hinge != null:
-		hinge.rotation_degrees.y = angle_degrees
+func _apply_angle(value: float) -> void:
+	angle_degrees = value
+	if panel == null:
+		return
+	var hinge: Vector3 = Vector3(-width / 2.0, 0.0, 0.0)
+	var offset: Vector3 = Vector3(width / 2.0, _panel_size().y / 2.0, 0.0)
+	var swing: Basis = Basis(Vector3.UP, deg_to_rad(value))
+	panel.transform = Transform3D(swing, hinge + swing * offset)
+
+
+func _panel_size() -> Vector3:
+	return Vector3(maxf(width - 0.04, 0.1), maxf(height - 0.02, 0.1), PANEL_THICKNESS)
 
 
 ## -1 when the player stands outside (local -Z), +1 inside.
@@ -179,21 +192,15 @@ func _build() -> void:
 		area_shape.shape = area_box
 		area_shape.position = Vector3(0.0, 1.0, 0.0)
 		add_child(area_shape)
-	hinge = get_node_or_null(^"Hinge") as Node3D
-	if hinge != null:
-		panel = hinge.get_node_or_null(^"Panel") as AnimatableBody3D
+	panel = get_node_or_null(^"Panel") as AnimatableBody3D
+	if panel != null:
 		return
-	hinge = Node3D.new()
-	hinge.name = "Hinge"
-	hinge.position = Vector3(-width / 2.0, 0.0, 0.0)
-	add_child(hinge)
 	panel = AnimatableBody3D.new()
 	panel.name = "Panel"
 	panel.collision_layer = LAYER_INTERACTABLES
 	panel.collision_mask = 0
-	var size: Vector3 = Vector3(maxf(width - 0.04, 0.1), maxf(height - 0.02, 0.1), PANEL_THICKNESS)
-	panel.position = Vector3(width / 2.0, size.y / 2.0, 0.0)
-	hinge.add_child(panel)
+	var size: Vector3 = _panel_size()
+	add_child(panel)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.name = "CollisionShape3D"
 	var box: BoxShape3D = BoxShape3D.new()
