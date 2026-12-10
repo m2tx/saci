@@ -87,7 +87,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 4.4. Fuga pela Mata
 
-* **Fôlego dos perseguidores:** os moradores correm só por um tempo (uns 5 s); sem fôlego, seguem o Saci andando até recuperar e então voltam a correr. Os guardas (Vigia Tiago e Guardas da Capital) aguentam correr bem mais (uns 12 s). A mata não os deixa mais lentos.
+* **Fôlego dos perseguidores:** os moradores correm só por um tempo (uns 5 s); sem fôlego, param, curvam-se para a frente baixando a cabeça duas vezes para recuperar o ar e só então seguem o Saci andando até recuperar e então voltam a correr. Os guardas (Vigia Tiago e Guardas da Capital) aguentam correr bem mais (uns 12 s). A mata não os deixa mais lentos.
 * **Quando perdem o Saci de vista:** um morador vai até onde o viu por último, olha em volta por pouco tempo e volta à rotina. Um guarda vasculha a área ao acaso (anda de um ponto a outro num raio de uns 10 m, parando para olhar) por cerca de 45 min de jogo antes de desistir.
 * **À noite eles não entram na mata:** um morador que persegue o Saci ou ouve um barulho dentro da mata à noite para na borda, fica olhando para as árvores por um tempo e volta à rotina. Os guardas (Vigia Tiago e Guardas da Capital) entram só alguns metros antes de desistir.
 * **Indicador de perseguição:** a roda de barulho do HUD fica âmbar enquanto alguém procura o Saci onde o viu por último e vermelha pulsante enquanto alguém o persegue.
