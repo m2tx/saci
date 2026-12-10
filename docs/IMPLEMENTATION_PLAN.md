@@ -1140,3 +1140,43 @@ Notes:
 - `NpcAppearance.update_clip()` restarts `tired` when the pause begins (checked before speed).
 - Tests: `test_npc_stamina.gd::test_out_of_breath_pause`; `test_models.gd` checks the clip via
   `characters.json`.
+
+
+## Stage 29 — The Saci's whistle
+GDD: §4.1, §8.4 C
+- [ ] `make audio` synthesizes `saci_whistle_*` (breathy, gliding, vibrato); `Effects` bus.
+- [ ] The Saci's noise action is its whistle: knock → whistle (input `whistle`, source `&"whistle"`),
+      the whistle plays on the Saci; listeners, guard post and Zulmira's signs use the new type.
+- [ ] HUD hint, GDD and tests.
+Notes:
+
+
+## Stage 30 — Stone throw distraction
+GDD: §4.5, §8.4
+- [ ] Input `throw_stone`: hold to aim (dotted arc + landing ring along the camera), release to throw;
+      unlimited stones with a cooldown; the carry slot is not used.
+- [ ] The stone lands with a clack (`stone_hit_*`) and emits `&"stone_impact"` where it falls.
+- [ ] Awake NPCs who hear it walk there at once, look around, and return to the routine if they did
+      not see the Saci.
+- [ ] HUD hint, GDD and tests.
+Notes:
+
+
+## Stage 31 — Hide items anywhere; guards return them
+GDD: §4.3
+- [ ] Input `drop_item`: the Saci drops the carried item where it stands (hidden, not stashed); it can
+      take it again without repeating the theft effects.
+- [ ] Guards who see a dropped item carry it to its owner, who gets it back at its place; the owner
+      takes back his own item when he sees it.
+- [ ] Owners hold their tools in hand (hand attachment); event feed line; GDD and tests.
+Notes:
+
+
+## Stage 32 — Joselino the fisherman
+GDD: §4.3, §5, §6.12
+- [ ] Tent near the village, fishing rod (stealable) and bucket props, `fish` and `irritated` clips.
+- [ ] Joselino: day or night variant routine rolled each day; fishes at the lake with rod and bucket.
+- [ ] Without his rod he wanders the village irritated (grumbling) until it is returned; Otto never
+      forges a rod.
+- [ ] Strings, GDD and tests.
+Notes:
