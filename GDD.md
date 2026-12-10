@@ -135,7 +135,12 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 ### 6.10. Taverna do Zé da Noite (Estabelecimento Noturno)
 
 * **Estrutura:** Salão de atendimento noturno + área de descanso com porta e janela.
-* **Conteúdo:** Balcão/mesas, iluminação noturna (velas/lamparinas), e cama de dormir tarde.
+* **Conteúdo:** Balcão/mesas, iluminação noturna (velas/lamparinas, tochas na entrada), e cama de dormir tarde.
+
+### 6.11. Ruas, Tochas e Objetos do Vilarejo
+
+* **Sem energia elétrica:** a iluminação das ruas vem de **tochas de fogo** em postes de madeira (rua principal, praça, estrada do sítio e entrada da taverna). Elas queimam ao entardecer e à noite e se apagam de dia; a guarita mantém um lampião a óleo.
+* **Objetos de cenário:** barris, caixotes, sacas, fardos de feno, cocho d'água e carroças espalhados perto da taverna, quitanda, padaria/ferraria, lenhador e sítio. São obstáculos sólidos (bloqueiam o Saci e os NPCs) e servem de cobertura visual, sem ocupar portas nem pontos de rotina.
 
 ---
 

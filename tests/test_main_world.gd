@@ -276,13 +276,66 @@ func test_day_night_lighting() -> void:
 	check(sun.light_energy < noon_energy * 0.25, "moonlight is dim")
 	_check_sky_path(world, cycle, sun)
 	var lights: Array[Node] = world.find_children("NightLight*", "OmniLight3D", true, false)
-	check(lights.size() >= 5, "street, tavern and guard lights exist (got %d)" % lights.size())
+	check(lights.size() >= 1, "guard post lantern exists (got %d)" % lights.size())
 	for light: Node in lights:
 		light.call(&"update_for_phase", TimeManagerScript.DayPhase.DAY)
 		check(not (light as OmniLight3D).visible, "%s off by day" % light.name)
 		light.call(&"update_for_phase", TimeManagerScript.DayPhase.NIGHT)
 		check((light as OmniLight3D).visible, "%s on at night" % light.name)
 	world.free()
+
+
+## Stage 18: fire torches (no electricity) on the street posts and the tavern.
+func test_street_torches() -> void:
+	var world: Node = _load_world()
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	await wait_frames(1)
+	var torches: Array[Node] = world.find_children("*", "Torch", true, false)
+	check(world.get_node(^"StreetTorches").get_child_count() >= 6, "at least six street torch posts")
+	check(torches.size() >= 8, "street and tavern torches exist (got %d)" % torches.size())
+	check(world.get_node_or_null(^"StreetLamps") == null, "no electric street lamps left")
+	for node: Node in torches:
+		var torch: Torch = node as Torch
+		torch.update_for_phase(TimeManagerScript.DayPhase.DAY)
+		check(not torch.lit and not torch.light.visible and not torch.flame.emitting,
+			"%s out by day" % torch.get_path())
+		torch.update_for_phase(TimeManagerScript.DayPhase.DUSK)
+		check(torch.lit and torch.light.visible and torch.flame.emitting, "%s burns at dusk" % torch.get_path())
+		torch.update_for_phase(TimeManagerScript.DayPhase.NIGHT)
+		check(torch.lit, "%s burns at night" % torch.get_path())
+	var first: Torch = torches[0] as Torch
+	check(first.douse(), "torch can be doused")
+	check(not first.lit and not first.light.visible, "doused torch is dark at night")
+	first.update_for_phase(TimeManagerScript.DayPhase.DAY)
+	first.update_for_phase(TimeManagerScript.DayPhase.DUSK)
+	check(not first.lit, "doused torch stays dark at the next dusk")
+	check(first.relight() and first.lit, "relit torch burns again")
+	world.queue_free()
+	await wait_frames(1)
+
+
+## Stage 18: village props are in the world and keep clear of doors and routine spots.
+func test_village_props_clear_of_doors_and_spots() -> void:
+	var world: Node = _load_world()
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	await wait_frames(1)
+	var props: Array[Node] = world.get_node(^"VillageProps").get_children()
+	check(props.size() >= 12, "village props placed (got %d)" % props.size())
+	var keep_clear: Array[Node3D] = []
+	for node: Node in world.find_children("*", "InteractiveDoor", true, false):
+		keep_clear.append(node as Node3D)
+	for node: Node in world.find_children("*_spot_*", "Node3D", true, false):
+		keep_clear.append(node as Node3D)
+	for node: Node in world.get_node(^"RouteMarkers").find_children("*", "Marker3D", true, false):
+		keep_clear.append(node as Node3D)
+	for prop: Node in props:
+		var p: Vector3 = (prop as Node3D).global_position
+		check(prop.find_child("*_col", true, false) is StaticBody3D, "%s collides" % prop.name)
+		for spot: Node3D in keep_clear:
+			var d: float = Vector2(p.x, p.z).distance_to(Vector2(spot.global_position.x, spot.global_position.z))
+			check(d > 1.8, "%s too close to %s (%.1f m)" % [prop.name, spot.name, d])
+	world.queue_free()
+	await wait_frames(1)
 
 
 # --- helpers ------------------------------------------------------------------------

@@ -50,6 +50,7 @@ const MOUNTAIN_SCENES: Array[String] = [
 const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
 const SKY_SHADER: String = "res://assets/shaders/village_sky.gdshader"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
+const TORCH_SCRIPT: String = "res://src/world/torch.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
 const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
 const DOOR_SCRIPT: String = "res://src/world/interactive_door.gd"
@@ -165,7 +166,44 @@ const PATROL_POINTS: Array[Vector3] = [
 	Vector3(-22, 0, 2), Vector3(-6, 0, 3), Vector3(10, 0, 3), Vector3(22, 0, 3),
 	Vector3(16, 0, -3), Vector3(0, 0, -3), Vector3(-16, 0, -3),
 ]
-const STREET_LAMPS: Array[Vector3] = [Vector3(-16, 0, 3.2), Vector3(0, 0, -3.2), Vector3(16, 0, 3.2)]
+## Fire torches on posts along the street, the plaza and the farm road (no electricity).
+const TORCH_POSTS: Array[Vector3] = [
+	Vector3(-30, 0, -3.2), Vector3(-16, 0, 3.2), Vector3(0, 0, -3.2), Vector3(16, 0, 3.2),
+	Vector3(30, 0, -3.2), Vector3(24.6, 0, 14),
+]
+const TORCH_POST_SCENE: String = "res://assets/models/props/torch_post.glb"
+## Flame base above the post's foot (TORCH_FLAME_HEIGHT in generate_props.py).
+const TORCH_FLAME_HEIGHT: float = 2.3
+## The tavern's two torch posts beside its front door, in tavern-local coordinates.
+const TAVERN_TORCHES: Array[Vector3] = [Vector3(-2, 0, -4.6), Vector3(2, 0, -4.6)]
+## Village clutter: [prop name, world position, yaw degrees]. Static colliders on layer 1
+## (baked into the navmesh); kept clear of roads, doors, routine spots and the patrol.
+const VILLAGE_PROPS: Array = [
+	# Tavern: barrels by the side walls.
+	["barrel_stack", Vector3(12.0, 0, 9.3), 90.0],
+	["barrel", Vector3(12.1, 0, 11.0), 0.0],
+	["barrel", Vector3(0.1, 0, 9.0), 0.0],
+	["crate", Vector3(0.0, 0, 10.4), 15.0],
+	# Fruit stand: goods waiting to be sold.
+	["sack_pile", Vector3(-6.2, 0, 12.8), 80.0],
+	["crate_stack", Vector3(-6.0, 0, 14.6), 90.0],
+	["barrel", Vector3(-13.8, 0, 12.6), 0.0],
+	# Between the bakery and the smithy.
+	["sack_pile", Vector3(3.8, 0, -8.2), 10.0],
+	["crate_stack", Vector3(6.2, 0, -9.8), 90.0],
+	["crate", Vector3(6.2, 0, -11.4), -20.0],
+	# Lumberjack and firewood depot.
+	["barrel", Vector3(-20.2, 0, -8.6), 0.0],
+	["cart", Vector3(-18.2, 0, -6.4), 200.0],
+	# Farm: hay, a trough for the animals and a loaded cart by the road.
+	["hay_bale", Vector3(36.6, 0, 29.6), 0.0],
+	["hay_bale", Vector3(38.0, 0, 30.0), 20.0],
+	["hay_bale", Vector3(37.2, 0, 29.8), 8.0, 0.5],
+	["water_trough", Vector3(42.0, 0, 28.4), 90.0],
+	["cart", Vector3(34.6, 0, 20.8), 100.0],
+	# Guard post.
+	["barrel", Vector3(20.6, 0, 6.2), 0.0],
+]
 
 var _world: Node3D
 var _frame: int = 0
@@ -338,7 +376,8 @@ func _build_world() -> Node3D:
 	_build_world_boundary(world)
 	_build_mountains(world, rng)
 	_build_markers(world)
-	_build_street_lamps(world)
+	_build_village_props(world)
+	_build_torches(world)
 	var region: NavigationRegion3D = _add(world, NavigationRegion3D.new(), "Navigation")
 	region.navigation_mesh = _new_navmesh()
 	var camera: Camera3D = _add(world, Camera3D.new(), "OverviewCamera")
@@ -854,39 +893,40 @@ func _build_markers(world: Node3D) -> void:
 		point.position = PATROL_POINTS[i]
 
 
-func _build_street_lamps(world: Node3D) -> void:
-	var lamps: Node3D = _add(world, Node3D.new(), "StreetLamps")
-	var post_mesh: CylinderMesh = CylinderMesh.new()
-	post_mesh.top_radius = 0.06
-	post_mesh.bottom_radius = 0.08
-	post_mesh.height = 2.6
-	var glow_mesh: BoxMesh = BoxMesh.new()
-	glow_mesh.size = Vector3(0.3, 0.3, 0.3)
-	var glow_material: StandardMaterial3D = StandardMaterial3D.new()
-	glow_material.albedo_color = Color(1.0, 0.85, 0.4)
-	glow_material.emission_enabled = true
-	glow_material.emission = Color(1.0, 0.8, 0.4)
-	glow_mesh.material = glow_material
-	for i: int in STREET_LAMPS.size():
-		var lamp: Node3D = _add(lamps, Node3D.new(), "Lamp%d" % i, world)
-		lamp.position = STREET_LAMPS[i]
-		var post: MeshInstance3D = _add(lamp, MeshInstance3D.new(), "Post", world)
-		post.mesh = post_mesh
-		post.position.y = 1.3
-		var glow: MeshInstance3D = _add(lamp, MeshInstance3D.new(), "Glow", world)
-		glow.mesh = glow_mesh
-		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glow.position.y = 2.7
-		_add_night_light(lamp, Vector3(0, 2.7, 0), 10.0, world)
+func _build_village_props(world: Node3D) -> void:
+	var props: Node3D = _add(world, Node3D.new(), "VillageProps")
+	var counts: Dictionary[String, int] = {}
+	for entry: Array in VILLAGE_PROPS:
+		var prop_name: String = entry[0]
+		var instance: Node3D = (load("res://assets/models/props/%s.glb" % prop_name) as PackedScene).instantiate()
+		instance.position = entry[1]
+		if entry.size() > 3:  # stacked on another prop
+			instance.position.y += float(entry[3])
+		instance.rotation_degrees.y = entry[2]
+		counts[prop_name] = counts.get(prop_name, 0) + 1
+		_add(props, instance, "%s_%d" % [prop_name.to_pascal_case(), counts[prop_name]], world)
 
 
-## Lights attached to lamps that are part of the building models. They sit just
-## outside the lamp boxes, otherwise the boxes would shadow their own light.
+## Torch posts (static, layer 1) with a Torch flame on top: along the streets and by the
+## tavern's door.
+func _build_torches(world: Node3D) -> void:
+	var torches: Node3D = _add(world, Node3D.new(), "StreetTorches")
+	var points: Array[Vector3] = TORCH_POSTS.duplicate()
+	var tavern: Array = LAYOUT["tavern"]
+	for local: Vector3 in TAVERN_TORCHES:
+		points.append(tavern[0] + local.rotated(Vector3.UP, deg_to_rad(tavern[1])))
+	for i: int in points.size():
+		var post: Node3D = (load(TORCH_POST_SCENE) as PackedScene).instantiate()
+		post.position = points[i]
+		_add(torches, post, "TorchPost%d" % i, world)
+		var torch: Node3D = _add(post, _new_node(TORCH_SCRIPT), "Torch", world)
+		torch.position = Vector3.UP * TORCH_FLAME_HEIGHT
+
+
+## The guard post's oil lantern is part of its model: its light sits just outside the
+## lantern box, which would otherwise shadow it.
 func _add_building_lights() -> void:
 	var lights: Node3D = _add(_world, Node3D.new(), "BuildingLights")
-	var tavern: Building = _world.get_node(^"Buildings/Tavern")
-	for x: float in [-2.0, 2.0]:
-		_add_night_light(lights, tavern.to_global(Vector3(x, 2.0, -4.6)), 8.0, _world)
 	var guard: Building = _world.get_node(^"Buildings/GuardPost")
 	_add_night_light(lights, guard.get_spot("lantern").global_position + Vector3.UP * 0.5, 6.0, _world)
 
