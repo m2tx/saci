@@ -116,11 +116,13 @@ const LAKE_TREE_MARGIN: float = 4.0
 ## stays as thick, then the distant forest thins out to DISTANT_SPACING over DISTANT_REACH.
 const THICKET_INSIDE: float = 18.0
 const THICKET_OUTSIDE: float = 14.0
-const THICKET_SPACING: Vector2 = Vector2(3.2, 1.2)
-const THICKET_OUTSIDE_SPACING: float = 1.5
+const THICKET_SPACING: Vector2 = Vector2(3.4, 2.2)
+const THICKET_OUTSIDE_SPACING: float = 2.4
 const DISTANT_REACH: float = 170.0
 const DISTANT_SPACING: Vector2 = Vector2(2.6, 6.0)
 const SCATTER_CELL: float = 1.2
+## Share of thicket trees with a bush or fern beside them.
+const THICKET_BUSH_CHANCE: float = 0.4
 ## Thicket plants are drawn with MultiMeshes per CHUNK_SIZE square: full trees up to
 ## DETAIL_RANGE from the camera, low-poly canopy blobs beyond.
 const CHUNK_SIZE: float = 32.0
@@ -769,7 +771,7 @@ func _build_thicket(world: Node3D, rng: RandomNumberGenerator) -> void:
 				var trunk: CollisionShape3D = _add(trunks, CollisionShape3D.new(), "Trunk%d" % trunk_count, thicket)
 				trunk.shape = trunk_shape
 				trunk.position = p + Vector3.UP * trunk_shape.height / 2.0
-			if rng.randf() < 0.6:  # a bush or fern beside most thicket trees
+			if rng.randf() < THICKET_BUSH_CHANCE:  # a bush or fern beside many thicket trees
 				var bush_path: String = (bush_picker.call(rng.randf()) as PackedScene).resource_path
 				var offset: Vector3 = Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6))
 				_append(detail, Vector3i(chunk.x, chunk.y, variants.find(bush_path)),

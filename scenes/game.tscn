@@ -73,7 +73,7 @@ anchor_marker = &"guard_post_spot_lantern"
 script = ExtResource("3_item")
 item = ExtResource("12_hammer")
 anchor_marker = &"smithy_spot_workbench"
-anchor_offset = Vector3(0, 0.9, -0.65)
+anchor_offset = Vector3(0, 0.9, -0.5)
 
 [node name="HerbBasket" type="Area3D" parent="Items"]
 script = ExtResource("3_item")
