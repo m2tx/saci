@@ -10,6 +10,7 @@ const BODY_SCENES: Dictionary = {
 	&"female": "res://assets/models/characters/villager_female.glb",
 	&"female_stout": "res://assets/models/characters/villager_female_stout.glb",
 }
+## Looping clips; `tired` (out of breath) plays once.
 const CLIPS: Array[StringName] = [&"idle", &"walk", &"run", &"sleep", &"work", &"alert"]
 const ACCESSORY_PREFIX: String = "acc_"
 ## Below this horizontal speed (m/s) the villager stands still.
@@ -70,6 +71,10 @@ func update_clip() -> void:
 	var speed: float = Vector2(npc.velocity.x, npc.velocity.z).length()
 	if npc.lying or npc.sleep.asleep:
 		animator.play(&"sleep", 0.4)
+	elif npc.is_catching_breath():
+		# One-shot: two bows, from the start each time the stamina runs out.
+		if animator.current != &"tired":
+			animator.restart(&"tired", 0.15)
 	elif speed > MOVING_SPEED:
 		var sprinting: bool = npc.is_sprinting()
 		var reference: float = run_clip_speed if sprinting else walk_clip_speed

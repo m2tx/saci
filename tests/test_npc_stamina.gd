@@ -51,6 +51,44 @@ func test_stamina_runs_out_and_refills() -> void:
 	clearing.free()
 
 
+func test_out_of_breath_pause() -> void:
+	await wait_frames(1)
+	var npc: Npc = _npc("joaquim")
+	_tree().root.add_child(npc)
+	npc.set_physics_process(false)
+	npc.appearance.set_process(false)
+	check(not npc.is_catching_breath(), "rested: no pause")
+	npc.moving = true
+	npc.running = true
+	for step: int in ceili(npc.get_max_stamina() / 0.1) + 1:
+		npc.update_stamina(0.1)
+	check(npc.winded and npc.is_catching_breath(), "empty bar: stops to catch breath")
+	npc.velocity = Vector3(npc.run_speed, 0.0, 0.0)
+	npc.appearance.update_clip()
+	check_eq(npc.appearance.get_current_clip(), &"tired", "bends over (tired clip)")
+	var player: AnimationPlayer = npc.appearance.animator.player
+	check(not player.get_animation(&"tired").loop_mode, "tired plays once")
+	check(absf(player.get_animation(&"tired").length - npc.catch_breath_seconds) < 0.1,
+		"the pause lasts as long as the two bows")
+	npc._physics_process(npc.catch_breath_seconds * 0.5)
+	check(npc.is_catching_breath(), "still bent over halfway")
+	npc._physics_process(npc.catch_breath_seconds * 0.5 + 0.01)
+	check(not npc.is_catching_breath(), "pause over")
+	check(npc.winded, "still winded afterwards")
+	check_eq(npc.get_move_speed(), npc.walk_speed, "then follows walking")
+	npc.appearance.update_clip()
+	check(npc.appearance.get_current_clip() != &"tired", "back to walking clips")
+	for step: int in ceili(npc.get_max_stamina() / npc.stamina_recovery_rate) + 1:
+		npc.update_stamina(1.0)
+	npc.running = true
+	for step: int in ceili(npc.get_max_stamina() / 0.1) + 1:
+		npc.update_stamina(0.1)
+	check(npc.is_catching_breath(), "pauses again the next time it runs out")
+	npc.stop()
+	check(not npc.is_catching_breath(), "stop() ends the pause")
+	npc.free()
+
+
 func test_guards_have_more_stamina() -> void:
 	var villager: NpcProfile = load("res://assets/data/npcs/joaquim.tres")
 	for id: String in ["tiago", "capital_guard"]:

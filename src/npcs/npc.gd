@@ -21,6 +21,9 @@ const LYING_CENTER_OFFSET: float = 0.8
 @export var turn_speed: float = 10.0
 ## Stamina seconds regained per real second while not running (GDD §4.4).
 @export var stamina_recovery_rate: float = 0.5
+## Real seconds an NPC stands still, bent over twice (the `tired` clip), when its stamina
+## runs out; then it follows at walk speed.
+@export var catch_breath_seconds: float = 2.0
 ## Moving this long without covering `stuck_distance` warps to the next path point;
 ## after MAX_STUCK_WARPS the move counts as arrived.
 @export var stuck_seconds: float = 4.0
@@ -42,6 +45,8 @@ var lying: bool = false
 var stamina: float = 5.0
 ## Out of breath: walks even when running, until stamina is full again.
 var winded: bool = false
+## Seconds left of the out-of-breath pause (0 = not catching breath).
+var _catching_breath: float = 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _stuck_timer: float = 0.0
 var _stuck_origin: Vector3 = Vector3.ZERO
@@ -73,6 +78,8 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	update_stamina(delta)
+	var pausing: bool = is_catching_breath()
+	_catching_breath = maxf(_catching_breath - delta, 0.0)
 	var horizontal: Vector3 = Vector3.ZERO
 	if moving and is_navigation_ready():
 		# Query the next point first: it (re)builds the path after a new target, so
@@ -84,9 +91,11 @@ func _physics_process(delta: float) -> void:
 			var to_next: Vector3 = next_point - global_position
 			to_next.y = 0.0
 			if to_next.length_squared() > 0.0001:
-				horizontal = to_next.normalized() * get_move_speed()
+				if not pausing:
+					horizontal = to_next.normalized() * get_move_speed()
 				face_direction(to_next, delta)
-			_update_stuck(delta)
+			if not pausing:
+				_update_stuck(delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	move_and_slide()
@@ -113,10 +122,16 @@ func update_stamina(delta: float) -> void:
 		stamina = maxf(stamina - delta, 0.0)
 		if stamina <= 0.0:
 			winded = true
+			_catching_breath = catch_breath_seconds
 	else:
 		stamina = minf(stamina + stamina_recovery_rate * delta, max_stamina)
 		if stamina >= max_stamina:
 			winded = false
+
+
+## Standing still, bent over, right after the stamina ran out.
+func is_catching_breath() -> bool:
+	return _catching_breath > 0.0
 
 
 func get_clearing() -> VillageClearing:
@@ -154,6 +169,7 @@ func navigate_to(point: Vector3, run: bool = false) -> void:
 func stop() -> void:
 	moving = false
 	running = false
+	_catching_breath = 0.0
 	velocity.x = 0.0
 	velocity.z = 0.0
 
