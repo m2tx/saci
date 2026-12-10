@@ -109,6 +109,9 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "cloth_white": (0.86, 0.85, 0.81),
     "brass": (0.60, 0.42, 0.12),
     "beads_red": (0.62, 0.04, 0.03),
+    # Stage 18 village props.
+    "sack": (0.42, 0.33, 0.20),
+    "water": (0.10, 0.22, 0.28),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -124,7 +127,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves": "leaves", "leaves_dark": "leaves", "leaves_light": "leaves",
     "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
     "herbs": "leaves",
-    "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster",
+    "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster", "sack": "plaster",
     "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",
     "plaster_pink": "plaster_wall", "plaster_blue": "plaster_wall",
     "barrado_red": "plaster_wall", "barrado_blue": "plaster_wall", "barrado_green": "plaster_wall",

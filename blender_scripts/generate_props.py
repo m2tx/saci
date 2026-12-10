@@ -1,4 +1,5 @@
-"""Generates props: stealable items, furniture, firewood piles, trees and undergrowth.
+"""Generates props: stealable items, furniture, firewood piles, village clutter (barrels,
+crates, hay, cart...), the torch post, trees and undergrowth.
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_props.py
 
@@ -92,6 +93,121 @@ def firewood_medium(m: MeshBuilder, col: MeshBuilder | None) -> None:
 
 def firewood_low(m: MeshBuilder, col: MeshBuilder | None) -> None:
     _firewood(m, col, [3])
+
+
+# --- village clutter (Stage 18): static, with simple box/cylinder colliders -------------
+
+
+def _barrel(m: MeshBuilder, x: float, y: float, z: float = 0.0, lying: bool = False) -> None:
+    """A 0.9 m barrel with a bulging middle and three iron hoops; base centre at (x, y, z).
+    Lying barrels point along X, resting on z."""
+    r, h = 0.3, 0.9
+    axis = "x" if lying else "z"
+    if lying:
+        base = lambda t: (x - h / 2 + t, y, z + r)  # noqa: E731
+    else:
+        base = lambda t: (x, y, z + t)  # noqa: E731
+    m.cylinder(base(0.0), r * 0.88, 0.2, "firewood", radius_top=r, axis=axis)
+    m.cylinder(base(0.2), r, 0.5, "firewood", axis=axis)
+    m.cylinder(base(0.7), r, 0.2, "firewood", radius_top=r * 0.88, axis=axis)
+    for t, hr in ((0.08, 0.9), (0.42, 1.0), (0.8, 0.9)):
+        m.cylinder(base(t), r * hr + 0.012, 0.05, "metal", axis=axis)
+    m.cylinder(base(h), r * 0.8, 0.01, "furniture", axis=axis)
+
+
+def barrel(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    _barrel(m, 0.0, 0.0)
+    col.cylinder((0.0, 0.0, 0.0), 0.3, 0.9, "firewood", segments=8)
+
+
+def barrel_stack(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    for x in (-0.32, 0.32):
+        _barrel(m, x, 0.0)
+    _barrel(m, 0.0, 0.0, 0.9, lying=True)
+    col.box((0.0, 0.0, 0.75), (1.3, 0.62, 1.5), "firewood")
+
+
+def _crate(m: MeshBuilder, x: float, y: float, z: float, size: float, yaw_mat: str = "furniture") -> None:
+    m.box((x, y, z + size / 2), (size, size, size), yaw_mat)
+    # Darker corner battens.
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            m.box((x + dx * size / 2, y + dy * size / 2, z + size / 2), (0.06, 0.06, size + 0.01), "fence")
+
+
+def crate(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    _crate(m, 0.0, 0.0, 0.0, 0.7)
+    col.box((0.0, 0.0, 0.35), (0.76, 0.76, 0.7), "furniture")
+
+
+def crate_stack(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    _crate(m, -0.38, 0.0, 0.0, 0.7)
+    _crate(m, 0.38, 0.05, 0.0, 0.7)
+    _crate(m, -0.1, 0.0, 0.7, 0.6)
+    col.box((0.0, 0.0, 0.65), (1.5, 0.8, 1.3), "furniture")
+
+
+def hay_bale(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    m.box((0.0, 0.0, 0.25), (1.0, 0.5, 0.5), "straw")
+    for x in (-0.25, 0.25):
+        m.box((x, 0.0, 0.25), (0.03, 0.52, 0.52), "leather")  # twine
+    col.box((0.0, 0.0, 0.25), (1.0, 0.5, 0.5), "straw")
+
+
+def water_trough(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    length, width, height, wall = 1.8, 0.6, 0.55, 0.06
+    m.box((0.0, 0.0, 0.05), (length, width, 0.1), "wall_log")
+    for y in (-1, 1):
+        m.box((0.0, y * (width - wall) / 2, height / 2), (length, wall, height), "wall_log")
+    for x in (-1, 1):
+        m.box((x * (length - wall) / 2, 0.0, height / 2), (wall, width, height), "wall_log")
+    m.box((0.0, 0.0, height - 0.1), (length - 2 * wall, width - 2 * wall, 0.02), "water")
+    col.box((0.0, 0.0, height / 2), (length, width, height), "wall_log")
+
+
+def cart(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    # Bed and side boards; wheels on the X axle; shafts forward (+Y).
+    m.box((0.0, 0.0, 0.62), (1.2, 1.6, 0.08), "furniture")
+    for x in (-1, 1):
+        m.box((x * 0.57, 0.0, 0.8), (0.06, 1.6, 0.3), "furniture")
+    for y in (-1, 1):
+        m.box((0.0, y * 0.77, 0.8), (1.2, 0.06, 0.3), "furniture")
+    m.cylinder((-0.75, -0.1, 0.4), 0.04, 1.5, "metal", axis="x", segments=6)
+    for x in (-0.7, 0.66):
+        m.cylinder((x, -0.1, 0.4), 0.4, 0.06, "fence", axis="x", segments=12)
+        m.cylinder((x - 0.01, -0.1, 0.4), 0.1, 0.08, "metal", axis="x", segments=8)
+    for x in (-0.35, 0.35):
+        m.limb((x, 0.7, 0.6), (x * 0.8, 1.9, 0.25), 0.04, "fence", segments=6)
+    # A few sacks in the bed.
+    m.sphere((-0.2, 0.2, 0.82), 0.22, "sack", scale=(1.3, 1.0, 0.7))
+    m.sphere((0.25, -0.3, 0.82), 0.22, "sack", scale=(1.0, 1.3, 0.7))
+    col.box((0.0, 0.1, 0.5), (1.5, 2.0, 1.0), "furniture")
+
+
+def sack_pile(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    for (x, y, z, sx, sy) in ((-0.3, 0.0, 0.2, 1.0, 1.4), (0.3, 0.05, 0.2, 1.4, 1.0),
+                              (0.0, -0.05, 0.52, 1.2, 1.2)):
+        m.sphere((x, y, z), 0.26, "sack", scale=(sx, sy, 0.8), subdivisions=2)
+        m.cylinder((x, y, z + 0.18), 0.05, 0.08, "leather", segments=6)
+    col.box((0.0, 0.0, 0.35), (1.2, 0.75, 0.7), "sack")
+
+
+## Height of the torch bowl's rim: Godot's Torch flame sits here (tools/build_main_world.gd).
+TORCH_FLAME_HEIGHT = 2.3
+
+
+def torch_post(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Wooden post with an iron bowl on top: the flame and its light are added in Godot."""
+    m.cylinder((0.0, 0.0, 0.0), 0.12, 0.25, "stone", radius_top=0.1, segments=8)
+    m.cylinder((0.0, 0.0, 0.0), 0.07, 2.1, "fence", radius_top=0.055, segments=8)
+    m.cylinder((0.0, 0.0, 2.1), 0.03, 0.08, "metal", segments=6)
+    m.cylinder((0.0, 0.0, 2.15), 0.06, 0.15, "metal", radius_top=0.16, segments=10)
+    m.cylinder((0.0, 0.0, TORCH_FLAME_HEIGHT - 0.04), 0.13, 0.03, "bark", segments=10)  # charcoal
+    for i in range(4):
+        a = i * math.tau / 4 + math.pi / 4
+        m.limb((math.cos(a) * 0.05, math.sin(a) * 0.05, 1.9),
+               (math.cos(a) * 0.15, math.sin(a) * 0.15, 2.2), 0.012, "metal", segments=4)
+    col.cylinder((0.0, 0.0, 0.0), 0.12, 2.3, "fence", segments=8)
 
 
 # --- trees (Atlantic forest inspired) -----------------------------------------------
@@ -276,6 +392,15 @@ PROPS = {
     "firewood_full": (firewood_full, True),
     "firewood_medium": (firewood_medium, True),
     "firewood_low": (firewood_low, True),
+    "barrel": (barrel, True),
+    "barrel_stack": (barrel_stack, True),
+    "crate": (crate, True),
+    "crate_stack": (crate_stack, True),
+    "hay_bale": (hay_bale, True),
+    "water_trough": (water_trough, True),
+    "cart": (cart, True),
+    "sack_pile": (sack_pile, True),
+    "torch_post": (torch_post, True),
     "tree": (tree, True),
     "tree_broadleaf": (tree_broadleaf, True),
     "tree_ipe": (tree_ipe, True),

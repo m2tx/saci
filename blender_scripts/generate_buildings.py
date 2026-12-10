@@ -260,10 +260,6 @@ class Building:
     def half_wall(self, lo, hi, mat: str = "wall_wood") -> None:
         self.floor.box_minmax(lo, hi, mat)
 
-    def lamp_post(self, x: float, y: float) -> None:
-        self.floor.cylinder((x, y, 0.0), 0.06, 2.2, "metal", segments=6)
-        self.floor.box((x, y, 2.35), (0.25, 0.25, 0.3), "lamp_glow")
-
     # --- export -------------------------------------------------------------
 
     def finish(self) -> dict:
@@ -789,8 +785,7 @@ def build_tavern(b: Building) -> None:
         b.spot(f"table_{i}", (x, y - 0.9, 0.05))
     b.half_wall((1.5, -1.6, 0.05), (4.6, -1.4, 1.6))
     b.bed(3.6, -2.8, along_y=False)
-    for x in (-2.0, 2.0):
-        b.lamp_post(x, 4.6)
+    # The two torch posts by the door are torch_post props placed by build_main_world.gd.
     b.spot("bar", (-1.8, -1.8, 0.05))
     b.spot("bed", (3.6, -2.8, 0.45), -90.0)  # crosswise bed: head to the east wall
     b.spot("lamp", (0.0, 4.6, 0.05), 180.0)

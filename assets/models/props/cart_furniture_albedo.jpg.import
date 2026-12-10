@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbm7ll3746od3"
-path="res://.godot/imported/tavern_lamp_glow_albedo.jpg-93bb46cda6f6932513a15e56bd22a281.ctex"
+uid="uid://hrwnsvvqui8w"
+path="res://.godot/imported/cart_furniture_albedo.jpg-3b5fe44851ac24bb6319428bfb8be31e.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "fa96590a5d44e1a96deeb2f077e43fe6"
+"md5": "72f5e1e4aecd0615c15eb70057ab2144"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/tavern_lamp_glow_albedo.jpg"
-dest_files=["res://.godot/imported/tavern_lamp_glow_albedo.jpg-93bb46cda6f6932513a15e56bd22a281.ctex"]
+source_file="res://assets/models/props/cart_furniture_albedo.jpg"
+dest_files=["res://.godot/imported/cart_furniture_albedo.jpg-3b5fe44851ac24bb6319428bfb8be31e.ctex"]
 
 [params]
 

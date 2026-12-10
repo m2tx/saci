@@ -11,6 +11,8 @@ const BODY_SUFFIXES: Array[String] = ["_col", "_roof_col"]
 const STATIC_PROPS: Array[String] = [
 	"anvil", "bed", "firewood_full", "firewood_medium", "firewood_low", "tree", "tree_stump",
 	"tree_broadleaf", "tree_ipe", "tree_ipe_pink", "tree_araucaria", "tree_embauba", "tree_palm",
+	"barrel", "barrel_stack", "crate", "crate_stack", "hay_bale", "water_trough", "cart",
+	"sack_pile", "torch_post",
 ]
 const STEALABLE_PROPS: Array[String] = ["axe", "bread", "fruit_crate", "scale", "lantern"]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
