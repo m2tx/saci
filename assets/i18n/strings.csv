@@ -109,3 +109,7 @@ STORY_GAME_1,"Neste jogo você é o Saci. Sua casa é uma caverna escondida na m
 STORY_GAME_2,"Para proteger a floresta, observe a rotina dos moradores, entre de fininho nas casas e faça sumir os objetos de que eles mais precisam. Você só consegue carregar um item por vez até a caverna, então cada roubo é uma viagem de ida e volta."
 STORY_GAME_3,"De dia as lojas estão abertas, mas todos estão atentos. De noite o vilarejo dorme, mas as portas rangem e qualquer barulho pode acordar alguém. Assobie, atire pedrinhas, tire o sono de quem trabalha cedo e fuja pela mata quando for visto. Se exagerar, os Guardas da Capital vêm patrulhar as ruas."
 STORY_GAME_4,Seja esperto como o Saci da lenda: nunca deixe que descubram a sua caverna.
+PAUSE_TITLE,Pausado
+PAUSE_RESUME,Continuar
+PAUSE_MAIN_MENU,Voltar ao menu inicial
+PAUSE_PROGRESS_WARNING,O progresso desta partida será perdido.

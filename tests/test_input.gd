@@ -4,7 +4,7 @@ extends "res://tests/test_case.gd"
 const SACI_SCENE: String = "res://src/player/saci.tscn"
 const GAMEPLAY_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sneak", &"jump",
-	&"interact", &"toggle_camera", &"whistle", &"throw_stone", &"drop_item",
+	&"interact", &"toggle_camera", &"whistle", &"throw_stone", &"drop_item", &"pause",
 ]
 const LOOK_ACTIONS: Array[StringName] = [&"look_left", &"look_right", &"look_up", &"look_down"]
 

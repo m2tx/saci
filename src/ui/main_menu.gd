@@ -270,6 +270,13 @@ func _button(parent: Control, button_name: String, key: String) -> Button:
 	var button: Button = Button.new()
 	button.name = button_name
 	button.text = tr(key)
+	style_button(button)
+	parent.add_child(button)
+	return button
+
+
+## The menu button look (dark plate, red hover, light focus frame), shared with the pause menu.
+static func style_button(button: Button) -> void:
 	button.custom_minimum_size = Vector2(260, 52)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -279,8 +286,11 @@ func _button(parent: Control, button_name: String, key: String) -> Button:
 	normal.set_corner_radius_all(8)
 	normal.content_margin_left = 20
 	normal.content_margin_right = 20
+	normal.border_color = Color(PAPER, 0.3)
+	normal.set_border_width_all(1)
 	var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(ACCENT, 0.85)
+	hover.border_color = Color(ACCENT, 0.85)
 	var focus: StyleBoxFlat = hover.duplicate() as StyleBoxFlat
 	focus.draw_center = false
 	focus.border_color = PAPER
@@ -289,5 +299,3 @@ func _button(parent: Control, button_name: String, key: String) -> Button:
 	button.add_theme_stylebox_override(&"hover", hover)
 	button.add_theme_stylebox_override(&"pressed", hover)
 	button.add_theme_stylebox_override(&"focus", focus)
-	parent.add_child(button)
-	return button

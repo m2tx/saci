@@ -35,6 +35,7 @@
 [ext_resource type="PackedScene" path="res://src/npcs/capital_guard.tscn" id="43_guard"]
 [ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="50_hud"]
 [ext_resource type="PackedScene" path="res://src/ui/debug_overlay.tscn" id="51_debug"]
+[ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="52_pause"]
 
 [node name="Game" type="Node3D"]
 
@@ -169,3 +170,5 @@ guard_scene = ExtResource("43_guard")
 [node name="Hud" parent="." instance=ExtResource("50_hud")]
 
 [node name="DebugOverlay" parent="." instance=ExtResource("51_debug")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("52_pause")]
