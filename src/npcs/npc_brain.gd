@@ -252,6 +252,8 @@ func _on_time_advanced(game_minutes: float) -> void:
 					_chop_minutes = fmod(_chop_minutes, chop_minutes)
 					EventBus.noise_emitted.emit(npc.global_position, chop_noise_radius,
 						chop_noise_intensity, &"axe_chop")
+					if npc.voice != null:
+						npc.voice.play_chop()
 			if _is_lighting_torches(state):
 				if _arrived and _state_minutes >= light_torch_minutes:
 					_next_torch()

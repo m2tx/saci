@@ -1,0 +1,100 @@
+## Stage 24: synthesized sounds, the forest/village ambient mix and the villagers' voices.
+extends "res://tests/test_case.gd"
+
+const LOOPS: Array[String] = ["forest_day_loop", "forest_night_loop", "village_day_loop", "village_night_loop"]
+const ONE_SHOTS: Array[String] = [
+	"bird_call_a", "bird_call_b", "bird_call_c", "monkey_call", "owl_hoot",
+	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
+]
+
+
+func test_sounds_load() -> void:
+	for name: String in LOOPS + ONE_SHOTS:
+		var stream: AudioStreamWAV = load("res://assets/audio/%s.wav" % name) as AudioStreamWAV
+		check(stream != null, "%s loads" % name)
+		if stream == null:
+			continue
+		check(stream.get_length() > 0.2, "%s has sound" % name)
+		if name in LOOPS:
+			check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s loops" % name)
+			check(stream.get_length() >= 15.0, "%s is a long bed" % name)
+		else:
+			check(stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s plays once" % name)
+	check(AudioServer.get_bus_index(&"Ambient") >= 0, "Ambient bus")
+	check(AudioServer.get_bus_index(&"Voices") >= 0, "Voices bus")
+
+
+func test_ambient_mix_follows_forest_depth_and_time() -> void:
+	var ambient: AmbientAudio = AmbientAudio.new()
+	var plaza: Dictionary = ambient.target_weights(-40.0, 12.0, false)
+	check(is_equal_approx(plaza[&"village_day"], 1.0), "plaza by day: village")
+	check(is_zero_approx(plaza[&"forest_day"]), "no forest on the plaza")
+	var edge: Dictionary = ambient.target_weights(0.0, 12.0, false)
+	check(edge[&"forest_day"] > 0.2 and edge[&"village_day"] > 0.2, "both at the forest edge")
+	var deep: Dictionary = ambient.target_weights(40.0, 12.0, false)
+	check(is_equal_approx(deep[&"forest_day"], 1.0), "deep forest: birds")
+	check(is_zero_approx(deep[&"village_day"]), "village gone deep in the forest")
+	var night: Dictionary = ambient.target_weights(40.0, 23.0, false)
+	check(is_equal_approx(night[&"forest_night"], 1.0) and is_zero_approx(night[&"forest_day"]), "night forest")
+	var rain: Dictionary = ambient.target_weights(40.0, 12.0, true)
+	check(rain[&"forest_day"] < deep[&"forest_day"], "rain hushes the birds")
+	check(is_equal_approx(AmbientAudio.night_amount(18.5), 0.5), "dusk crossfade")
+	check(is_equal_approx(AmbientAudio.night_amount(5.5), 0.5), "dawn crossfade")
+	ambient.free()
+
+
+func test_voice_modes() -> void:
+	check_eq(NpcVoice.mode_for(NPCBrain.State.SLEEP, true, false), NpcVoice.Mode.SNORE, "asleep: snores")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.ALERT, true, true), NpcVoice.Mode.SNORE, "dozing in bed: snores")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.IDLE, false, true), NpcVoice.Mode.CHAT, "idle with company: chats")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.WORK, false, true), NpcVoice.Mode.CHAT, "working with company: chats")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.IDLE, false, false), NpcVoice.Mode.SILENT, "alone: quiet")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.CHASE, false, true), NpcVoice.Mode.SILENT, "chasing: no chatter")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.ALERT, false, true), NpcVoice.Mode.SILENT, "alert: no chatter")
+	check_eq(NpcVoice.mode_for(NPCBrain.State.INVESTIGATE, false, true), NpcVoice.Mode.SILENT,
+		"investigating: no chatter")
+
+
+func test_villagers_chat_and_snore() -> void:
+	await wait_frames(1)
+	var root: Node3D = Node3D.new()
+	_tree().root.add_child(root)
+	var clara: Npc = _npc("clara")
+	var bia: Npc = _npc("bia")
+	root.add_child(clara)
+	root.add_child(bia)
+	check(clara.voice != null and clara.voice.bus == &"Voices", "villagers have a voice")
+	clara.global_position = Vector3(0, 0, 0)
+	bia.global_position = Vector3(2, 0, 0)
+	clara.brain.state = NPCBrain.State.IDLE
+	bia.brain.state = NPCBrain.State.IDLE
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.CHAT, "two idle villagers side by side chat")
+	bia.global_position = Vector3(10, 0, 0)
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SILENT, "alone again")
+	clara.sleep.asleep = true
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SNORE, "asleep: snores")
+	clara.voice._wait = 0.0
+	clara.voice._check = 0.0
+	clara.voice._process(0.016)
+	check(clara.voice.playing, "a snore plays")
+	check(clara.voice.stream.resource_path.contains("snore"), "it is a snore")
+	clara.sleep.asleep = false
+	clara.voice.play_chop()
+	check(clara.voice.effects.playing, "axe sound plays")
+	root.free()
+
+
+func test_game_scene_has_ambient_audio() -> void:
+	var game: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
+	check(game.get_node_or_null(^"Sound/AmbientAudio") is AmbientAudio, "Sound/AmbientAudio")
+	game.free()
+
+
+func _npc(profile_id: String) -> Npc:
+	var npc: Npc = (load("res://src/npcs/npc.tscn") as PackedScene).instantiate()
+	npc.profile = load("res://assets/data/npcs/%s.tres" % profile_id)
+	return npc
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree

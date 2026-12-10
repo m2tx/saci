@@ -16,6 +16,7 @@
 [ext_resource type="Resource" path="res://assets/data/items/errand_basket.tres" id="16_errand"]
 [ext_resource type="Script" path="res://src/systems/continuous_noise_emitter.gd" id="10_emitter"]
 [ext_resource type="Script" path="res://src/systems/guard_hearing_zone.gd" id="11_guard"]
+[ext_resource type="Script" path="res://src/systems/ambient_audio.gd" id="17_ambient"]
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/bento.tscn" id="20_bento"]
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/joaquim.tscn" id="21_joaquim"]
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/tiago.tscn" id="22_tiago"]
@@ -123,6 +124,9 @@ anchor_marker = &"tavern_spot_bar"
 
 [node name="GuardHearingZone" type="Area3D" parent="Sound"]
 script = ExtResource("11_guard")
+
+[node name="AmbientAudio" type="Node3D" parent="Sound"]
+script = ExtResource("17_ambient")
 
 [node name="NPCs" type="Node3D" parent="."]
 

@@ -44,6 +44,8 @@ var _stuck_timer: float = 0.0
 var _stuck_origin: Vector3 = Vector3.ZERO
 var _stuck_warps: int = 0
 var _clearing: VillageClearing
+## Chatter, snoring and work sounds (created in _ready).
+var voice: NpcVoice
 
 
 func _ready() -> void:
@@ -53,6 +55,10 @@ func _ready() -> void:
 		sleep.profile = profile
 		sleep.npc_id = profile.id
 		appearance.apply(profile, self)
+	voice = NpcVoice.new()
+	voice.name = "Voice"
+	add_child(voice)
+	voice.setup(self)
 	brain.setup(self)
 
 

@@ -6,7 +6,7 @@ TOUR_OUT ?= $(CURDIR)/.godot/tour
 
 BLENDER_SCRIPTS := $(wildcard blender_scripts/generate_*.py)
 
-.PHONY: assets import world test tour run clean
+.PHONY: assets audio import world test tour run clean
 
 ## Generate .glb models from the Blender scripts into assets/models/.
 assets:
@@ -14,6 +14,10 @@ assets:
 		echo "==> $$script"; \
 		$(BLENDER) --background --factory-startup --python "$$script" || exit 1; \
 	done
+
+## Synthesize the ambient, voice and effect sounds into assets/audio/ (Python stdlib only).
+audio:
+	python3 tools/generate_audio.py
 
 ## Import all resources (glb, csv translations) headlessly.
 import:
