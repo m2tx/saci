@@ -44,17 +44,12 @@ FOLK_SIGN_NIGHT_WHISTLE,Dona Zulmira ouviu um assobio na noite... é o Saci rond
 HUD_CLOCK,Dia %d — %02d:%02d · %s
 HUD_CLOCK_WEATHER,%s · %s
 WEATHER_RAIN,Chuva
-HUD_FIREWOOD,Lenha: %d (%s)
 HUD_ALERT,Alerta: %s
 HUD_CARRYING,Carregando: %s
 HUD_HANDS_EMPTY,Mãos vazias
 HUD_SNEAKING,Furtivo
 HUD_PROMPT,[%s] %s
 HUD_HINTS,[%s] Fazer barulho   [%s] Andar furtivo   [%s] Trocar câmera
-FIREWOOD_FULL,cheio
-FIREWOOD_MEDIUM,médio
-FIREWOOD_LOW,baixo
-FIREWOOD_EMPTY,vazio
 ALERT_NORMAL,Normal
 ALERT_HEIGHTENED,Vigilância aumentada
 ALERT_CAPITAL_GUARDS,Guardas da Capital
@@ -85,6 +80,4 @@ MSG_GUARD_ALERTED,O vigia ouviu algo suspeito!
 MSG_WOKE_UP,%s acordou com o barulho.
 MSG_REST_DELAYED,%s dormiu mal e vai começar o dia atrasado.
 MSG_REST_FAILED,%s não pregou o olho e não vai trabalhar hoje.
-MSG_FIREWOOD_LOW,O estoque de lenha está baixo.
-MSG_FIREWOOD_EMPTY,Acabou a lenha do vilarejo!
 MSG_WOOD_CUT,%s voltou da mata com lenha.

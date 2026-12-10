@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bec2qi5vhtm84"
-path="res://.godot/imported/firewood_depot_roof_thatch_normal.jpg-cc11756465bf47352d270d2b08442d2f.ctex"
+uid="uid://d23y8jev4tm7y"
+path="res://.godot/imported/woodpile_shelter_fence_albedo.jpg-ce5a7896d62e1dac17c3e4c845bfe102.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5c977c8e7384a4fae143ff3036f1889b"
+"md5": "556fcab94b5b469f2b5dc82164ae9a6c"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/firewood_depot_roof_thatch_normal.jpg"
-dest_files=["res://.godot/imported/firewood_depot_roof_thatch_normal.jpg-cc11756465bf47352d270d2b08442d2f.ctex"]
+source_file="res://assets/models/props/woodpile_shelter_fence_albedo.jpg"
+dest_files=["res://.godot/imported/woodpile_shelter_fence_albedo.jpg-ce5a7896d62e1dac17c3e4c845bfe102.ctex"]
 
 [params]
 

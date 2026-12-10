@@ -82,7 +82,6 @@ const NAV_AGENT_HEIGHT: float = 1.6
 ## north (-Z); 180 = faces south (+Z).
 const LAYOUT: Dictionary = {
 	"lumberjack_house": [Vector3(-24, 0, -12), 180.0],
-	"firewood_depot": [Vector3(-13, 0, -12), 180.0],
 	"bakery": [Vector3(-2, 0, -12), 180.0],
 	"smithy": [Vector3(12, 0, -12), 180.0],
 	"fruit_stand": [Vector3(-10, 0, 12), 0.0],
@@ -162,8 +161,20 @@ const WORLD_MARKERS: Dictionary = {
 	"ForestCutMarker": Vector3(CAVE_APPROACH_X + 4.0, 0, FOREST_SOUTH_Z + 1.5),
 	"ForestEdgeHerbsMarker": Vector3(-40, 0, -31),
 	"PlazaMarker": Vector3(-2, 0, 2),
+	# Bento looks over the firewood here, east of the woodpile shelter.
+	"LumberjackWoodpileCheck": Vector3(-18.3, 0, -12.3),
 	"SaciSpawn": Vector3(-10, 0.1, -86),
 }
+## The village's firewood (GDD §4.2, §6.3): a lean-to shelter against the lumberjack
+## house's east wall (it has no window there). FirewoodDepot puts a pile on each
+## LumberjackWoodpile<i> marker, on the shelter's deck; the deck is a static collider, so
+## the navmesh goes round it.
+const WOODPILE_SHELTER_SCENE: String = "res://assets/models/props/woodpile_shelter.glb"
+const WOODPILE_POSITION: Vector3 = Vector3(-20.15, 0, -12.3)
+## WOODPILE_DECK_HEIGHT in generate_props.py.
+const WOODPILE_DECK_HEIGHT: float = 0.32
+## Pile marker offsets along the shelter (z); the piles' logs run along it (yaw 90).
+const WOODPILE_PILE_Z: Array[float] = [-1.3, 0.0, 1.3]
 const PATROL_POINTS: Array[Vector3] = [
 	Vector3(-22, 0, 2), Vector3(-6, 0, 3), Vector3(10, 0, 3), Vector3(22, 0, 3),
 	Vector3(16, 0, -3), Vector3(0, 0, -3), Vector3(-16, 0, -3),
@@ -197,7 +208,7 @@ const VILLAGE_PROPS: Array = [
 	["sack_pile", Vector3(3.8, 0, -8.2), 10.0],
 	["crate_stack", Vector3(6.2, 0, -9.8), 90.0],
 	["crate", Vector3(6.2, 0, -11.4), -20.0],
-	# Lumberjack and firewood depot.
+	# Lumberjack's yard (the woodpile shelter is placed by _build_woodpile).
 	["barrel", Vector3(-20.2, 0, -8.6), 0.0],
 	["cart", Vector3(-18.2, 0, -6.4), 200.0],
 	# Farm: hay, a trough for the animals and a loaded cart by the road.
@@ -384,6 +395,7 @@ func _build_world() -> Node3D:
 	var clearing: Node3D = _add(world, _new_node(VILLAGE_CLEARING_SCRIPT), "VillageClearing", world)
 	clearing.set(&"polygon", _clearing)
 	_build_village_props(world)
+	_build_woodpile(world)
 	_build_torches(world)
 	_add(world, _new_node(RAIN_EFFECT_SCRIPT), "RainEffect", world)
 	var region: NavigationRegion3D = _add(world, NavigationRegion3D.new(), "Navigation")
@@ -913,6 +925,16 @@ func _build_village_props(world: Node3D) -> void:
 		instance.rotation_degrees.y = entry[2]
 		counts[prop_name] = counts.get(prop_name, 0) + 1
 		_add(props, instance, "%s_%d" % [prop_name.to_pascal_case(), counts[prop_name]], world)
+
+
+func _build_woodpile(world: Node3D) -> void:
+	var woodpile: Node3D = _add(world, Node3D.new(), "LumberjackWoodpile")
+	woodpile.position = WOODPILE_POSITION
+	_add(woodpile, (load(WOODPILE_SHELTER_SCENE) as PackedScene).instantiate(), "Shelter", world)
+	for i: int in WOODPILE_PILE_Z.size():
+		var marker: Marker3D = _add(woodpile, Marker3D.new(), "LumberjackWoodpile%d" % i, world)
+		marker.position = Vector3(0.0, WOODPILE_DECK_HEIGHT, WOODPILE_PILE_Z[i])
+		marker.rotation_degrees.y = 90.0
 
 
 ## Torch posts (static, layer 1) with a Torch flame on top: along the streets and by the

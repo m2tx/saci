@@ -5,6 +5,12 @@
 class_name ForestEdge
 extends Node3D
 
+const GROUP: StringName = &"forest_edge"
+
+
+func _init() -> void:
+	add_to_group(GROUP)
+
 
 func _ready() -> void:
 	EventBus.forest_edge_changed.connect(apply_progress)
@@ -13,6 +19,15 @@ func _ready() -> void:
 
 func get_slot_count() -> int:
 	return get_child_count()
+
+
+## The edge tree the lumberjack fells next (first standing slot in cut order); null when
+## all are cut.
+func get_next_standing_slot() -> Node3D:
+	for slot: Node in get_children():
+		if _is_standing(slot):
+			return slot as Node3D
+	return null
 
 
 func get_cut_count() -> int:

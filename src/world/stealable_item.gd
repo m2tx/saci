@@ -13,6 +13,12 @@ const PICK_RADIUS: float = 0.6
 
 var visual: Node3D
 var glint: ItemGlint
+## The owner has it in hand (Bento's axe while he cuts): hidden and out of reach.
+var held_by_owner: bool = false:
+	set(value):
+		held_by_owner = value
+		visible = not value
+		monitorable = not value
 
 
 func _ready() -> void:
@@ -38,7 +44,7 @@ func _ready() -> void:
 
 func can_interact(player: Node) -> bool:
 	var carry: CarryComponent = player.get(&"carry")
-	return item != null and carry != null and carry.can_pick_up()
+	return item != null and not held_by_owner and carry != null and carry.can_pick_up()
 
 
 func interact(player: Node) -> void:

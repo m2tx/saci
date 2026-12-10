@@ -1,4 +1,5 @@
-"""Generates the 10 whitebox buildings of the test map (GDD §6, §8.3).
+"""Generates the 9 whitebox buildings of the test map (GDD §6, §8.3); the firewood
+stands under a shelter at the lumberjack's house (a prop), not in a building of its own.
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_buildings.py
 
@@ -44,7 +45,6 @@ WALL_OUTWARD = {"north": 1.0, "south": -1.0, "east": 1.0, "west": -1.0}
 # `barrado`: painted lower band of plaster walls; `corners`: trim posts at the corners;
 # `base`: plinth along the bottom of the walls.
 BUILDING_STYLE: dict[str, dict] = {
-    "firewood_depot": {"trim": None, "barrado": None, "corners": False, "base": "wall_base"},
     "lumberjack_house": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base"},
     "bakery": {"trim": "trim_white", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
     "fruit_stand": {"trim": "trim_white", "barrado": None, "corners": False, "base": "wall_base"},
@@ -590,19 +590,6 @@ def build_cave(b: Building) -> None:
     b.spot("lookout", (0.0, 2.8, 0.05))
 
 
-def build_firewood_depot(b: Building) -> None:
-    w, d, h = 6.0, 4.0, 2.6
-    b.footprint = (w, d)
-    b.shell(w, d, h, wall_mat="wall_wood", floor_mat="floor_wood", skip=("north",))
-    b.mark_open_side("north", (0.0, d / 2), w, h)
-    b.flat_roof((-w / 2 - 0.3, -d / 2 - 0.3, h), (w / 2 + 0.3, d / 2 + 0.5, h + 0.15), "roof_thatch")
-    for x in (-w / 2 + 0.1, w / 2 - 0.1):
-        b.floor.box((x, d / 2 - 0.1, h / 2), (0.2, 0.2, h), "wall_wood")
-    for i, x in enumerate((-1.8, 0.0, 1.8)):
-        b.spot(f"pile_{i}", (x, -0.6, 0.05))
-    b.spot("check", (0.0, 2.8, 0.05), 180.0)
-
-
 def build_lumberjack_house(b: Building) -> None:
     w, d, h = 6.0, 5.0, 2.8
     b.footprint = (w, d)
@@ -793,7 +780,6 @@ def build_tavern(b: Building) -> None:
 
 BUILDINGS = {
     "cave": build_cave,
-    "firewood_depot": build_firewood_depot,
     "lumberjack_house": build_lumberjack_house,
     "bakery": build_bakery,
     "fruit_stand": build_fruit_stand,

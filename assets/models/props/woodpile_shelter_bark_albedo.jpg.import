@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkm6hq4uqoeux"
-path="res://.godot/imported/firewood_depot_floor_wood_albedo.jpg-2df6d86f8195cd354b463161480dd471.ctex"
+uid="uid://d2wupae3kbfxa"
+path="res://.godot/imported/woodpile_shelter_bark_albedo.jpg-884c79c1102489508d8454cc9b720740.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5c194efe5e4b0c010ce1ae9ca7e7f97b"
+"md5": "a7dc9281ab1833174c3238b933f18990"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/firewood_depot_floor_wood_albedo.jpg"
-dest_files=["res://.godot/imported/firewood_depot_floor_wood_albedo.jpg-2df6d86f8195cd354b463161480dd471.ctex"]
+source_file="res://assets/models/props/woodpile_shelter_bark_albedo.jpg"
+dest_files=["res://.godot/imported/woodpile_shelter_bark_albedo.jpg-884c79c1102489508d8454cc9b720740.ctex"]
 
 [params]
 

@@ -31,7 +31,7 @@ action_state = 2
 [sub_resource type="Resource" id="Resource_s6xll"]
 script = ExtResource("1_6fy5x")
 start_hour = 16.0
-target_marker = &"firewood_depot_spot_check"
+target_marker = &"LumberjackWoodpileCheck"
 action_state = 5
 
 [sub_resource type="Resource" id="Resource_7ktud"]

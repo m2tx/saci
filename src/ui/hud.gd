@@ -1,6 +1,6 @@
-## Minimal HUD (GDD §7, §8.2 `src/ui/`): clock and day phase, firewood stock, alert
-## level, the carried item, the noise ring (coloured while villagers chase the Saci), the interaction prompt, control hints, event
-## messages and the cave-exposed banner. Built in code; every text goes through tr().
+## Minimal HUD (GDD §7, §8.2 `src/ui/`): clock and day phase, alert level, the carried item, the noise ring (coloured while villagers chase the Saci), the interaction prompt, control hints, event
+## messages and the cave-exposed banner. The firewood stock is not shown: the player reads
+## it from the piles at the lumberjack's house (GDD §4.2). Built in code; every text goes through tr().
 ## Reads the world every frame (refresh) and the Saci's noises from SoundSystem.
 class_name Hud
 extends CanvasLayer
@@ -10,8 +10,6 @@ extends CanvasLayer
 
 var player: SaciController
 var clock_label: Label
-var firewood_label: Label
-var firewood_bar: ProgressBar
 var alert_label: Label
 var carry_label: Label
 var stance_label: Label
@@ -51,10 +49,6 @@ func get_player() -> SaciController:
 func refresh() -> void:
 	clock_label.text = UiText.clock_text(TimeManager.get_day(), TimeManager.get_hour(),
 		TimeManager.get_minute(), TimeManager.phase, WeatherManager.is_raining())
-	var stock: int = WorldState.firewood_stock
-	firewood_label.text = tr("HUD_FIREWOOD") % [stock, UiText.firewood_state_name(stock)]
-	firewood_bar.value = stock
-	firewood_bar.modulate = _firewood_color(stock)
 	alert_label.text = tr("HUD_ALERT") % UiText.alert_name(WorldState.security_alert_level)
 	alert_label.modulate = _alert_color(WorldState.security_alert_level)
 	noise_ring.pursuit = get_pursuit()
@@ -88,16 +82,6 @@ func _on_noise_processed(origin: Vector3, radius: float, intensity: float, _sour
 		noise_ring.show_noise(radius, intensity)
 
 
-func _firewood_color(stock: int) -> Color:
-	match FirewoodDepot.state_for_stock(stock):
-		FirewoodDepot.PileState.FULL:
-			return Color(0.55, 0.9, 0.45)
-		FirewoodDepot.PileState.MEDIUM:
-			return Color(0.95, 0.8, 0.35)
-		_:
-			return Color(1.0, 0.4, 0.3)
-
-
 func _alert_color(level: int) -> Color:
 	match level:
 		WorldState.AlertLevel.CAPITAL_GUARDS:
@@ -121,15 +105,6 @@ func _build() -> void:
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(status)
 	clock_label = _label(status, "Clock", 22)
-	firewood_label = _label(status, "Firewood", 18)
-	firewood_bar = ProgressBar.new()
-	firewood_bar.name = "FirewoodBar"
-	firewood_bar.min_value = 0
-	firewood_bar.max_value = WorldState.FIREWOOD_MAX
-	firewood_bar.show_percentage = false
-	firewood_bar.custom_minimum_size = Vector2(200, 10)
-	firewood_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status.add_child(firewood_bar)
 	alert_label = _label(status, "Alert", 18)
 
 	event_feed = EventFeed.new()

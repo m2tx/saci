@@ -6,7 +6,7 @@ const NPC_IDS: Array[StringName] = [
 	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze",
 ]
 const BUILDING_NODES: Array[String] = [
-	"Cave", "FirewoodDepot", "LumberjackHouse", "Bakery", "FruitStand",
+	"Cave", "LumberjackHouse", "Bakery", "FruitStand",
 	"GuardPost", "Smithy", "HealerHouse", "Farm", "Tavern",
 ]
 const TimeManagerScript: GDScript = preload("res://src/autoload/time_manager.gd")

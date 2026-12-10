@@ -148,6 +148,41 @@ def firewood_low(m: MeshBuilder, col: MeshBuilder | None) -> None:
     _firewood(m, col, [3])
 
 
+# Woodpile shelter (Stage 23): the village's firewood stands under it at the lumberjack's
+# house. The wall side is -x; the piles (firewood_* props, placed in Godot) rest on the deck.
+WOODPILE_DECK_HEIGHT = 0.32
+
+
+def woodpile_shelter(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Raised plank deck on sleeper logs, four posts and a lean-to thatch roof."""
+    depth, length, deck = 1.6, 4.2, WOODPILE_DECK_HEIGHT
+    for y in (-length / 2 + 0.3, 0.0, length / 2 - 0.3):
+        m.cylinder((-depth / 2, y, 0.11), 0.11, depth, "bark", segments=8, axis="x")
+    for i in range(7):
+        y = -length / 2 + (i + 0.5) * length / 7
+        m.box((0.0, y, deck - 0.05), (depth, length / 7 - 0.03, 0.08), "floor_wood")
+    high, low = 2.5, 2.1
+    for x, top in ((-depth / 2 + 0.08, high), (depth / 2 - 0.08, low)):
+        for y in (-length / 2 + 0.08, length / 2 - 0.08):
+            m.box((x, y, top / 2), (0.12, 0.12, top), "fence")
+    # Lean-to roof sloping away from the wall (rotated thin box built as a polyhedron).
+    overhang = 0.25
+    x0, x1 = -depth / 2 - 0.05, depth / 2 + overhang
+    z0, z1 = high + 0.05, low - 0.05
+    y0, y1 = -length / 2 - overhang, length / 2 + overhang
+    t = 0.1
+    verts = [
+        (x0, y0, z0), (x1, y0, z1), (x1, y1, z1), (x0, y1, z0),
+        (x0, y0, z0 + t), (x1, y0, z1 + t), (x1, y1, z1 + t), (x0, y1, z0 + t),
+    ]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    m.polyhedron(verts, faces, "roof_thatch")
+    col.box((0.0, 0.0, deck / 2), (depth, length, deck), "floor_wood")
+    for x, top in ((-depth / 2 + 0.08, high), (depth / 2 - 0.08, low)):
+        for y in (-length / 2 + 0.08, length / 2 - 0.08):
+            col.box((x, y, top / 2), (0.12, 0.12, top), "fence")
+
+
 # --- village clutter (Stage 18): static, with simple box/cylinder colliders -------------
 
 
@@ -459,6 +494,7 @@ PROPS = {
     "cart": (cart, True),
     "sack_pile": (sack_pile, True),
     "torch_post": (torch_post, True),
+    "woodpile_shelter": (woodpile_shelter, True),
     "tree": (tree, True),
     "tree_broadleaf": (tree_broadleaf, True),
     "tree_ipe": (tree_ipe, True),

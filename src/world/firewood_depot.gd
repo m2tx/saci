@@ -1,5 +1,6 @@
-## The village's visible firewood stock (GDD §4.2, §6.2). Puts one pile at each of the
-## depot's pile markers and shows the full / medium / low model that matches
+## The village's visible firewood stock (GDD §4.2, §6.3): the only place the player can
+## read it. Puts one pile at each pile marker (under the woodpile shelter at the
+## lumberjack's house) and shows the full / medium / low model that matches
 ## WorldState.firewood_stock (nothing when the stock is empty). Hidden piles are
 ## disabled, so their collision goes away too.
 class_name FirewoodDepot
@@ -13,7 +14,7 @@ const STATE_NODE_NAMES: Dictionary = {
 }
 
 @export var pile_markers: Array[StringName] = [
-	&"firewood_depot_spot_pile_0", &"firewood_depot_spot_pile_1", &"firewood_depot_spot_pile_2",
+	&"LumberjackWoodpile0", &"LumberjackWoodpile1", &"LumberjackWoodpile2",
 ]
 @export var full_model: PackedScene = preload("res://assets/models/props/firewood_full.glb")
 @export var medium_model: PackedScene = preload("res://assets/models/props/firewood_medium.glb")

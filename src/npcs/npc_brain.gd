@@ -42,6 +42,10 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 @export var cut_tiredness: float = 1.5
 ## Minimum game hours at the forest for a woodcutting block to count.
 @export var min_cut_hours: float = 1.0
+## While cutting: an axe blow every this many game minutes, heard this far (m).
+@export var chop_minutes: float = 3.0
+@export var chop_noise_radius: float = 14.0
+@export_range(0.0, 1.0) var chop_noise_intensity: float = 0.45
 
 var npc: Npc
 var state: State = State.IDLE
@@ -69,6 +73,11 @@ var _last_blocked: bool = false
 var _searching_for_player: bool = false
 ## Missing items of this NPC it has already noticed (item_missing_noticed sent).
 var _noticed_missing: Array[StringName] = []
+## Edge tree the lumberjack is felling (CUT_WOOD); overrides the block's marker.
+var _cut_target: Node3D
+## Required item taken from its rack for this block (put back when the block ends).
+var _held_item: StringName = &""
+var _chop_minutes: float = 0.0
 
 
 ## Called by the Npc once its components are ready (children are ready before parents).
@@ -163,6 +172,9 @@ func go_to(marker: StringName, arrival_state: State, snap: bool = false) -> void
 	target_marker = marker
 	_arrival_state = arrival_state
 	_patrol_points.clear()
+	_cut_target = _find_cut_target() if _is_cutting(arrival_state) else null
+	if _is_cutting(arrival_state) and not decision.block.required_item_id.is_empty():
+		_take_item(decision.block.required_item_id)
 	var target: Node3D = MarkerLookup.find(npc, marker)
 	if target != null and target.get_child_count() > 0 and target is not Building:
 		for child: Node in target.get_children():
@@ -186,6 +198,8 @@ func go_to(marker: StringName, arrival_state: State, snap: bool = false) -> void
 
 ## The marker node the NPC is heading to (current patrol point for routes).
 func get_target_node() -> Node3D:
+	if is_instance_valid(_cut_target):
+		return _cut_target
 	if not _patrol_points.is_empty():
 		return _patrol_points[_patrol_index % _patrol_points.size()]
 	return MarkerLookup.find(npc, target_marker)
@@ -233,6 +247,11 @@ func _on_time_advanced(game_minutes: float) -> void:
 		State.WORK:
 			if decision != null and decision.action == RoutineBlock.Action.CUT_WOOD and _arrived:
 				cut_hours += game_minutes / 60.0
+				_chop_minutes += game_minutes
+				if _chop_minutes >= chop_minutes:
+					_chop_minutes = fmod(_chop_minutes, chop_minutes)
+					EventBus.noise_emitted.emit(npc.global_position, chop_noise_radius,
+						chop_noise_intensity, &"axe_chop")
 			if _is_lighting_torches(state):
 				if _arrived and _state_minutes >= light_torch_minutes:
 					_next_torch()
@@ -470,12 +489,43 @@ func _leave_bed() -> void:
 	npc.perception.enabled = true
 
 
-## Called before a new plan: reports a finished woodcutting block.
+## Called before a new plan: reports a finished woodcutting block and puts the tool back.
 func _finish_block() -> void:
 	if cut_hours >= min_cut_hours:
 		cut_wood_today = true
 		EventBus.wood_cut.emit(npc.npc_id, cut_hours)
 	cut_hours = 0.0
+	_chop_minutes = 0.0
+	_cut_target = null
+	if not _held_item.is_empty():
+		var spawner: ItemSpawner = _item_spawner()
+		if spawner != null:
+			spawner.set_held_by_owner(_held_item, false)
+		_held_item = &""
+
+
+func is_cutting_wood() -> bool:
+	return state == State.WORK and decision != null and decision.action == RoutineBlock.Action.CUT_WOOD
+
+
+func _is_cutting(arrival_state: State) -> bool:
+	return arrival_state == State.WORK and decision != null and decision.action == RoutineBlock.Action.CUT_WOOD
+
+
+## The next standing edge tree (GDD §4.2); null without a ForestEdge (falls back to the marker).
+func _find_cut_target() -> Node3D:
+	var edge: ForestEdge = get_tree().get_first_node_in_group(ForestEdge.GROUP) as ForestEdge
+	return edge.get_next_standing_slot() if edge != null else null
+
+
+func _take_item(item_id: StringName) -> void:
+	var spawner: ItemSpawner = _item_spawner()
+	if spawner != null and spawner.set_held_by_owner(item_id, true):
+		_held_item = item_id
+
+
+func _item_spawner() -> ItemSpawner:
+	return get_tree().get_first_node_in_group(ItemSpawner.GROUP) as ItemSpawner
 
 
 func _is_lighting_torches(arrival_state: State) -> bool:

@@ -527,47 +527,6 @@
     ],
     "wall_height": 2.8
   },
-  "firewood_depot": {
-    "footprint": [
-      6.0,
-      4.0
-    ],
-    "interior": {
-      "center": [
-        0.0,
-        1.3,
-        -0.0
-      ],
-      "size": [
-        5.6,
-        2.6,
-        3.6
-      ]
-    },
-    "openings": [
-      {
-        "bottom": 0.0,
-        "kind": "entrance",
-        "node": "firewood_depot_entrance_0",
-        "position": [
-          0.0,
-          0.0,
-          -2.0
-        ],
-        "top": 2.6,
-        "wall": "north",
-        "width": 6.0
-      }
-    ],
-    "scene": "res://assets/models/buildings/firewood_depot.glb",
-    "spots": [
-      "firewood_depot_spot_check",
-      "firewood_depot_spot_pile_0",
-      "firewood_depot_spot_pile_1",
-      "firewood_depot_spot_pile_2"
-    ],
-    "wall_height": 2.6
-  },
   "fruit_stand": {
     "footprint": [
       6.0,

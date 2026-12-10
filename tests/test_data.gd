@@ -6,10 +6,12 @@ const NPC_IDS: Array[StringName] = [
 ]
 const ITEM_IDS: Array[StringName] = [
 	&"lumberjack_axe", &"bread", &"fruit_crate", &"fruit_scale", &"guard_lantern",
+	&"smith_hammer", &"herb_basket", &"egg_basket", &"cachaca_jug", &"errand_basket",
 ]
 ## Outdoor markers Stage 3 must place in main_world.tscn.
 const WORLD_MARKERS: Array[StringName] = [
 	&"ForestCutMarker", &"ForestEdgeHerbsMarker", &"PlazaMarker", &"VillagePatrolRoute", &"TorchRoute",
+	&"LumberjackWoodpileCheck",
 ]
 const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const STRINGS_CSV: String = "res://assets/i18n/strings.csv"

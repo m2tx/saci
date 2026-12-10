@@ -13,8 +13,6 @@ const MISSING_MESSAGE_PREFIX: String = "MSG_MISSING_"
 const PHASE_KEYS: Array[String] = ["PHASE_DAWN", "PHASE_DAY", "PHASE_DUSK", "PHASE_NIGHT"]
 ## Indexed by WorldState.AlertLevel (NORMAL, HEIGHTENED, CAPITAL_GUARDS).
 const ALERT_KEYS: Array[String] = ["ALERT_NORMAL", "ALERT_HEIGHTENED", "ALERT_CAPITAL_GUARDS"]
-## Indexed by FirewoodDepot.PileState (LOW, MEDIUM, FULL, EMPTY).
-const FIREWOOD_KEYS: Array[String] = ["FIREWOOD_LOW", "FIREWOOD_MEDIUM", "FIREWOOD_FULL", "FIREWOOD_EMPTY"]
 
 
 static func translate(key: String) -> String:
@@ -27,10 +25,6 @@ static func phase_name(phase: int) -> String:
 
 static func alert_name(level: int) -> String:
 	return translate(ALERT_KEYS[clampi(level, 0, ALERT_KEYS.size() - 1)])
-
-
-static func firewood_state_name(stock: int) -> String:
-	return translate(FIREWOOD_KEYS[FirewoodDepot.state_for_stock(stock)])
 
 
 ## "Dia 2 — 07:30" plus the phase name, and "Chuva" while it rains.

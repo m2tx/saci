@@ -26,6 +26,26 @@ func anchor_marker_of(item_id: StringName) -> StringName:
 	return _anchors[item_id][1] if _anchors.has(item_id) else &""
 
 
+## The StealableItem for `item_id` lying in the world, or null.
+func find_item(item_id: StringName) -> StealableItem:
+	for child: Node in get_children():
+		var stealable: StealableItem = child as StealableItem
+		if stealable != null and not stealable.is_queued_for_deletion() and stealable.item != null \
+				and stealable.item.id == item_id:
+			return stealable
+	return null
+
+
+## The owner takes its tool along (true) or puts it back (false). Returns false when the
+## item is not lying in the world (stolen).
+func set_held_by_owner(item_id: StringName, held: bool) -> bool:
+	var stealable: StealableItem = find_item(item_id)
+	if stealable == null:
+		return false
+	stealable.held_by_owner = held
+	return true
+
+
 func has_item_in_world(item_id: StringName) -> bool:
 	for child: Node in get_children():
 		var stealable: StealableItem = child as StealableItem

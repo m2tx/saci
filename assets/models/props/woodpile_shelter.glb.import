@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ct7wreoqnqjjy"
-path="res://.godot/imported/firewood_depot.glb-d7a00398b0aad95008c8df751e2ca5ed.scn"
+uid="uid://13y3706xj73s"
+path="res://.godot/imported/woodpile_shelter.glb-a93e902af6ae6d34abbf8b02c4bd31f3.scn"
 
 [deps]
 
-source_file="res://assets/models/buildings/firewood_depot.glb"
-dest_files=["res://.godot/imported/firewood_depot.glb-d7a00398b0aad95008c8df751e2ca5ed.scn"]
+source_file="res://assets/models/props/woodpile_shelter.glb"
+dest_files=["res://.godot/imported/woodpile_shelter.glb-a93e902af6ae6d34abbf8b02c4bd31f3.scn"]
 
 [params]
 

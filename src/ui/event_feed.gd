@@ -45,8 +45,6 @@ func _ready() -> void:
 			push(tr("MSG_WOKE_UP") % UiText.npc_name(npc_id, self)))
 	EventBus.npc_rest_evaluated.connect(func(npc_id: StringName, _quality: float, outcome: int) -> void:
 		push(rest_message(npc_id, outcome)))
-	EventBus.firewood_changed.connect(func(stock: int, previous: int) -> void:
-		push(firewood_message(stock, previous)))
 	EventBus.wood_cut.connect(func(npc_id: StringName, _hours: float) -> void:
 		push(tr("MSG_WOOD_CUT") % UiText.npc_name(npc_id, self)))
 
@@ -98,14 +96,6 @@ func rest_message(npc_id: StringName, outcome: int) -> String:
 			return tr("MSG_REST_DELAYED") % UiText.npc_name(npc_id, self)
 		SleepComponent.DayOutcome.FAILED:
 			return tr("MSG_REST_FAILED") % UiText.npc_name(npc_id, self)
-	return ""
-
-
-func firewood_message(stock: int, previous: int) -> String:
-	if stock < WorldState.FIREWOOD_CUT_THRESHOLD and previous >= WorldState.FIREWOOD_CUT_THRESHOLD:
-		return tr("MSG_FIREWOOD_LOW")
-	if stock == 0 and previous > 0:
-		return tr("MSG_FIREWOOD_EMPTY")
 	return ""
 
 

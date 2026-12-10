@@ -55,8 +55,8 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 4.2. Economia Ambiental: O Estoque de Lenha & Ameaça à Caverna
 
-* Existe um **local físico visível no vilarejo** onde o estoque de lenha é armazenado, permitindo que o jogador acompanhe visualmente o nível de suprimento.
-* O lenhador **não vai à mata todos os dias**: ele avança apenas quando o estoque cai por consumo da vila (como o forno da padaria) ou por demandas específicas.
+* O estoque de lenha fica **empilhado num telheiro encostado na casa do lenhador**. O HUD não mostra o nível: o jogador acompanha o suprimento olhando as pilhas (cheias, médias, baixas ou nenhuma).
+* O lenhador **não vai à mata todos os dias**: ele avança apenas quando o estoque cai por consumo da vila (como o forno da padaria) ou por demandas específicas. Nesses dias ele leva o machado (que some da bancada) até a **entrada da mata** e derruba a próxima árvore da borda; as machadadas se ouvem de longe.
 * **Consequência Narrativa/Espacial:** Se o lenhador avançar nas árvores próximas à borda da mata, ele expõe o caminho/cobertura da caverna do Saci.
 * **Contramedidas do Jogador:**
   1. Roubar o machado e levá-lo à caverna (atrasa bastante, mas o ferreiro pode forjar outro e há risco de alerta maior).
@@ -115,15 +115,15 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 * **Estrutura:** Uma montanha rochosa bem maior que a caverna, sem aparência de construção; a entrada estreita fica num paredão em recuo, ligada à mata. A câmara do Saci fica dentro da montanha: ao entrar em 3ª pessoa a montanha inteira (o "topo") é removida da visão, mantendo a sombra; paredes/rochas internas irregulares.
 * **Conteúdo:** Área central/cantos para **depositar os itens levados** (1 por vez), espaço de repouso/fumaça do Saci, pontos de observação de saída.
 
-### 6.2. Depósito / Estoque de Lenha
+### 6.2. Estoque de Lenha (Telheiro do Lenhador)
 
-* **Estrutura:** Área aberta ou galpão lateral de fácil visualização no mapa.
-* **Conteúdo:** Pilhas/toras de lenha com **estados visuais claros** (cheio, médio, baixo/crítico) que o jogador acompanha ao longo dos dias.
+* **Estrutura:** Telheiro aberto (deque de tábuas e cobertura de palha) encostado na parede leste da casa do lenhador, sem janela desse lado. Não há um depósito separado.
+* **Conteúdo:** Três pilhas de lenha com **estados visuais claros** (cheio, médio, baixo/crítico, vazio) que o jogador acompanha ao longo dos dias.
 
 ### 6.3. Casa & Barraco do Lenhador (Seu Bento)
 
 * **Estrutura:** Porta principal, janelas externas voltadas para passagem/pátio, área de dormir e área de trabalho.
-* **Conteúdo:** Cama (com indicação visual/comportamental de sono), mesa/banco, suporte/bancada onde fica o **machado** (quando não está com ele ou na mata), e área propícia para **barulho noturno** (ex.: janelas, utensílios, portas).
+* **Conteúdo:** Cama (com indicação visual/comportamental de sono), mesa/banco, suporte/bancada onde fica o **machado** (quando não está com ele ou na mata), o **telheiro com o estoque de lenha** (§6.2) e área propícia para **barulho noturno** (ex.: janelas, utensílios, portas).
 
 ### 6.4. Padaria da Dona Clara (Loja + Forno)
 
@@ -281,7 +281,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
 
 * **Navegação:** `NavigationServer3D` com `NavigationRegion3D` único cobrindo estradas, interiores (atravessando portas) e trilhas da mata.
 * **Agenda de Rotina (`RoutineResource`):** Recurso `.tres` por NPC contendo blocos horários (`start_hour`, `target_marker`, `action_state`, `required_item_id`).
-  * *Exemplo (Seu Bento):* Às `07:00`, verifica `WorldState.firewood_stock < 40` e se possui `&"lumberjack_axe"`. Se verdadeiro, navega até `ForestCutMarker` e reduz `forest_edge_progress`; se o machado foi roubado, muda para estado `SEARCH_ITEM` e visita a Ferraria do Mestre Otto.
+  * *Exemplo (Seu Bento):* Às `07:00`, verifica `WorldState.firewood_stock < 40` e se possui `&"lumberjack_axe"`. Se verdadeiro, navega até a próxima árvore em pé da borda da mata (`ForestEdge`; `ForestCutMarker` como reserva) e aumenta `forest_edge_progress`; se o machado foi roubado, muda para estado `SEARCH_ITEM` e visita a Ferraria do Mestre Otto.
 
 ---
 

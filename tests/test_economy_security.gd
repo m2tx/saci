@@ -257,10 +257,10 @@ func test_game_scene_economy_and_security() -> void:
 			break
 
 	# Depot piles follow the stock.
-	check_eq(depot.piles.size(), 3, "three piles at the depot")
+	check_eq(depot.piles.size(), 3, "three piles at the lumberjack's woodpile")
 	check_eq(depot.pile_state, FirewoodDepot.PileState.FULL, "70 at start: full piles")
 	var pile: Node3D = depot.piles[0]
-	var marker: Node3D = game.find_child("firewood_depot_spot_pile_0", true, false)
+	var marker: Node3D = game.find_child("LumberjackWoodpile0", true, false)
 	check(pile.global_position.distance_to(marker.global_position) < 0.01, "pile on its marker")
 	WorldState.firewood_stock = 50
 	check_eq(depot.pile_state, FirewoodDepot.PileState.MEDIUM, "50: medium")

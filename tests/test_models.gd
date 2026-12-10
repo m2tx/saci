@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const BUILDINGS: Array[String] = [
-	"cave", "firewood_depot", "lumberjack_house", "bakery", "fruit_stand",
+	"cave", "lumberjack_house", "bakery", "fruit_stand",
 	"guard_post", "smithy", "healer_house", "farm", "tavern",
 ]
 const MESH_SUFFIXES: Array[String] = ["_roof", "_walls_ns", "_walls_ew", "_floor_interior"]
@@ -12,7 +12,7 @@ const STATIC_PROPS: Array[String] = [
 	"anvil", "bed", "firewood_full", "firewood_medium", "firewood_low", "tree", "tree_stump",
 	"tree_broadleaf", "tree_ipe", "tree_ipe_pink", "tree_araucaria", "tree_embauba", "tree_palm",
 	"barrel", "barrel_stack", "crate", "crate_stack", "hay_bale", "water_trough", "cart",
-	"sack_pile", "torch_post",
+	"sack_pile", "torch_post", "woodpile_shelter",
 ]
 const STEALABLE_PROPS: Array[String] = [
 	"axe", "bread", "fruit_crate", "scale", "lantern",
