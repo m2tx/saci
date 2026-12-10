@@ -30,6 +30,7 @@ func _run() -> void:
 	_check(_npcs().all(func(npc: Npc) -> bool: return npc.brain.started), "all NPCs started")
 
 	await _step_day_and_night()
+	await _step_woodpile_and_glint()
 	await _step_characters()
 	await _step_camera_and_interiors()
 	await _step_landscape()
@@ -64,6 +65,40 @@ func _step_day_and_night() -> void:
 	_check(_npc(&"tiago").brain.state == NPCBrain.State.WORK, "night: Tiago on guard duty")
 	_check(not (game.get_node(^"Sound/AnvilNoise") as ContinuousNoiseEmitter).active, "night: anvil quiet")
 	await _shot("02_night_plaza")
+
+
+# --- Stage 22/23: the firewood at the lumberjack's house, an item's glint ---------------
+
+
+func _step_woodpile_and_glint() -> void:
+	await _set_hour(10.0)
+	var pile: Node3D = _marker("LumberjackWoodpile1")
+	var depot: FirewoodDepot = game.get_node(^"FirewoodDepot")
+	_check(depot.piles.size() == 3 and depot.pile_state != FirewoodDepot.PileState.EMPTY,
+		"woodpile: firewood stacked at the lumberjack's house")
+	var camera: Camera3D = Camera3D.new()
+	game.add_child(camera)
+	camera.global_position = pile.global_position + Vector3(5.5, 2.6, 4.5)
+	camera.look_at(pile.global_position + Vector3(-0.6, 0.6, 0))
+	camera.current = true
+	await _shot("01h_woodpile")
+
+	var hammer: StealableItem = game.get_node(^"Items/SmithHammer")
+	var into_room: Vector3 = (hammer.global_position.direction_to(_marker("smithy_spot_anvil").global_position) \
+		* Vector3(1, 0, 1)).normalized()
+	await _place(hammer.global_position + into_room * 1.3 + Vector3(0, -0.85, 0))
+	var glint: ItemGlint = hammer.glint
+	# Hold one twinkle at its peak for the screenshot.
+	glint.period = 1000.0
+	glint.flash_seconds = 200.0
+	glint._time = 100.0
+	camera.global_position = hammer.global_position + into_room * 2.0 + Vector3(0, 0.9, 0)
+	camera.look_at(hammer.global_position)
+	await _frames(2)
+	_check(glint.near and glint.get_node(^"Star").visible, "item glint shows near the Saci")
+	await _shot("01i_item_glint")
+	camera.queue_free()
+	saci.camera_rig.camera.current = true
 
 
 # --- Stage 14/15 character models -------------------------------------------------------
