@@ -58,6 +58,20 @@ func needs_firewood() -> bool:
 	return firewood_stock < FIREWOOD_CUT_THRESHOLD
 
 
+## Torches put out by rain (group `torches`, see Torch).
+func get_doused_torches() -> Array[Node3D]:
+	var doused: Array[Node3D] = []
+	for node: Node in get_tree().get_nodes_in_group(&"torches"):
+		if node.get(&"doused"):
+			doused.append(node as Node3D)
+	return doused
+
+
+## The guard relights doused torches, but only once the rain has stopped (GDD §6.11).
+func needs_torch_relight() -> bool:
+	return not WeatherManager.is_raining() and not get_doused_torches().is_empty()
+
+
 func get_firewood_level() -> FirewoodLevel:
 	if firewood_stock >= FIREWOOD_FULL_THRESHOLD:
 		return FirewoodLevel.FULL

@@ -26,6 +26,14 @@ const NIGHT_AMBIENT: float = 0.12
 const MOONLIT_AMBIENT: float = 0.08
 const DAY_AMBIENT_COLOR: Color = Color(0.8, 0.76, 0.68)
 const NIGHT_AMBIENT_COLOR: Color = Color(0.25, 0.3, 0.45)
+## Rain (Stage 19, WeatherManager): overcast light, thicker fog, full cloud cover.
+const RAIN_SUN_FACTOR: float = 0.3
+const RAIN_AMBIENT_FACTOR: float = 0.75
+const RAIN_AMBIENT_COLOR: Color = Color(0.55, 0.58, 0.62)
+const RAIN_FOG_DENSITY: float = 0.025
+const RAIN_CLOUD_COVERAGE: float = 1.0
+## Real seconds for the sky to cloud over (or clear) when the rain starts (or stops).
+const RAIN_FADE_SECONDS: float = 6.0
 
 @export var sun: DirectionalLight3D
 @export var moon: DirectionalLight3D
@@ -37,9 +45,15 @@ var daylight: float = 0.0
 var moon_phase: float = 0.0
 ## Lit fraction of the moon disc (0 new, 1 full).
 var moon_illumination: float = 0.0
+## 0 clear, 1 raining; eases towards WeatherManager's weather.
+var rain_amount: float = 0.0
+var _clear_fog_density: float = -1.0
+var _clear_cloud_coverage: float = -1.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var target: float = 1.0 if WeatherManager.is_raining() else 0.0
+	rain_amount = move_toward(rain_amount, target, delta / RAIN_FADE_SECONDS)
 	apply_hour(TimeManager.get_hour_float())
 
 
@@ -88,12 +102,13 @@ func apply_hour(hour: float, day: int = -1) -> void:
 	if sun != null:
 		_aim(sun, sun_dir)
 		sun.light_color = LOW_SUN_COLOR.lerp(SUN_COLOR, twilight)
-		sun.light_energy = SUN_ENERGY * sun_up
+		sun.light_energy = SUN_ENERGY * sun_up * lerpf(1.0, RAIN_SUN_FACTOR, rain_amount)
 		sun.visible = sun_up > 0.0
 	if moon != null:
 		_aim(moon, moon_dir)
 		moon.light_color = MOON_COLOR
-		moon.light_energy = lerpf(MOON_ENERGY_MIN, MOON_ENERGY_MAX, moon_illumination) * moon_up
+		moon.light_energy = lerpf(MOON_ENERGY_MIN, MOON_ENERGY_MAX, moon_illumination) * moon_up \
+			* lerpf(1.0, RAIN_SUN_FACTOR, rain_amount)
 		moon.visible = moon_up > 0.0
 		# Only one directional shadow at a time.
 		moon.shadow_enabled = sun_up <= 0.0
@@ -102,9 +117,15 @@ func apply_hour(hour: float, day: int = -1) -> void:
 		return
 	var env: Environment = world_environment.environment
 	var night_ambient: float = NIGHT_AMBIENT + MOONLIT_AMBIENT * moon_illumination
-	env.ambient_light_energy = lerpf(night_ambient, DAY_AMBIENT, twilight)
-	env.ambient_light_color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, twilight)
-	env.fog_light_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight)
+	env.ambient_light_energy = lerpf(night_ambient, DAY_AMBIENT, twilight) \
+		* lerpf(1.0, RAIN_AMBIENT_FACTOR, rain_amount)
+	var ambient_color: Color = NIGHT_AMBIENT_COLOR.lerp(DAY_AMBIENT_COLOR, twilight)
+	env.ambient_light_color = ambient_color.lerp(RAIN_AMBIENT_COLOR * ambient_color.get_luminance() * 1.6, rain_amount)
+	env.fog_light_color = NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, twilight).lerp(
+		NIGHT_SKY_HORIZON.lerp(RAIN_AMBIENT_COLOR, twilight), rain_amount)
+	if _clear_fog_density < 0.0:
+		_clear_fog_density = env.fog_density
+	env.fog_density = lerpf(_clear_fog_density, RAIN_FOG_DENSITY, rain_amount)
 	var sky_material: ShaderMaterial = env.sky.sky_material as ShaderMaterial if env.sky != null else null
 	if sky_material != null:
 		sky_material.set_shader_parameter(&"sun_direction", sun_dir)
@@ -113,6 +134,12 @@ func apply_hour(hour: float, day: int = -1) -> void:
 		sky_material.set_shader_parameter(&"twilight", twilight)
 		sky_material.set_shader_parameter(&"moon_phase", moon_phase)
 		sky_material.set_shader_parameter(&"star_rotation", hour / 24.0 * TAU)
+		if _clear_cloud_coverage < 0.0:
+			var coverage: Variant = sky_material.get_shader_parameter(&"cloud_coverage")
+			_clear_cloud_coverage = coverage if coverage != null else 0.45
+		sky_material.set_shader_parameter(&"rain", rain_amount)
+		sky_material.set_shader_parameter(&"cloud_coverage",
+			lerpf(_clear_cloud_coverage, RAIN_CLOUD_COVERAGE, rain_amount))
 
 
 ## Points a directional light so that it shines from `direction` (towards the body).

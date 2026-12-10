@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 EventBus="*res://src/autoload/event_bus.gd"
 TimeManager="*res://src/autoload/time_manager.gd"
+WeatherManager="*res://src/autoload/weather_manager.gd"
 WorldState="*res://src/autoload/world_state.gd"
 SoundSystem="*res://src/systems/sound_system.gd"
 InputDevice="*res://src/autoload/input_device.gd"

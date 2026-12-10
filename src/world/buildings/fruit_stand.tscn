@@ -12,38 +12,38 @@ size = Vector3(5.6, 2.6, 3.6)
 [sub_resource type="BoxShape3D" id="BoxShape3D_w6r5e"]
 size = Vector3(1.4, 2, 1.2)
 
-[node name="FruitStand" type="Node3D" unique_id=1104743390]
+[node name="FruitStand" type="Node3D" unique_id=1903732769]
 script = ExtResource("1_6oh6u")
 building_id = &"fruit_stand"
 
 [node name="Model" type="Node3D" parent="." unique_id=115253546 instance=ExtResource("2_68n45")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=495745883]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1603656806]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
 script = ExtResource("3_nxg36")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=2116675627]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=397778712]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 2)
 shape = SubResource("BoxShape3D_roo5c")
 
-[node name="Windows" type="Node3D" parent="." unique_id=2108684239]
+[node name="Windows" type="Node3D" parent="." unique_id=1787736318]
 
-[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=416866354]
+[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=237909036]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -3.6000001, 1.35, 2)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_slkhl")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=1047523307]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=1565665834]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_w6r5e")
 
-[node name="Doors" type="Node3D" parent="." unique_id=1631976831]
+[node name="Doors" type="Node3D" parent="." unique_id=981047459]
 
-[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=452119598]
+[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=459290528]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 0.1)
 collision_layer = 8
 collision_mask = 0

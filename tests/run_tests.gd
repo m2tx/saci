@@ -13,6 +13,12 @@ const TESTS_DIR: String = "res://tests"
 func _initialize() -> void:
 	var failed: int = 0
 	var passed: int = 0
+	# Random showers would change NPC sight and noise masking mid-test: tests that need
+	# rain force it (WeatherManager.start_rain).
+	var weather: Node = root.get_node_or_null(^"WeatherManager")
+	if weather != null:
+		weather.set(&"random_weather", false)
+		weather.call(&"reset")
 
 	for root: String in SCRIPT_ROOTS:
 		for path: String in _find_files(root, ".gd"):

@@ -27,6 +27,15 @@ start_hour = 15.0
 target_marker = &"VillagePatrolRoute"
 action_state = 3
 
+[sub_resource type="Resource" id="Resource_t0rch"]
+script = ExtResource("1_8qvrm")
+start_hour = 17.0
+target_marker = &"TorchRoute"
+action_state = 8
+condition = 2
+fallback_action = 3
+fallback_marker = &"VillagePatrolRoute"
+
 [sub_resource type="Resource" id="Resource_wal4u"]
 script = ExtResource("1_8qvrm")
 start_hour = 19.0
@@ -36,4 +45,4 @@ action_state = 2
 [resource]
 script = ExtResource("2_ujxax")
 npc_id = &"tiago"
-blocks = Array[ExtResource("1_8qvrm")]([SubResource("Resource_36pia"), SubResource("Resource_d6bdt"), SubResource("Resource_dfder"), SubResource("Resource_rq6vv"), SubResource("Resource_wal4u")])
+blocks = Array[ExtResource("1_8qvrm")]([SubResource("Resource_36pia"), SubResource("Resource_d6bdt"), SubResource("Resource_dfder"), SubResource("Resource_rq6vv"), SubResource("Resource_t0rch"), SubResource("Resource_wal4u")])

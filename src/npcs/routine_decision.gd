@@ -15,7 +15,7 @@ enum Reason { ROUTINE, CONDITION_FALLBACK, ITEM_MISSING, TIRED }
 const REPLACEMENT_MARKER: StringName = &"smithy_spot_anvil"
 const WORK_ACTIONS: Array[RoutineBlock.Action] = [
 	RoutineBlock.Action.WORK, RoutineBlock.Action.PATROL, RoutineBlock.Action.GATHER,
-	RoutineBlock.Action.DELIVER, RoutineBlock.Action.CUT_WOOD,
+	RoutineBlock.Action.DELIVER, RoutineBlock.Action.CUT_WOOD, RoutineBlock.Action.LIGHT_TORCHES,
 ]
 
 var block: RoutineBlock

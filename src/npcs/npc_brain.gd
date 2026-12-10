@@ -25,6 +25,10 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 @export var search_minutes: float = 30.0
 ## Game minutes at each patrol point.
 @export var patrol_pause_minutes: float = 10.0
+## Game minutes spent relighting a torch (LIGHT_TORCHES route).
+@export var light_torch_minutes: float = 3.0
+## How close a route point must be to a doused torch to relight it.
+@export var torch_reach: float = 3.0
 ## Real seconds without seeing the Saci before a chase turns into an investigation.
 @export var lose_sight_seconds: float = 3.0
 @export var catch_distance: float = 1.0
@@ -148,6 +152,10 @@ func go_to(marker: StringName, arrival_state: State, snap: bool = false) -> void
 			if child is Marker3D:
 				_patrol_points.append(child)
 		_patrol_index = _nearest_patrol_index() if snap else _patrol_index % maxi(_patrol_points.size(), 1)
+		if _is_lighting_torches(arrival_state):
+			var doused_index: int = _next_doused_point(-1)
+			if doused_index >= 0:
+				_patrol_index = doused_index
 	var destination: Node3D = get_target_node()
 	if snap or destination == null:
 		if destination != null and arrival_state != State.SLEEP:
@@ -195,6 +203,8 @@ func _enter_arrival_state() -> void:
 			_set_state(_arrival_state)
 			if destination != null:
 				npc.face_point(destination.global_position)
+			if _is_lighting_torches(state):
+				_relight_torch_near(npc.global_position)
 
 
 func _on_time_advanced(game_minutes: float) -> void:
@@ -205,7 +215,10 @@ func _on_time_advanced(game_minutes: float) -> void:
 		State.WORK:
 			if decision != null and decision.action == RoutineBlock.Action.CUT_WOOD and _arrived:
 				cut_hours += game_minutes / 60.0
-			if not _patrol_points.is_empty() and _state_minutes >= patrol_pause_minutes:
+			if _is_lighting_torches(state):
+				if _arrived and _state_minutes >= light_torch_minutes:
+					_next_torch()
+			elif not _patrol_points.is_empty() and _state_minutes >= patrol_pause_minutes:
 				_patrol_index = (_patrol_index + 1) % _patrol_points.size()
 				_set_state(State.WALK_TO)
 				_arrival_state = State.WORK
@@ -387,6 +400,57 @@ func _finish_block() -> void:
 		cut_wood_today = true
 		EventBus.wood_cut.emit(npc.npc_id, cut_hours)
 	cut_hours = 0.0
+
+
+func _is_lighting_torches(arrival_state: State) -> bool:
+	return arrival_state == State.WORK and decision != null \
+		and decision.action == RoutineBlock.Action.LIGHT_TORCHES and not _patrol_points.is_empty()
+
+
+## Index of the first route point after `after` that has a doused torch in reach; -1 if none.
+func _next_doused_point(after: int) -> int:
+	var torches: Array[Node3D] = WorldState.get_doused_torches()
+	var count: int = _patrol_points.size()
+	for step: int in count:
+		var index: int = (after + 1 + step) % count
+		var point: Vector3 = _patrol_points[index].global_position
+		for torch: Node3D in torches:
+			if _flat_distance(point, torch.global_position) <= torch_reach:
+				return index
+	return -1
+
+
+## Relights the nearest doused torch in reach of `point` (not while it rains). Returns it.
+func _relight_torch_near(point: Vector3) -> Node3D:
+	if WeatherManager.is_raining():
+		return null
+	var best: Node3D = null
+	var best_distance: float = torch_reach
+	for torch: Node3D in WorldState.get_doused_torches():
+		var distance: float = _flat_distance(point, torch.global_position)
+		if distance <= best_distance:
+			best = torch
+			best_distance = distance
+	if best != null:
+		best.call(&"relight")
+	return best
+
+
+## Walks to the next doused torch, or goes back to the routine when none are left.
+func _next_torch() -> void:
+	var index: int = _next_doused_point(_patrol_index)
+	if index < 0 or WeatherManager.is_raining():
+		replan()
+		return
+	_patrol_index = index
+	_set_state(State.WALK_TO)
+	_arrival_state = State.WORK
+	_arrived = false
+	npc.navigate_to(get_target_node().global_position)
+
+
+static func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 
 
 func _nearest_patrol_index() -> int:

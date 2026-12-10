@@ -37,6 +37,8 @@ ROLE_CAPITAL_GUARD,Guarda da Capital
 FOLK_SIGN_VANISHED_OBJECT,Dona Zulmira desconfia: coisas sumindo assim é coisa do Saci!
 FOLK_SIGN_NIGHT_WHISTLE,Dona Zulmira ouviu um assobio na noite... é o Saci rondando o vilarejo.
 HUD_CLOCK,Dia %d — %02d:%02d · %s
+HUD_CLOCK_WEATHER,%s · %s
+WEATHER_RAIN,Chuva
 HUD_FIREWOOD,Lenha: %d (%s)
 HUD_ALERT,Alerta: %s
 HUD_CARRYING,Carregando: %s

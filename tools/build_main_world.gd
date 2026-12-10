@@ -51,6 +51,7 @@ const DAY_NIGHT_CYCLE_SCRIPT: String = "res://src/world/day_night_cycle.gd"
 const SKY_SHADER: String = "res://assets/shaders/village_sky.gdshader"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
 const TORCH_SCRIPT: String = "res://src/world/torch.gd"
+const RAIN_EFFECT_SCRIPT: String = "res://src/world/rain_effect.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
 const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
 const DOOR_SCRIPT: String = "res://src/world/interactive_door.gd"
@@ -176,6 +177,9 @@ const TORCH_POST_SCENE: String = "res://assets/models/props/torch_post.glb"
 const TORCH_FLAME_HEIGHT: float = 2.3
 ## The tavern's two torch posts beside its front door, in tavern-local coordinates.
 const TAVERN_TORCHES: Array[Vector3] = [Vector3(-2, 0, -4.6), Vector3(2, 0, -4.6)]
+## TorchRoute points stand this far from their torch, towards the plaza (the guard's
+## relighting round, GDD §6.11).
+const TORCH_ROUTE_OFFSET: float = 1.2
 ## Village clutter: [prop name, world position, yaw degrees]. Static colliders on layer 1
 ## (baked into the navmesh); kept clear of roads, doors, routine spots and the patrol.
 const VILLAGE_PROPS: Array = [
@@ -378,6 +382,7 @@ func _build_world() -> Node3D:
 	_build_markers(world)
 	_build_village_props(world)
 	_build_torches(world)
+	_add(world, _new_node(RAIN_EFFECT_SCRIPT), "RainEffect", world)
 	var region: NavigationRegion3D = _add(world, NavigationRegion3D.new(), "Navigation")
 	region.navigation_mesh = _new_navmesh()
 	var camera: Camera3D = _add(world, Camera3D.new(), "OverviewCamera")
@@ -921,6 +926,14 @@ func _build_torches(world: Node3D) -> void:
 		_add(torches, post, "TorchPost%d" % i, world)
 		var torch: Node3D = _add(post, _new_node(TORCH_SCRIPT), "Torch", world)
 		torch.position = Vector3.UP * TORCH_FLAME_HEIGHT
+	# The guard's relighting round: one point beside each torch, west to east.
+	points.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
+	var route: Node3D = _add(world.get_node(^"RouteMarkers"), Node3D.new(), "TorchRoute", world)
+	var plaza: Vector3 = WORLD_MARKERS["PlazaMarker"]
+	for i: int in points.size():
+		var point: Marker3D = _add(route, Marker3D.new(), "TorchPoint%d" % i, world)
+		var toward: Vector3 = (plaza - points[i]) * Vector3(1, 0, 1)
+		point.position = points[i] + toward.normalized() * TORCH_ROUTE_OFFSET
 
 
 ## The guard post's oil lantern is part of its model: its light sits just outside the

@@ -3,8 +3,9 @@
 class_name RoutineBlock
 extends Resource
 
-enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD }
-enum Condition { NONE, FIREWOOD_LOW }
+## New values go at the end: routines store them as integers.
+enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD, LIGHT_TORCHES }
+enum Condition { NONE, FIREWOOD_LOW, TORCHES_DOUSED }
 
 @export_range(0.0, 24.0, 0.25) var start_hour: float = 0.0
 ## Node name of the destination (a building `<name>_spot_*` marker or a world marker).
@@ -24,5 +25,7 @@ func is_condition_met(world: Node) -> bool:
 	match condition:
 		Condition.FIREWOOD_LOW:
 			return world.call(&"needs_firewood")
+		Condition.TORCHES_DOUSED:
+			return world.call(&"needs_torch_relight")
 		_:
 			return true

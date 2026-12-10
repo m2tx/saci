@@ -118,6 +118,8 @@ func test_no_hard_coded_player_facing_strings() -> void:
 
 func test_text_helpers() -> void:
 	check_eq(UiText.clock_text(2, 7, 5, TimeManager.DayPhase.DAY), "Dia 2 — 07:05 · Dia", "clock text")
+	check_eq(UiText.clock_text(2, 7, 5, TimeManager.DayPhase.DAY, true), "Dia 2 — 07:05 · Dia · Chuva",
+		"clock text in the rain")
 	check_eq(UiText.phase_name(TimeManager.DayPhase.NIGHT), "Noite", "night")
 	check_eq(UiText.alert_name(WorldState.AlertLevel.CAPITAL_GUARDS), "Guardas da Capital", "alert 2")
 	check_eq(UiText.firewood_state_name(20), "baixo", "low firewood")

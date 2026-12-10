@@ -24,6 +24,8 @@ uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.45;
 uniform float cloud_speed = 0.004;
 uniform float cloud_scale = 1.6;
 uniform float star_density : hint_range(0.0, 1.0) = 0.08;
+// Stage 19: 0 clear, 1 raining. Greys the clouds and covers the sky with an overcast layer.
+uniform float rain : hint_range(0.0, 1.0) = 0.0;
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -180,5 +182,9 @@ void sky() {
 	col += moon_light;
 	col += sun_light * (1.0 - density * 0.9);
 	col = mix(col, cloud_col, density * 0.92);
-	COLOR = up < 0.0 ? ground : col;
+	// Overcast: a flat grey ceiling, slightly lighter towards the horizon, mottled by the clouds.
+	vec3 overcast = mix(vec3(0.02, 0.022, 0.03), vec3(0.42, 0.44, 0.47), twilight);
+	overcast *= mix(1.15, 0.8, smoothstep(0.0, 0.6, up)) * mix(1.0, 0.82, density);
+	col = mix(col, overcast, rain * 0.92);
+	COLOR = up < 0.0 ? mix(ground, ground * 0.6, rain) : col;
 }

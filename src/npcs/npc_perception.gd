@@ -55,7 +55,8 @@ func get_view_distance(sneaking: bool) -> float:
 	var distance: float = view_distance_for(TimeManager.phase, sneaking)
 	if WorldState.security_alert_level >= WorldState.AlertLevel.HEIGHTENED:
 		distance *= alert_factor
-	return distance
+	# Rain hides the Saci a little (GDD §6.11).
+	return distance * WeatherManager.get_view_factor()
 
 
 func view_distance_for(phase: int, sneaking: bool) -> float:

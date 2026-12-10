@@ -33,9 +33,12 @@ static func firewood_state_name(stock: int) -> String:
 	return translate(FIREWOOD_KEYS[FirewoodDepot.state_for_stock(stock)])
 
 
-## "Dia 2 — 07:30" plus the phase name.
-static func clock_text(day: int, hour: int, minute: int, phase: int) -> String:
-	return translate("HUD_CLOCK") % [day, hour, minute, phase_name(phase)]
+## "Dia 2 — 07:30" plus the phase name, and "Chuva" while it rains.
+static func clock_text(day: int, hour: int, minute: int, phase: int, raining: bool = false) -> String:
+	var text: String = translate("HUD_CLOCK") % [day, hour, minute, phase_name(phase)]
+	if raining:
+		text = translate("HUD_CLOCK_WEATHER") % [text, translate("WEATHER_RAIN")]
+	return text
 
 
 static func item_data(item_id: StringName) -> ItemData:

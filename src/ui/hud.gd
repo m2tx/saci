@@ -50,7 +50,7 @@ func get_player() -> SaciController:
 ## Updates every text from TimeManager, WorldState and the Saci.
 func refresh() -> void:
 	clock_label.text = UiText.clock_text(TimeManager.get_day(), TimeManager.get_hour(),
-		TimeManager.get_minute(), TimeManager.phase)
+		TimeManager.get_minute(), TimeManager.phase, WeatherManager.is_raining())
 	var stock: int = WorldState.firewood_stock
 	firewood_label.text = tr("HUD_FIREWOOD") % [stock, UiText.firewood_state_name(stock)]
 	firewood_bar.value = stock

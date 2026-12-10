@@ -75,7 +75,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Seu Bento (Lenhador)** | Casa & Barraco do Lenhador | Extração de madeira | Checa o **estoque de lenha**; se baixo, vai à mata com o machado. | Deita cedo após dias de corte (**sono profundo na madrugada**); deita tarde em dias ociosos. | Alvo crítico para proteger a mata da caverna (roubo de machado ou privação de sono). |
 | **Seu Joaquim (Vendedor de Frutas)** | Quitanda / Banca na Praça | Loja de frutas e mantimentos | Abre a quitanda/banca cedo; itens expostos sob vigilância constante até o fim da tarde. | Deita cedo (\~20h); atinge **sono profundo rápido**. | Alvo de travessuras leves, distrações e testes de furto diurno. |
-| **Vigia Tiago (Guarda Local)** | Guarita | Vigilância e escuta | Ronda o vilarejo de dia; cochila brevemente à tarde. | Turno noturno na **guarita** até madrugada; ouve portas próximas e entra em **alerta**. | Define zonas de alto risco sonoro; só dorme tarde (sono leve até amanhecer). |
+| **Vigia Tiago (Guarda Local)** | Guarita | Vigilância e escuta | Ronda o vilarejo de dia; cochila brevemente à tarde. No fim da tarde, se a chuva apagou as tochas, reacende-as uma a uma. | Turno noturno na **guarita** até madrugada; ouve portas próximas e entra em **alerta**. | Define zonas de alto risco sonoro; só dorme tarde (sono leve até amanhecer). |
 | **Dona Clara (Padeira)** | Padaria (Loja + Forno) | Produção de pães / consumo de lenha | Acorda antes do amanhecer (4h–5h), abre a padaria e consome **estoque de lenha**. | Deita muito cedo (\~19h); **sono profundo no meio da noite**. | Acelera a queda do estoque de lenha, pressionando o lenhador. |
 | **Mestre Otto (Ferreiro)** | Ferraria / Oficina (Loja de Consertos) | Forja e manutenção | Trabalha na oficina (barulho de bigorna mascara sons próximos de dia). | Deita tarde (\~23h); **sono leve até o fim da madrugada**. | Pode repor ferramentas roubadas (como o machado do lenhador). |
 | **Dona Zulmira (Benzedeira)** | Casa & Espaço de Ervas | Ervas, chás e observação | Fica na borda da mata colhendo ervas e atendendo relatos. | **Sono muito leve e irregular**. | Atende moradores com insônia e percebe sinais folclóricos dos sumiços. |
@@ -140,6 +140,9 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 ### 6.11. Ruas, Tochas e Objetos do Vilarejo
 
 * **Sem energia elétrica:** a iluminação das ruas vem de **tochas de fogo** em postes de madeira (rua principal, praça, estrada do sítio e entrada da taverna). Elas queimam ao entardecer e à noite e se apagam de dia; a guarita mantém um lampião a óleo.
+* **Clima — chuva rara:** a cada dia há uma chance mínima (~8 %) de uma pancada de chuva de 2 a 5 horas. Com chuva o céu fecha, a luz fica cinzenta e a neblina aumenta.
+  * A chuva **apaga as tochas expostas** (mesmo de dia). Elas continuam apagadas — inclusive na noite seguinte — até o **Vigia Tiago** reacendê-las no fim da tarde (17h) de um dia sem chuva; se ainda chover nessa hora, ele faz a ronda normal e tenta de novo no dia seguinte.
+  * **Vantagem furtiva leve:** enquanto chove, os ruídos do Saci são mascarados (−0,15 de intensidade percebida) e os NPCs enxergam 20 % menos longe. As noites sem tochas depois da chuva também são mais escuras.
 * **Objetos de cenário:** barris, caixotes, sacas, fardos de feno, cocho d'água e carroças espalhados perto da taverna, quitanda, padaria/ferraria, lenhador e sítio. São obstáculos sólidos (bloqueiam o Saci e os NPCs) e servem de cobertura visual, sem ocupar portas nem pontos de rotina.
 
 ---
@@ -216,6 +219,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
 #### A. Barramento de Eventos & Estado Global (`Autoloads`)
 
 * **`TimeManager`:** Controla o relógio contínuo do jogo (ex.: `1 minuto real = 1 hora in-game`, configurável). Emite sinais `hour_changed(hour: int)` e `day_phase_changed(phase: DayPhase)` (`DAWN`, `DAY`, `DUSK`, `NIGHT`).
+* **`WeatherManager`:** Clima (`CLEAR`, `RAIN`): sorteia a chuva rara de cada dia e emite `weather_changed(weather)` (ver §6.11).
 * **`WorldState`:** Armazena o estado persistente do mundo:
   * `firewood_stock: int` (0 a 100; gatilho de corte do lenhador quando `< 40`).
   * `forest_edge_progress: float` (0.0 a 1.0; quanto mais próximo de 1.0, mais exposta fica a caverna).

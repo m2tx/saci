@@ -1,6 +1,6 @@
 ## A fire torch (GDD §6.11): the village has no electricity, so its posts burn torches.
-## Lit at dusk and night, out by day. Rain douses exposed torches (Stage 19); a doused
-## torch stays dark, even at the next dusk, until someone relights it.
+## Lit at dusk and night, out by day. Rain douses exposed torches; a doused torch stays
+## dark, even at the next dusk, until the guard relights it (NPCBrain, LIGHT_TORCHES).
 ## The origin is the flame's base (the bowl of a torch_post). The light, the flame
 ## particles and the ember core are built at runtime.
 class_name Torch
@@ -36,7 +36,10 @@ func _ready() -> void:
 	_build()
 	_unshadow_post()
 	TimeManager.day_phase_changed.connect(update_for_phase)
+	WeatherManager.weather_changed.connect(_on_weather_changed)
 	update_for_phase(TimeManager.phase)
+	if WeatherManager.is_raining():
+		_on_weather_changed(WeatherManager.weather)
 
 
 ## Night-time state from the day phase: burning at dusk and night unless doused.
@@ -62,6 +65,12 @@ func relight() -> bool:
 	_refresh()
 	doused_changed.emit(false)
 	return true
+
+
+## Rain puts out exposed torches, by day too: they stay dark until relit.
+func _on_weather_changed(weather: int) -> void:
+	if exposed and weather == WeatherManager.Weather.RAIN:
+		douse()
 
 
 func _refresh() -> void:

@@ -1,7 +1,8 @@
 ## Sound propagation (GDD §4.1, §8.4 C). Autoload `SoundSystem`.
 ## Listens to EventBus.noise_emitted and notifies every node in the `sound_listeners`
 ## group with a NoiseEvent: perceived = intensity × (1 − distance / radius) − masking.
-## Masking comes from active ContinuousNoiseEmitters covering the origin or the listener.
+## Masking comes from active ContinuousNoiseEmitters covering the origin or the listener,
+## and from rain (WeatherManager, GDD §6.11), whichever is stronger.
 ## Listeners implement `hear_noise(noise: NoiseEvent)` and are called for every noise
 ## (even with perceived = 0), so listeners with their own reach (GuardHearingZone) can
 ## decide for themselves.
@@ -47,9 +48,10 @@ static func attenuate(intensity: float, distance: float, radius: float) -> float
 	return intensity * (1.0 - distance / radius)
 
 
-## Strongest masking among active emitters whose radius covers the origin or the listener.
+## Strongest masking among the rain and active emitters whose radius covers the origin or
+## the listener.
 static func masking_at(origin: Vector3, listener_position: Vector3, emitters: Array[Node]) -> float:
-	var best: float = 0.0
+	var best: float = WeatherManager.get_noise_masking()
 	for node: Node in emitters:
 		var emitter: ContinuousNoiseEmitter = node as ContinuousNoiseEmitter
 		if emitter != null and emitter.active:
