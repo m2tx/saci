@@ -52,6 +52,7 @@ const SKY_SHADER: String = "res://assets/shaders/village_sky.gdshader"
 const NIGHT_LIGHT_SCRIPT: String = "res://src/world/night_light.gd"
 const TORCH_SCRIPT: String = "res://src/world/torch.gd"
 const RAIN_EFFECT_SCRIPT: String = "res://src/world/rain_effect.gd"
+const VILLAGE_CLEARING_SCRIPT: String = "res://src/world/village_clearing.gd"
 const FOREST_EDGE_SCRIPT: String = "res://src/world/forest_edge.gd"
 const WINDOW_AREA_SCRIPT: String = "res://src/world/window_area.gd"
 const DOOR_SCRIPT: String = "res://src/world/interactive_door.gd"
@@ -380,6 +381,8 @@ func _build_world() -> Node3D:
 	_build_world_boundary(world)
 	_build_mountains(world, rng)
 	_build_markers(world)
+	var clearing: Node3D = _add(world, _new_node(VILLAGE_CLEARING_SCRIPT), "VillageClearing", world)
+	clearing.set(&"polygon", _clearing)
 	_build_village_props(world)
 	_build_torches(world)
 	_add(world, _new_node(RAIN_EFFECT_SCRIPT), "RainEffect", world)

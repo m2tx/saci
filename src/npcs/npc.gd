@@ -19,6 +19,9 @@ const LYING_CENTER_OFFSET: float = 0.8
 @export var walk_speed: float = 2.2
 @export var run_speed: float = 3.8
 @export var turn_speed: float = 10.0
+## Speed multipliers among the trees (GDD §4 "fuga pela mata"): a chaser falls behind the Saci.
+@export var forest_run_factor: float = 0.6
+@export var forest_walk_factor: float = 0.8
 ## Moving this long without covering `stuck_distance` warps to the next path point;
 ## after MAX_STUCK_WARPS the move counts as arrived.
 @export var stuck_seconds: float = 4.0
@@ -40,6 +43,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _stuck_timer: float = 0.0
 var _stuck_origin: Vector3 = Vector3.ZERO
 var _stuck_warps: int = 0
+var _clearing: VillageClearing
 
 
 func _ready() -> void:
@@ -69,12 +73,31 @@ func _physics_process(delta: float) -> void:
 			var to_next: Vector3 = next_point - global_position
 			to_next.y = 0.0
 			if to_next.length_squared() > 0.0001:
-				horizontal = to_next.normalized() * (run_speed if running else walk_speed)
+				horizontal = to_next.normalized() * get_move_speed()
 				face_direction(to_next, delta)
 			_update_stuck(delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	move_and_slide()
+
+
+## Current ground speed: walk or run, slower in the forest.
+func get_move_speed() -> float:
+	var speed: float = run_speed if running else walk_speed
+	if is_in_forest():
+		speed *= forest_run_factor if running else forest_walk_factor
+	return speed
+
+
+func get_clearing() -> VillageClearing:
+	if not is_instance_valid(_clearing):
+		_clearing = VillageClearing.find(self)
+	return _clearing
+
+
+func is_in_forest() -> bool:
+	var clearing: VillageClearing = get_clearing()
+	return clearing != null and clearing.is_in_forest(global_position)
 
 
 ## True once the map has synced a region: before that, closest-point queries return

@@ -67,6 +67,12 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 * Itens possuem **níveis distintos de relevância** para o vilarejo (ex.: frutas/objetos pessoais vs. ferramentas essenciais/itens comunitários).
 * O sumiço de itens relevantes pode acionar o envio de **Guardas da Capital**, reforçando a vigilância e aumentando a dificuldade no vilarejo por um período temporário.
 
+### 4.4. Fuga pela Mata
+
+* **A mata é o refúgio do Saci:** entre as árvores os moradores andam e correm mais devagar (correndo, ~60 % da velocidade; andando, ~80 %), então quem foge para dentro da mata ganha distância.
+* **À noite eles não entram na mata:** um morador que persegue o Saci ou ouve um barulho dentro da mata à noite para na borda, fica olhando para as árvores por um tempo e volta à rotina. Os guardas (Vigia Tiago e Guardas da Capital) entram só alguns metros antes de desistir.
+* **Indicador de perseguição:** a roda de barulho do HUD fica âmbar enquanto alguém procura o Saci onde o viu por último e vermelha pulsante enquanto alguém o persegue.
+
 ---
 
 ## 5. Elenco, Lojas e Rotinas

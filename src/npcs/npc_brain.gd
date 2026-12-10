@@ -5,7 +5,8 @@
 ## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
 ## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
 ## (walks to the noise), CHASE (saw the Saci). When an interruption ends, the current
-## block is planned again.
+## block is planned again. At night villagers will not follow the Saci or a noise into the
+## forest beyond their profile's `night_forest_reach`: they stop at its edge and look.
 class_name NPCBrain
 extends Node
 
@@ -271,6 +272,8 @@ func resume_routine() -> void:
 func investigate(point: Vector3) -> void:
 	_leave_bed()
 	_searching_for_player = false
+	if forest_forbids(point):
+		point = npc.get_clearing().edge_point_towards(point)
 	investigate_point = point
 	_has_investigate_point = true
 	_arrived = false
@@ -291,8 +294,23 @@ func chase(player: Node3D) -> void:
 # --- senses -------------------------------------------------------------------------
 
 
+## True when `point` lies deeper in the forest than this NPC dares to go now (night only).
+func forest_forbids(point: Vector3) -> bool:
+	if not TimeManager.is_night():
+		return false
+	var clearing: VillageClearing = npc.get_clearing()
+	if clearing == null:
+		return false
+	var reach: float = npc.profile.night_forest_reach if npc.profile != null else 0.0
+	return clearing.forest_depth(point) > reach
+
+
 func _on_player_seen(player: Node3D) -> void:
 	if _catch_cooldown > 0.0 or npc.sleep.asleep:
+		return
+	if state != State.CHASE and forest_forbids(player.global_position):
+		# Seen among the trees at night: not worth following in there.
+		npc.face_point(player.global_position)
 		return
 	chase(player)
 
@@ -301,6 +319,11 @@ func _update_chase(delta: float) -> void:
 	var player: Node3D = get_tree().get_first_node_in_group(NpcPerception.PLAYER_GROUP) as Node3D
 	if player == null:
 		resume_routine()
+		return
+	if forest_forbids(player.global_position):
+		# Fled into the forest at night: give up at the edge and look into the trees.
+		investigate(player.global_position)
+		_searching_for_player = true
 		return
 	if npc.perception.seeing_player:
 		_lost_sight_time = 0.0

@@ -10,6 +10,7 @@ display_name_key = "NPC_CAPITAL_GUARD"
 role_key = "ROLE_CAPITAL_GUARD"
 home_building = &"guard_post"
 routine = ExtResource("1_routine")
+night_forest_reach = 8.0
 color = Color(0.55, 0.08, 0.1, 1)
 body = &"male"
 skin_color = Color(0.74, 0.54, 0.4, 1)

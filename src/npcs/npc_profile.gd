@@ -13,6 +13,9 @@ extends Resource
 @export_range(0.25, 24.0, 0.25) var time_to_deep_sleep_hours: float = 3.0
 ## Base multiplier of sleep depth; Stage 5/6 raise it after tiring days.
 @export_range(0.1, 3.0, 0.05) var tiredness_factor: float = 1.0
+## At night, how far (m) into the forest this NPC follows the Saci or a noise before
+## turning back to the edge (GDD §4 "fuga pela mata"): 0 for villagers, a few metres for guards.
+@export_range(0.0, 50.0, 0.5) var night_forest_reach: float = 0.0
 ## Look (Stage 14, NpcAppearance). `color` is the shirt: each villager's own colour.
 @export var color: Color = Color.WHITE
 ## Base model: &"male", &"male_stout", &"female" or &"female_stout" (NpcAppearance.BODY_SCENES).
