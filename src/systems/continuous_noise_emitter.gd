@@ -35,6 +35,7 @@ func _ready() -> void:
 	if not required_item_id.is_empty():
 		EventBus.item_stolen.connect(func(_id: StringName) -> void: refresh())
 		EventBus.item_replaced.connect(func(_id: StringName) -> void: refresh())
+		EventBus.item_returned.connect(func(_id: StringName, _by: StringName, _owner: StringName) -> void: refresh())
 	refresh()
 
 

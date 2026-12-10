@@ -5,6 +5,7 @@ extends Node
 
 signal item_picked_up(item: ItemData)
 signal item_deposited(item: ItemData)
+signal item_dropped(item: ItemData)
 
 ## Where the carried item's model is attached (a Marker3D on the Saci).
 @export var anchor: Node3D
@@ -36,7 +37,9 @@ func pick_up(item: ItemData, visual: Node3D = null) -> bool:
 			anchor.add_child(visual)
 			visual.transform = Transform3D.IDENTITY
 	held_visual = visual
-	EventBus.item_stolen.emit(item.id)
+	# Taking back an item it hid earlier is not a new theft.
+	if not WorldState.is_item_missing(item.id):
+		EventBus.item_stolen.emit(item.id)
 	item_picked_up.emit(item)
 	return true
 
@@ -47,6 +50,14 @@ func deposit() -> ItemData:
 	if item != null:
 		WorldState.deposit_item(item.id)
 		item_deposited.emit(item)
+	return item
+
+
+## Lets go of the held item (the Saci hides it where it stands); the caller places it.
+func drop() -> ItemData:
+	var item: ItemData = _release()
+	if item != null:
+		item_dropped.emit(item)
 	return item
 
 

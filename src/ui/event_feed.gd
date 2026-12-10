@@ -24,6 +24,8 @@ func _ready() -> void:
 		push(tr("MSG_ITEM_STASHED") % UiText.item_name(item_id)))
 	EventBus.item_replaced.connect(func(item_id: StringName) -> void:
 		push(tr("MSG_ITEM_REPLACED") % UiText.item_name(item_id)))
+	EventBus.item_returned.connect(func(item_id: StringName, by_npc_id: StringName, owner_id: StringName) -> void:
+		push(returned_message(item_id, by_npc_id, owner_id)))
 	EventBus.rumor_spread.connect(func(item_id: StringName, npc_id: StringName) -> void:
 		push(tr("MSG_RUMOR") % [UiText.npc_name(npc_id, self), UiText.item_name(item_id)]))
 	EventBus.folk_sign_noticed.connect(func(_npc_id: StringName, sign: StringName) -> void:
@@ -74,6 +76,14 @@ func push(text: String) -> void:
 	add_child(label)
 	messages.append(text)
 	message_shown.emit(text)
+
+
+## "Vigia Tiago achou e devolveu a Joselino: vara de pesca." / "Joselino achou de volta: vara de pesca."
+func returned_message(item_id: StringName, by_npc_id: StringName, owner_id: StringName) -> String:
+	var item: String = UiText.item_name_in_sentence(item_id)
+	if by_npc_id == owner_id:
+		return tr("MSG_ITEM_FOUND") % [UiText.npc_name(owner_id, self), item]
+	return tr("MSG_ITEM_RETURNED") % [UiText.npc_name(by_npc_id, self), UiText.npc_name(owner_id, self), item]
 
 
 func missing_message(item_id: StringName) -> String:

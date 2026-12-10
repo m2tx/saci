@@ -23,6 +23,9 @@ func _ready() -> void:
 	EventBus.replacement_requested.connect(request)
 	EventBus.item_missing_noticed.connect(_on_item_missing_noticed)
 	TimeManager.time_advanced.connect(_on_time_advanced)
+	# A hidden tool handed back needs no new one.
+	EventBus.item_returned.connect(func(item_id: StringName, _by: StringName, _owner: StringName) -> void:
+		pending.erase(item_id))
 
 
 func request(item_id: StringName, _npc_id: StringName = &"") -> bool:

@@ -53,6 +53,11 @@ signal replacement_requested(item_id: StringName, npc_id: StringName)
 @warning_ignore("unused_signal")
 signal item_replaced(item_id: StringName)
 
+## Someone took a hidden (dropped) item back to its owner: a guard (`by_npc_id`) who
+## found it, or the owner itself (`by_npc_id == owner_id`). The game respawns it at its anchor.
+@warning_ignore("unused_signal")
+signal item_returned(item_id: StringName, by_npc_id: StringName, owner_id: StringName)
+
 ## The lumberjack finished a woodcutting block at the forest (Stage 7 applies the economy).
 @warning_ignore("unused_signal")
 signal wood_cut(npc_id: StringName, hours: float)

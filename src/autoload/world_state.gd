@@ -141,6 +141,14 @@ func is_item_missing(item_id: StringName) -> bool:
 	return item_id in missing_items
 
 
+## A hidden item was found and handed back to its owner (GDD §4.3).
+func return_item(item_id: StringName, by_npc_id: StringName, owner_id: StringName) -> void:
+	if item_id not in missing_items:
+		return
+	missing_items.erase(item_id)
+	EventBus.item_returned.emit(item_id, by_npc_id, owner_id)
+
+
 ## A replacement exists again (e.g. Mestre Otto forged a new axe). stolen_items keeps
 ## the record of what was stashed.
 func restore_item(item_id: StringName) -> void:

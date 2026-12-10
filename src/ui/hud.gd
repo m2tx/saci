@@ -57,6 +57,8 @@ func refresh() -> void:
 	var saci: SaciController = get_player()
 	var held: ItemData = saci.carry.held_item if saci != null and saci.carry != null else null
 	carry_label.text = tr("HUD_CARRYING") % tr(held.display_name_key) if held != null else tr("HUD_HANDS_EMPTY")
+	if held != null:
+		carry_label.text += "   " + tr("HUD_DROP_HINT") % UiText.action_key_label(&"drop_item")
 	stance_label.text = tr("HUD_SNEAKING") if saci != null and saci.is_sneaking() else ""
 	var target: Interactable = saci.get_interaction_target() if saci != null and saci.is_inside_tree() else null
 	prompt_label.text = UiText.prompt_text(target) if target != null else ""

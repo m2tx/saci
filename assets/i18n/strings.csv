@@ -47,6 +47,7 @@ WEATHER_RAIN,Chuva
 HUD_ALERT,Alerta: %s
 HUD_CARRYING,Carregando: %s
 HUD_HANDS_EMPTY,Mãos vazias
+HUD_DROP_HINT,[%s] Largar aqui
 HUD_SNEAKING,Furtivo
 HUD_PROMPT,[%s] %s
 HUD_HINTS,[%s] Assobiar   [%s] Jogar pedra   [%s] Andar furtivo   [%s] Trocar câmera
@@ -66,6 +67,8 @@ MSG_MISSING_CACHACA_JUG,A moringa de cachaça do Zé da Noite sumiu!
 MSG_MISSING_ERRAND_BASKET,A cesta de recados da Bia sumiu!
 MSG_ITEM_STASHED,Escondido na caverna: %s.
 MSG_ITEM_REPLACED,Mestre Otto fez uma reposição: %s.
+MSG_ITEM_RETURNED,%s achou e devolveu a %s: %s.
+MSG_ITEM_FOUND,%s achou de volta: %s.
 MSG_RUMOR,%s anda espalhando pela vila: “%s sumiu!”
 MSG_GUARDS_ARRIVED,Guardas da Capital chegaram ao vilarejo!
 MSG_GUARDS_LEFT,Os Guardas da Capital voltaram para a Capital.

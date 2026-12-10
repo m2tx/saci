@@ -38,6 +38,8 @@ const WHISTLE_SOUNDS: Array[String] = [
 @export var whistle_duration: float = 0.3
 ## Seconds the throw gesture shows (movement is not locked).
 @export var throw_duration: float = 0.4
+## How far ahead (m) a dropped item lands.
+@export var drop_distance: float = 0.5
 ## Movement is locked this long after an interaction.
 @export var interact_duration: float = 0.4
 @export var spawn_marker: StringName = &"SaciSpawn"
@@ -97,6 +99,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_interact()
 	elif event.is_action_pressed(&"whistle"):
 		whistle()
+	elif event.is_action_pressed(&"drop_item"):
+		drop_item()
 	elif event.is_action_pressed(&"toggle_camera"):
 		camera_rig.toggle_mode()
 
@@ -190,6 +194,36 @@ func whistle() -> bool:
 		whistle_voice.play()
 	_update_state(_sneaking)
 	return true
+
+
+## Hides the carried item on the ground just in front (GDD §4.3): it stays missing, and
+## guards or its owner who see it take it back. False with empty hands.
+func drop_item() -> bool:
+	if carry == null or not carry.is_carrying():
+		return false
+	var forward: Vector3 = Basis(Vector3.UP, visual.rotation.y) * Vector3.FORWARD
+	var point: Vector3 = _floor_below(global_position + forward * drop_distance)
+	var item: ItemData = carry.drop()
+	var spawner: ItemSpawner = get_tree().get_first_node_in_group(ItemSpawner.GROUP) as ItemSpawner
+	if spawner != null:
+		spawner.spawn_dropped(item, point, visual.rotation.y)
+	else:
+		var stealable: StealableItem = StealableItem.new()
+		stealable.item = item
+		stealable.dropped = true
+		get_parent().add_child(stealable)
+		stealable.global_position = point
+	_interact_timer = maxf(_interact_timer, interact_duration)
+	_update_state(_sneaking)
+	return true
+
+
+## Ground (layer 1) under `point`, or the Saci's own height when there is none close.
+func _floor_below(point: Vector3) -> Vector3:
+	var from: Vector3 = Vector3(point.x, global_position.y + 1.0, point.z)
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0, 1)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.position if not hit.is_empty() else Vector3(point.x, global_position.y, point.z)
 
 
 func _create_whistle_voice() -> void:

@@ -4,13 +4,14 @@
 ## Routine states: WALK_TO (heading to the block's marker), then SLEEP / WORK / IDLE /
 ## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
 ## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
-## (walks to the noise), CHASE (saw the Saci). When an interruption ends, the current
+## (walks to the noise), CHASE (saw the Saci), RETURN_ITEM (takes an item the Saci hid back
+## to its owner: guards for anyone's, villagers their own). When an interruption ends, the current
 ## block is planned again. At night villagers will not follow the Saci or a noise into the
 ## forest beyond their profile's `night_forest_reach`: they stop at its edge and look.
 class_name NPCBrain
 extends Node
 
-enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE }
+enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE, RETURN_ITEM }
 ## How hard this NPC is after the Saci (HUD noise ring): chasing it in sight, or searching
 ## where it was last seen after losing it.
 enum Pursuit { NONE, SEARCHING, CHASING }
@@ -46,6 +47,12 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 ## stone, GDD §4.5): it looks around for `investigate_minutes`, then resumes the routine.
 @export var distraction_sounds: Array[StringName] = [&"stone_impact"]
 @export var lose_sight_seconds: float = 3.0
+## Close enough (m) to hand an item back to its owner.
+@export var hand_over_distance: float = 1.8
+## Real seconds between re-aiming at the (moving) owner while carrying an item back.
+@export var return_retarget_seconds: float = 1.0
+## Game minutes after which a return that got stuck counts as done.
+@export var return_timeout_minutes: float = 120.0
 @export var catch_distance: float = 1.0
 ## Real seconds the Saci is ignored after being caught (lets it run away).
 @export var catch_cooldown_seconds: float = 5.0
@@ -91,6 +98,12 @@ var _noticed_missing: Array[StringName] = []
 var _cut_target: Node3D
 ## Required item taken from its rack for this block (put back when the block ends).
 var _held_item: StringName = &""
+## RETURN_ITEM: the hidden item walked to, then the item carried and its owner.
+var _return_target: StealableItem
+var _carried_item: ItemData
+var _return_owner: Npc
+var _return_retarget: float = 0.0
+var _return_minutes: float = 0.0
 var _chop_minutes: float = 0.0
 
 
@@ -104,6 +117,8 @@ func setup(owner_npc: Npc) -> void:
 	npc.sleep.rest_evaluated.connect(_on_rest_evaluated)
 	npc.perception.player_seen.connect(_on_player_seen)
 	npc.perception.noise_heard.connect(_on_noise_heard)
+	npc.perception.item_spotted.connect(_on_item_spotted)
+	npc.perception.item_filter = cares_about
 	if responds_to_guard_alerts:
 		EventBus.guard_alerted.connect(_on_guard_alerted)
 	EventBus.item_replaced.connect(func(item_id: StringName) -> void: _noticed_missing.erase(item_id))
@@ -120,6 +135,8 @@ func _physics_process(delta: float) -> void:
 	_catch_cooldown = maxf(_catch_cooldown - delta, 0.0)
 	if state == State.CHASE:
 		_update_chase(delta)
+	elif state == State.RETURN_ITEM:
+		_update_return(delta)
 	if responds_to_guard_alerts:
 		for zone: Node in get_tree().get_nodes_in_group(GuardHearingZone.GROUP):
 			(zone as GuardHearingZone).enabled = not npc.sleep.asleep
@@ -227,6 +244,8 @@ func _on_arrived() -> void:
 			_enter_arrival_state()
 		State.INVESTIGATE:
 			_state_minutes = 0.0
+		State.RETURN_ITEM:
+			_on_return_arrived()
 
 
 func _enter_arrival_state() -> void:
@@ -293,6 +312,14 @@ func _on_time_advanced(game_minutes: float) -> void:
 				_update_player_search(game_minutes)
 			elif _arrived and _state_minutes >= investigate_minutes:
 				resume_routine()
+		State.RETURN_ITEM:
+			_return_minutes += game_minutes
+			if _return_minutes >= return_timeout_minutes:
+				if _carried_item != null:
+					_hand_over()
+				else:
+					_abandon_return()
+					resume_routine()
 	if is_in_routine() and _routine_changed():
 		replan()
 
@@ -303,6 +330,7 @@ func _routine_changed() -> bool:
 
 
 func resume_routine() -> void:
+	_abandon_return()
 	_has_investigate_point = false
 	_searching_for_player = false
 	_search_minutes = 0.0
@@ -366,6 +394,7 @@ func _walk_to_investigate(point: Vector3) -> void:
 
 func chase(player: Node3D) -> void:
 	_leave_bed()
+	_drop_carried()
 	_lost_sight_time = 0.0
 	if state != State.CHASE:
 		_set_state(State.CHASE)
@@ -453,7 +482,7 @@ func _update_chase(delta: float) -> void:
 
 
 func _on_noise_heard(noise: NoiseEvent) -> void:
-	if state == State.CHASE or state == State.SLEEP:
+	if state == State.CHASE or state == State.SLEEP or state == State.RETURN_ITEM:
 		return
 	if noise.source_type in distraction_sounds and not (state == State.INVESTIGATE and _searching_for_player):
 		investigate(noise.origin)
@@ -462,7 +491,7 @@ func _on_noise_heard(noise: NoiseEvent) -> void:
 
 
 func _on_guard_alerted(origin: Vector3, _source_type: StringName) -> void:
-	if npc.sleep.asleep or state == State.CHASE:
+	if npc.sleep.asleep or state == State.CHASE or state == State.RETURN_ITEM:
 		return
 	investigate(origin)
 
@@ -484,6 +513,121 @@ func _alert_at(origin: Vector3) -> void:
 	npc.face_point(origin)
 	_state_minutes = 0.0
 	_set_state(State.ALERT)
+
+
+# --- hidden items (GDD §4.3) ----------------------------------------------------------
+
+
+## Dropped items this NPC takes back: guards any, villagers only their own.
+func cares_about(stealable: StealableItem) -> bool:
+	if stealable == null or stealable.item == null or not stealable.is_free_for(npc):
+		return false
+	return is_guard() or stealable.item.owner_npc_id == npc.npc_id
+
+
+func is_returning_item() -> bool:
+	return state == State.RETURN_ITEM
+
+
+## The item being carried back (null while still walking to it).
+func get_carried_item() -> ItemData:
+	return _carried_item
+
+
+func _on_item_spotted(stealable: StealableItem) -> void:
+	if state in [State.CHASE, State.SLEEP, State.RETURN_ITEM] or npc.sleep.asleep:
+		return
+	if not cares_about(stealable) or forest_forbids(stealable.global_position):
+		return
+	fetch_item(stealable)
+
+
+## Walks to a hidden item to take it back (RETURN_ITEM).
+func fetch_item(stealable: StealableItem) -> void:
+	_leave_bed()
+	_finish_block()
+	_has_investigate_point = false
+	_searching_for_player = false
+	stealable.claimed_by = npc
+	_return_target = stealable
+	_carried_item = null
+	_return_owner = null
+	_return_minutes = 0.0
+	_set_state(State.RETURN_ITEM)
+	_arrived = false
+	npc.navigate_to(stealable.global_position)
+
+
+func _on_return_arrived() -> void:
+	if _carried_item != null:
+		return  # _update_return hands it over when the owner is close
+	if not is_instance_valid(_return_target) or _return_target.is_queued_for_deletion():
+		# The Saci took it again first.
+		_return_target = null
+		resume_routine()
+		return
+	_carried_item = _return_target.item
+	_return_target.queue_free()
+	_return_target = null
+	npc.appearance.hold_item(_carried_item)
+	_return_owner = find_npc(_carried_item.owner_npc_id)
+	if _return_owner == null or _return_owner == npc:
+		_hand_over()
+		return
+	_return_retarget = 0.0
+	_update_return(0.0)
+
+
+func _update_return(delta: float) -> void:
+	if _carried_item == null or not is_instance_valid(_return_owner):
+		return
+	if _flat_distance(npc.global_position, _return_owner.global_position) <= hand_over_distance:
+		_hand_over()
+		return
+	_return_retarget -= delta
+	if _return_retarget <= 0.0:
+		_return_retarget = return_retarget_seconds
+		npc.navigate_to(_return_owner.global_position)
+
+
+## Gives the carried item back: it is no longer missing and reappears at its place.
+func _hand_over() -> void:
+	var item: ItemData = _carried_item
+	var owner_id: StringName = item.owner_npc_id
+	_carried_item = null
+	_return_owner = null
+	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
+	WorldState.return_item(item.id, npc.npc_id, owner_id)
+	resume_routine()
+
+
+func _abandon_return() -> void:
+	if is_instance_valid(_return_target) and _return_target.claimed_by == npc:
+		_return_target.claimed_by = null
+	_return_target = null
+
+
+## Interrupted while carrying an item back (the Saci shows up): it falls where it is.
+func _drop_carried() -> void:
+	_abandon_return()
+	if _carried_item == null:
+		return
+	var item: ItemData = _carried_item
+	_carried_item = null
+	_return_owner = null
+	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
+	var spawner: ItemSpawner = _item_spawner()
+	if spawner != null:
+		spawner.spawn_dropped(item, npc.floor_point(npc.global_position + npc.get_facing() * 0.4))
+
+
+## The live NPC with `npc_id`, or null.
+func find_npc(npc_id: StringName) -> Npc:
+	for node: Node in get_tree().get_nodes_in_group(Npc.GROUP):
+		var other: Npc = node as Npc
+		if other != null and other.npc_id == npc_id:
+			return other
+	return null
 
 
 func _on_woke_up(_cause: StringName) -> void:
@@ -563,6 +707,7 @@ func _finish_block() -> void:
 		var spawner: ItemSpawner = _item_spawner()
 		if spawner != null:
 			spawner.set_held_by_owner(_held_item, false)
+		npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
 		_held_item = &""
 
 
@@ -584,6 +729,7 @@ func _take_item(item_id: StringName) -> void:
 	var spawner: ItemSpawner = _item_spawner()
 	if spawner != null and spawner.set_held_by_owner(item_id, true):
 		_held_item = item_id
+		npc.appearance.hold_item(ItemData.load_by_id(item_id))
 
 
 func _item_spawner() -> ItemSpawner:

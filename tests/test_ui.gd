@@ -268,7 +268,7 @@ func test_game_scene_hud_and_debug_overlay() -> void:
 	check_eq(hud.prompt_label.text, "[E] Pegar machado do lenhador", "pick-up prompt")
 	check(saci.try_interact(), "picks the axe up")
 	hud.refresh()
-	check_eq(hud.carry_label.text, "Carregando: Machado do lenhador", "carried item")
+	check_eq(hud.carry_label.text, "Carregando: Machado do lenhador   [G] Largar aqui", "carried item and the drop key")
 
 	# Own noises flash the ring; far noises do not.
 	hud.noise_ring.strength = 0.0

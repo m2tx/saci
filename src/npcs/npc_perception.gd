@@ -7,6 +7,8 @@ extends Node3D
 
 signal player_seen(player: Node3D)
 signal noise_heard(noise: NoiseEvent)
+## A hidden (dropped) item this NPC cares about came into view (GDD §4.3).
+signal item_spotted(item: StealableItem)
 
 const LISTENER_GROUP: StringName = &"sound_listeners"
 const PLAYER_GROUP: StringName = &"player"
@@ -24,6 +26,11 @@ const PLAYER_CHEST: float = 0.6
 @export var alert_factor: float = 1.25
 ## Continuous sight needed before the Saci is noticed (real seconds).
 @export var notice_seconds: float = 0.5
+## How far a small item on the ground is noticed (day / night; twilight in between).
+@export var item_view_distance_day: float = 6.0
+@export var item_view_distance_night: float = 3.0
+## Real seconds between two looks for dropped items.
+@export var item_scan_seconds: float = 0.25
 @export_range(0.0, 1.0) var hearing_threshold: float = 0.15
 @export var suspicious_sounds: Array[StringName] = [
 	&"door_open", &"door_close", &"door_force", &"whistle", &"landing", &"footstep",
@@ -34,6 +41,9 @@ var enabled: bool = true
 var seeing_player: bool = false
 var last_seen_position: Vector3 = Vector3.ZERO
 var _seen_time: float = 0.0
+var _item_scan: float = 0.0
+## Which dropped items this NPC notices (the brain sets it: guards all, others their own).
+var item_filter: Callable = func(_item: StealableItem) -> bool: return false
 
 
 func _init() -> void:
@@ -41,6 +51,12 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_item_scan -= delta
+	if enabled and _item_scan <= 0.0:
+		_item_scan = item_scan_seconds
+		var spotted: StealableItem = find_dropped_item()
+		if spotted != null:
+			item_spotted.emit(spotted)
 	var player: Node3D = get_tree().get_first_node_in_group(PLAYER_GROUP) as Node3D
 	seeing_player = enabled and player != null and can_see(player)
 	if not seeing_player:
@@ -58,6 +74,36 @@ func get_view_distance(sneaking: bool) -> float:
 		distance *= alert_factor
 	# Rain hides the Saci a little (GDD §6.11).
 	return distance * WeatherManager.get_view_factor()
+
+
+func get_item_view_distance() -> float:
+	var distance: float = item_view_distance_day
+	match TimeManager.phase:
+		TimeManager.DayPhase.NIGHT:
+			distance = item_view_distance_night
+		TimeManager.DayPhase.DAWN, TimeManager.DayPhase.DUSK:
+			distance = (item_view_distance_day + item_view_distance_night) / 2.0
+	return distance
+
+
+## The nearest dropped item in view that `item_filter` accepts, or null.
+func find_dropped_item() -> StealableItem:
+	var best: StealableItem = null
+	var best_distance: float = INF
+	var distance_limit: float = get_item_view_distance()
+	for node: Node in get_tree().get_nodes_in_group(StealableItem.ITEM_GROUP):
+		var stealable: StealableItem = node as StealableItem
+		if stealable == null or not stealable.dropped or stealable.is_queued_for_deletion() \
+				or not stealable.is_inside_tree() or not item_filter.call(stealable):
+			continue
+		var target: Vector3 = stealable.global_position + Vector3.UP * 0.15
+		if not is_in_cone(global_position, -global_basis.z, target, distance_limit, fov_degrees):
+			continue
+		var distance: float = global_position.distance_to(target)
+		if distance < best_distance and has_line_of_sight(target):
+			best = stealable
+			best_distance = distance
+	return best
 
 
 func view_distance_for(phase: int, sneaking: bool) -> float:

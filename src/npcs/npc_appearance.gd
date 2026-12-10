@@ -21,9 +21,15 @@ const MOVING_SPEED: float = 0.1
 @export var walk_clip_speed: float = 1.55
 @export var run_clip_speed: float = 2.8
 
+## Hand bones items are held by.
+const RIGHT_HAND: StringName = &"hand.R"
+const LEFT_HAND: StringName = &"hand.L"
+
 var npc: Npc
 var model: Node3D
 var animator: CharacterAnimator
+## hand bone → the BoneAttachment3D holding an item's model.
+var _held: Dictionary = {}
 
 
 ## Builds the model for `profile`; the owning Npc drives the clips each frame.
@@ -40,6 +46,47 @@ func apply(profile: NpcProfile, owner_npc: Npc = null) -> void:
 		(accessory as Node3D).visible = profile.accessories.has(String(accessory.name))
 	animator = CharacterAnimator.new(CharacterAnimator.find_player(model), CLIPS)
 	animator.play(&"idle", 0.0)
+
+
+## Shows `item_model` in a hand (a tool in use, an item carried back to its owner),
+## replacing what that hand held. `offset` is in the hand bone's space.
+func hold_model(item_model: PackedScene, hand: StringName = RIGHT_HAND,
+		offset: Transform3D = Transform3D.IDENTITY) -> Node3D:
+	release_hand(hand)
+	var skeleton: Skeleton3D = get_skeleton()
+	if item_model == null or skeleton == null or skeleton.find_bone(hand) < 0:
+		return null
+	var attachment: BoneAttachment3D = BoneAttachment3D.new()
+	attachment.name = "Held_" + String(hand).replace(".", "_")
+	attachment.bone_name = hand
+	skeleton.add_child(attachment)
+	var visual: Node3D = item_model.instantiate() as Node3D
+	visual.transform = offset
+	attachment.add_child(visual)
+	_held[hand] = attachment
+	return visual
+
+
+func hold_item(item: ItemData, hand: StringName = RIGHT_HAND) -> Node3D:
+	return hold_model(item.model if item != null else null, hand)
+
+
+func release_hand(hand: StringName = RIGHT_HAND) -> void:
+	var attachment: Node = _held.get(hand)
+	_held.erase(hand)
+	if attachment != null and is_instance_valid(attachment):
+		attachment.queue_free()
+
+
+func is_holding(hand: StringName = RIGHT_HAND) -> bool:
+	return _held.has(hand) and is_instance_valid(_held[hand])
+
+
+func get_skeleton() -> Skeleton3D:
+	if model == null:
+		return null
+	var found: Array[Node] = model.find_children("*", "Skeleton3D", true, false)
+	return found[0] as Skeleton3D if not found.is_empty() else null
 
 
 ## Every accessory mesh of the model, shown or hidden.
