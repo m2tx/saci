@@ -1201,7 +1201,7 @@ Notes:
   `SaciAnimator` restarts it on entering THROW. Villager glbs were rebuilt byte-identical.
 - **HUD**: `HUD_HINTS` now has four keys: "[Q] Assobiar   [R] Jogar pedra   [Ctrl] Andar furtivo   [V] Trocar
   câmera". The noise ring already ignores noises far from the Saci, so impacts don't show on it.
-- Not checked in a windowed run yet (aim visuals, feel of the range mapping).
+- Windowed check (screenshots): arc and ring were too faint, so the dots went to 0.07 m radius and the ring to 0.42–0.6 m. Throw feel not play-tested yet.
 - Tests: `tests/test_stone_throw.gd`; `test_input` (`throw_stone`, "RT").
 
 
@@ -1295,6 +1295,6 @@ Notes:
   `NpcVoice.Mode.GRUMBLE` (low babble, -4 dB, every 2–5 s, even alone). Ends on `item_returned` /
   `item_replaced` of that item (`_on_item_back` → `resume_routine`) or when the block ends. He takes it
   back himself if he spots it (Stage 31 owner recovery).
-- Not checked in a windowed run yet (tent look, grips, bucket placement).
+- Windowed check (screenshots): tent by the lake, rod over the water while fishing, rod upright and bucket in hand while walking, irritated pose all look right.
 - Tests: `tests/test_fisherman.gd`; lists in `test_data` (routines of both agendas, fishing markers),
   `test_models`, `test_main_world` (both agendas walkable), `test_items`, `test_npc`, `test_scenario`.

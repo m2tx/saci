@@ -163,8 +163,8 @@ func _build_visuals() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = AIM_COLOR
 	var dot: SphereMesh = SphereMesh.new()
-	dot.radius = 0.035
-	dot.height = 0.07
+	dot.radius = 0.07
+	dot.height = 0.14
 	dot.radial_segments = 6
 	dot.rings = 3
 	dot.material = material
@@ -180,8 +180,8 @@ func _build_visuals() -> void:
 	_dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_dots)
 	var torus: TorusMesh = TorusMesh.new()
-	torus.inner_radius = 0.3
-	torus.outer_radius = 0.4
+	torus.inner_radius = 0.42
+	torus.outer_radius = 0.6
 	torus.rings = 24
 	torus.ring_segments = 6
 	torus.material = material
