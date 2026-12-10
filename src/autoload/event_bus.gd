@@ -2,7 +2,7 @@
 ## Only declares signals; emitters call `EventBus.<signal>.emit(...)`.
 extends Node
 
-## A sound was produced in the world (doors, footsteps, knocks, anvil...).
+## A sound was produced in the world (doors, footsteps, the whistle, anvil...).
 @warning_ignore("unused_signal")
 signal noise_emitted(origin: Vector3, radius: float, intensity: float, source_type: StringName)
 

@@ -127,7 +127,7 @@ func test_text_helpers() -> void:
 	check_eq(UiText.npc_name(&"bento"), "Seu Bento", "npc name from its profile")
 	check_eq(UiText.npc_name(&"nobody"), "nobody", "unknown id falls back")
 	check_eq(UiText.action_key_label(&"interact"), "E", "interact key")
-	check_eq(UiText.action_key_label(&"make_noise"), "Q", "noise key")
+	check_eq(UiText.action_key_label(&"whistle"), "Q", "whistle key")
 
 	var door: InteractiveDoor = InteractiveDoor.new()
 	check_eq(UiText.prompt_text(door), "[E] Abrir porta", "door prompt")
@@ -154,7 +154,7 @@ func test_hud_shows_world_state() -> void:
 	check_eq(hud.alert_label.text, "Alerta: Normal", "alert")
 	check_eq(hud.carry_label.text, "Mãos vazias", "empty hands without a Saci")
 	check_eq(hud.prompt_label.text, "", "no prompt")
-	check(hud.hints_label.text.contains("[Q] Fazer barulho"), "noise hint: %s" % hud.hints_label.text)
+	check(hud.hints_label.text.contains("[Q] Assobiar"), "whistle hint: %s" % hud.hints_label.text)
 	check(not hud.game_over_label.visible, "no game over")
 
 	WorldState.firewood_stock = 12
@@ -224,8 +224,8 @@ func test_event_messages() -> void:
 	check_eq(feed.get_child_count(), feed.max_messages, "labels follow")
 	feed.push("Seu Bento voltou da mata com lenha.")
 	check_eq(feed.messages.size(), feed.max_messages, "no immediate repeat")
-	EventBus.npc_woke_up.emit(&"otto", &"knock")
-	check_eq(feed.messages[-1], "Mestre Otto acordou com o barulho.", "knock wake-up")
+	EventBus.npc_woke_up.emit(&"otto", &"whistle")
+	check_eq(feed.messages[-1], "Mestre Otto acordou com o barulho.", "whistle wake-up")
 	var count: int = feed.messages.size()
 	EventBus.npc_woke_up.emit(&"otto", &"footstep")
 	EventBus.alert_level_changed.emit(WorldState.AlertLevel.CAPITAL_GUARDS, WorldState.AlertLevel.HEIGHTENED)
@@ -274,9 +274,9 @@ func test_game_scene_hud_and_debug_overlay() -> void:
 	hud.noise_ring.strength = 0.0
 	EventBus.noise_emitted.emit(saci.global_position + Vector3(40, 0, 0), 10.0, 0.8, &"door_open")
 	check_eq(hud.noise_ring.strength, 0.0, "someone else's noise")
-	saci.make_noise()
-	check_eq(hud.noise_ring.strength, 1.0, "the Saci's knock")
-	check_eq(hud.noise_ring.noise_radius, saci.knock_noise_radius, "ring radius = noise radius")
+	saci.whistle()
+	check_eq(hud.noise_ring.strength, 1.0, "the Saci's whistle")
+	check_eq(hud.noise_ring.noise_radius, saci.whistle_noise_radius, "ring radius = noise radius")
 
 	# Debug overlay: hidden, F3 shows it, clock controls work.
 	check(not overlay.visible, "overlay hidden by default")

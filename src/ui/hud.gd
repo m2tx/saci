@@ -5,7 +5,7 @@
 class_name Hud
 extends CanvasLayer
 
-## Noises whose origin is this close to the Saci are its own (steps, knocks, doors).
+## Noises whose origin is this close to the Saci are its own (steps, whistle, doors).
 @export var own_noise_distance: float = 2.5
 
 var player: SaciController
@@ -61,7 +61,7 @@ func refresh() -> void:
 	var target: Interactable = saci.get_interaction_target() if saci != null and saci.is_inside_tree() else null
 	prompt_label.text = UiText.prompt_text(target) if target != null else ""
 	hints_label.text = tr("HUD_HINTS") % [
-		UiText.action_key_label(&"make_noise"), UiText.action_key_label(&"sneak"),
+		UiText.action_key_label(&"whistle"), UiText.action_key_label(&"sneak"),
 		UiText.action_key_label(&"toggle_camera"),
 	]
 

@@ -1,5 +1,5 @@
 ## Hearing area of the guard post (GDD §4.1, §6.6). Layer 5 `triggers`; a sound listener
-## with its own reach: suspicious noises (doors, knocks) whose origin is within
+## with its own reach: suspicious noises (doors, the whistle) whose origin is within
 ## min(hearing_radius, noise radius × reach_multiplier) put the post in alert mode for
 ## `alert_minutes` game minutes. Footsteps never alert it. Masking applies.
 ## Placed at `anchor_marker` (guard_post_spot_hearing_center) when it enters the tree;
@@ -23,7 +23,7 @@ const LAYER_TRIGGERS: int = 1 << 4
 ## Perceived loudness (after falloff over the reach and masking) needed to alert.
 @export_range(0.0, 1.0) var alert_threshold: float = 0.02
 @export var alert_minutes: float = 60.0
-@export var alert_source_types: Array[StringName] = [&"door_open", &"door_close", &"door_force", &"knock"]
+@export var alert_source_types: Array[StringName] = [&"door_open", &"door_close", &"door_force", &"whistle"]
 @export var enabled: bool = true
 @export var anchor_marker: StringName = &"guard_post_spot_hearing_center"
 

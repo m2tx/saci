@@ -153,7 +153,7 @@ func _sabotage() -> void:
 	if night_two and fmod(hour * 60.0, 30.0) < 0.5:
 		var bento: Npc = _npc(&"bento")
 		saci.global_position = bento.global_position + Vector3(0.5, 0.0, 0.0)
-		saci.emit_noise(saci.knock_noise_radius, saci.knock_noise_intensity, &"knock")
+		saci.emit_noise(saci.whistle_noise_radius, saci.whistle_noise_intensity, &"whistle")
 		saci.global_position = _hideout()
 
 

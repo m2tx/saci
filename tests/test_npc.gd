@@ -95,7 +95,7 @@ func test_low_rest_quality_skips_work() -> void:
 	var sleep: SleepComponent = SleepComponent.new()
 	sleep.begin_rest()
 	for i: int in 5:
-		sleep.wake_up(&"knock")
+		sleep.wake_up(&"whistle")
 		sleep.fall_asleep()
 	check_eq(sleep.evaluate_rest(), SleepComponent.DayOutcome.FAILED, "sleepless night")
 	check(NPCBrain.compute_blocked_until(routine, sleep.day_outcome, dawn, sleep.delay_hours) > dawn,
@@ -295,7 +295,7 @@ func test_game_scene_npcs_run_routines() -> void:
 			break
 	check(bento.sleep.asleep, "Bento asleep")
 	for i: int in 5:
-		bento.sleep.wake_up(&"knock")
+		bento.sleep.wake_up(&"whistle")
 		bento.sleep.fall_asleep()
 	TimeManager.skip_to_hour(7.5)
 	check_eq(bento.sleep.day_outcome, SleepComponent.DayOutcome.FAILED, "sleepless night evaluated at dawn")
@@ -336,12 +336,12 @@ func test_game_scene_npcs_run_routines() -> void:
 	joaquim.brain.resume_routine()
 	check_eq(joaquim.brain.get_pursuit(), NPCBrain.Pursuit.NONE, "pursuit over")
 
-	# Hearing: a knock behind awake Clara puts her on alert.
+	# Hearing: a whistle behind awake Clara puts her on alert.
 	var clara: Npc = npcs[&"clara"]
 	clara.brain.replan(true)
 	saci.global_position = Vector3(0, -50, 0)  # out of everyone's sight
-	EventBus.noise_emitted.emit(clara.global_position - clara.get_facing() * 2.0, 10.0, 0.8, &"knock")
-	check_eq(clara.brain.state, NPCBrain.State.ALERT, "Clara hears the knock")
+	EventBus.noise_emitted.emit(clara.global_position - clara.get_facing() * 2.0, 10.0, 0.8, &"whistle")
+	check_eq(clara.brain.state, NPCBrain.State.ALERT, "Clara hears the whistle")
 	TimeManager.advance_minutes(clara.brain.alert_minutes)
 	check_eq(clara.brain.state, NPCBrain.State.INVESTIGATE, "and goes to look")
 

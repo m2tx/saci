@@ -4,7 +4,7 @@ extends "res://tests/test_case.gd"
 const SACI_SCENE: String = "res://src/player/saci.tscn"
 const GAMEPLAY_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right", &"sneak", &"jump",
-	&"interact", &"toggle_camera", &"make_noise",
+	&"interact", &"toggle_camera", &"whistle",
 ]
 const LOOK_ACTIONS: Array[StringName] = [&"look_left", &"look_right", &"look_up", &"look_down"]
 
@@ -36,7 +36,7 @@ func test_labels_follow_the_last_device() -> void:
 	InputDevice.set_using_gamepad(true)
 	check_eq(UiText.action_key_label(&"interact"), "X", "gamepad: interact button")
 	check_eq(UiText.action_key_label(&"jump"), "A", "gamepad: jump button")
-	check_eq(UiText.action_key_label(&"make_noise"), "RB", "gamepad: noise button")
+	check_eq(UiText.action_key_label(&"whistle"), "RB", "gamepad: whistle button")
 	check_eq(UiText.action_key_label(&"sneak"), "LT", "gamepad: sneak trigger")
 	check_eq(UiText.action_key_label(&"toggle_camera"), "Y", "gamepad: camera button")
 	var door: InteractiveDoor = InteractiveDoor.new()

@@ -49,7 +49,7 @@ HUD_CARRYING,Carregando: %s
 HUD_HANDS_EMPTY,Mãos vazias
 HUD_SNEAKING,Furtivo
 HUD_PROMPT,[%s] %s
-HUD_HINTS,[%s] Fazer barulho   [%s] Andar furtivo   [%s] Trocar câmera
+HUD_HINTS,[%s] Assobiar   [%s] Andar furtivo   [%s] Trocar câmera
 ALERT_NORMAL,Normal
 ALERT_HEIGHTENED,Vigilância aumentada
 ALERT_CAPITAL_GUARDS,Guardas da Capital

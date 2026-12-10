@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 const REQUIRED_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right",
-	&"sneak", &"jump", &"interact", &"toggle_camera", &"make_noise",
+	&"sneak", &"jump", &"interact", &"toggle_camera", &"whistle",
 ]
 const LAYER_NAMES: Array[String] = [
 	"world_static", "player", "npcs", "interactables", "triggers",

@@ -15,6 +15,7 @@ Sounds (22.05 kHz, mono, 16-bit):
   babble_0..3        gibberish speech (0, 1 low voices; 2, 3 high voices)
   snore_0, snore_1   one breath of snoring each
   axe_chop           an axe biting into a trunk
+  saci_whistle_0..2  the Saci's breathy, eerie whistle (long fall, rise-and-fall, three calls)
 """
 
 from __future__ import annotations
@@ -362,6 +363,44 @@ def axe_chop(rng: random.Random) -> list[float]:
     return out
 
 
+# --- the Saci -------------------------------------------------------------------------
+
+
+def lip_whistle(rng: random.Random, freqs, seconds: float, vibrato: float = 0.012) -> list[float]:
+    """A human (lip) whistle: an almost pure tone with a little wobble, under a breath
+    hiss that follows its pitch, plus a faint airy hiss on top."""
+    n = int(seconds * RATE)
+    wobble_rate = rng.uniform(4.8, 6.2)
+    pure = tone(freqs, seconds, (1.0, 0.06, 0.015), vibrato, wobble_rate)
+    breath = noise(rng, seconds)
+    centre = freqs(0.5)
+    tonal_breath = biquad(biquad(breath, "bandpass", centre, 6.0), "bandpass", centre, 6.0)
+    airy = biquad(noise(rng, seconds), "highpass", 4500)
+    # Slow, uneven loudness: a breath is never perfectly steady.
+    swell = [0.85 + 0.15 * math.sin(TAU * 1.3 * i / RATE + 0.7) for i in range(n)]
+    out = [(p * 0.8 + b * 1.6 + a * 0.04) * w for p, b, a, w in zip(pure, tonal_breath, airy, swell)]
+    return apply(out, envelope(n, 0.06, 0.18))
+
+
+def saci_whistle(rng: random.Random, kind: int) -> list[float]:
+    """The Saci's whistle (folklore: a shrill, drawn-out whistle in the dark).
+    0: one long note sliding down; 1: a quick rise then a long fall; 2: three short calls."""
+    if kind == 0:
+        return lip_whistle(rng, glide(2500, 1500, 1.6), 1.5)
+    if kind == 1:
+        rise = lip_whistle(rng, glide(1700, 2550, 0.7), 0.35)
+        fall = lip_whistle(rng, glide(2550, 1550, 1.4), 1.1)
+        # The fall starts while the rise is still fading: one continuous breath.
+        start = len(rise) - int(0.12 * RATE)
+        out = rise + silence(len(fall) / RATE)
+        mix(out, fall, start)
+        return out[: start + len(fall)]
+    out: list[float] = []
+    for f0, f1, dur in ((2200, 2450, 0.22), (2200, 2450, 0.22), (2450, 1800, 0.6)):
+        out += lip_whistle(rng, glide(f0, f1, 0.8), dur) + silence(0.09)
+    return out
+
+
 # --- loops ----------------------------------------------------------------------------
 
 
@@ -450,6 +489,8 @@ def main() -> None:
     write_wav("snore_0", normalize(snore(random.Random(401), False), 0.8))
     write_wav("snore_1", normalize(snore(random.Random(402), True), 0.8))
     write_wav("axe_chop", normalize(axe_chop(random.Random(501))))
+    for kind in range(3):
+        write_wav(f"saci_whistle_{kind}", normalize(saci_whistle(random.Random(601 + kind), kind), 0.85))
 
 
 if __name__ == "__main__":

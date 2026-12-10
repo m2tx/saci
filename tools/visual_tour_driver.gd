@@ -349,9 +349,9 @@ func _step_sabotage() -> void:
 	var woken: Array = []
 	var record: Callable = func(npc_id: StringName, _cause: StringName) -> void: woken.append(npc_id)
 	EventBus.npc_woke_up.connect(record)
-	saci.make_noise()
+	saci.whistle()
 	EventBus.npc_woke_up.disconnect(record)
-	_check(woken.has(&"bento"), "knock next to Bento's bed wakes him (rest %.1f)" % bento.sleep.rest_quality)
+	_check(woken.has(&"bento"), "whistle next to Bento's bed wakes him (rest %.1f)" % bento.sleep.rest_quality)
 	await _shot("09_bento_woken")
 
 	await _set_hour(10.0)

@@ -41,7 +41,7 @@ A fresh clone runs `make test` (or `make import && make run`).
 | Left Ctrl | Sneak: quieter steps and doors, harder to spot |
 | Space | Jump |
 | E | Interact: open/close doors, pick up an item, peek through a window |
-| Q | Make noise: knock, to wake sleepers |
+| Q | Whistle, to wake sleepers |
 | V | Switch between third and first person |
 
 The Saci carries one item at a time; walk into the cave's stash to drop it there.

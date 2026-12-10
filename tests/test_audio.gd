@@ -5,6 +5,7 @@ const LOOPS: Array[String] = ["forest_day_loop", "forest_night_loop", "village_d
 const ONE_SHOTS: Array[String] = [
 	"bird_call_a", "bird_call_b", "bird_call_c", "monkey_call", "owl_hoot",
 	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
+	"saci_whistle_0", "saci_whistle_1", "saci_whistle_2",
 ]
 
 
@@ -22,6 +23,7 @@ func test_sounds_load() -> void:
 			check(stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s plays once" % name)
 	check(AudioServer.get_bus_index(&"Ambient") >= 0, "Ambient bus")
 	check(AudioServer.get_bus_index(&"Voices") >= 0, "Voices bus")
+	check(AudioServer.get_bus_index(&"Effects") >= 0, "Effects bus")
 
 
 func test_ambient_mix_follows_forest_depth_and_time() -> void:

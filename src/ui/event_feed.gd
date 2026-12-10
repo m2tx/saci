@@ -6,8 +6,8 @@ extends VBoxContainer
 
 signal message_shown(text: String)
 
-## Wake-up causes the Saci is behind (its knocks and doors).
-const SACI_NOISES: Array[StringName] = [&"knock", &"door_open", &"door_close", &"door_force"]
+## Wake-up causes the Saci is behind (its whistle and doors).
+const SACI_NOISES: Array[StringName] = [&"whistle", &"door_open", &"door_close", &"door_force"]
 
 @export var message_seconds: float = 6.0
 @export var max_messages: int = 5

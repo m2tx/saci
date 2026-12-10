@@ -68,8 +68,8 @@ func test_light_sleeper_wakes_deep_sleeper_does_not() -> void:
 
 func test_woken_sleeper_dozes_off_and_rest_is_evaluated() -> void:
 	var sleep: SleepComponent = _sleeper(3.0, 10.0)
-	var knock: NoiseEvent = _event(2.0, 10.0, 0.8, &"knock")
-	sleep.hear_noise(knock)
+	var whistle: NoiseEvent = _event(2.0, 10.0, 0.8, &"whistle")
+	sleep.hear_noise(whistle)
 	check(not sleep.asleep and sleep.resting, "awake but still resting")
 	sleep.advance(sleep.fall_asleep_delay_minutes - 1.0)
 	check(not sleep.asleep, "not asleep before the delay")
@@ -82,7 +82,7 @@ func test_woken_sleeper_dozes_off_and_rest_is_evaluated() -> void:
 	sleep.begin_rest()
 	check_eq(sleep.rest_quality, 1.0, "new night resets rest quality")
 	for i: int in 3:
-		sleep.hear_noise(knock)
+		sleep.hear_noise(whistle)
 		sleep.advance(sleep.fall_asleep_delay_minutes)
 	check(is_equal_approx(sleep.rest_quality, 0.4), "three awakenings → 0.4")
 	check_eq(sleep.evaluate_rest(), SleepComponent.DayOutcome.DELAYED, "rest < 0.5 delays the routine")
@@ -90,7 +90,7 @@ func test_woken_sleeper_dozes_off_and_rest_is_evaluated() -> void:
 
 	sleep.begin_rest()
 	for i: int in 5:
-		sleep.hear_noise(knock)
+		sleep.hear_noise(whistle)
 		sleep.advance(sleep.fall_asleep_delay_minutes)
 	check_eq(sleep.evaluate_rest(), SleepComponent.DayOutcome.FAILED, "sleepless night fails the routine")
 	sleep.free()
@@ -109,8 +109,8 @@ func test_rest_is_evaluated_at_dawn() -> void:
 	sleep.begin_rest()
 	TimeManager.skip_to_hour(21.0)
 	check(is_equal_approx(sleep.sleep_depth, sleep.depth_for(1.0)), "TimeManager drives the depth")
-	sleep.wake_up(&"knock")
-	sleep.wake_up(&"knock")  # already awake: ignored
+	sleep.wake_up(&"whistle")
+	sleep.wake_up(&"whistle")  # already awake: ignored
 	TimeManager.skip_to_hour(5.0)
 	check_eq(outcomes.size(), 1, "evaluated once at dawn")
 	if outcomes.size() == 1:
@@ -150,15 +150,15 @@ func test_continuous_emitters_mask_noise() -> void:
 	var far: NoiseEvent = SoundSystem.build_event(Vector3(40, 0, 0), 12.0, 0.6, &"door_open", Vector3(42, 0, 0), emitters)
 	check_eq(far.masking, 0.0, "no masking out of the emitter's radius")
 
-	# Through the EventBus: the same knock wakes a light sleeper only when the anvil is quiet.
+	# Through the EventBus: the same whistle wakes a light sleeper only when the anvil is quiet.
 	var sleep: SleepComponent = _sleeper(4.0, 60.0)  # depth 0.25
 	sleep.position = listener
 	_tree().root.add_child(sleep)
-	EventBus.noise_emitted.emit(origin, 10.0, 0.6, &"knock")  # 0.48 − 0.4 = 0.08
-	check(sleep.asleep, "anvil masks the knock")
+	EventBus.noise_emitted.emit(origin, 10.0, 0.6, &"whistle")  # 0.48 − 0.4 = 0.08
+	check(sleep.asleep, "anvil masks the whistle")
 	anvil.set_active(false)
-	EventBus.noise_emitted.emit(origin, 10.0, 0.6, &"knock")
-	check(not sleep.asleep, "without the anvil the knock wakes the sleeper")
+	EventBus.noise_emitted.emit(origin, 10.0, 0.6, &"whistle")
+	check(not sleep.asleep, "without the anvil the whistle wakes the sleeper")
 	anvil.queue_free()
 	sleep.queue_free()
 	await wait_frames(1)
@@ -290,13 +290,15 @@ func test_game_scene_doors_emitters_and_guard_reach() -> void:
 	check_eq(saci.state, SaciController.State.INTERACT, "Saci busy opening")
 	check(guard.alert_mode, "guard post heard the tavern door")
 
-	var knocks: Array = []
-	var record: Callable = func(_o: Vector3, _r: float, _i: float, type: StringName) -> void: knocks.append(type)
+	var whistles: Array = []
+	var record: Callable = func(_o: Vector3, _r: float, _i: float, type: StringName) -> void: whistles.append(type)
 	EventBus.noise_emitted.connect(record)
-	check(saci.make_noise(), "Saci knocks")
-	check(not saci.make_noise(), "knock has a cooldown")
+	check(saci.whistle(), "Saci whistles")
+	check(not saci.whistle(), "the whistle has a cooldown")
 	EventBus.noise_emitted.disconnect(record)
-	check_eq(knocks, [&"knock"], "knock noise emitted once")
+	check_eq(whistles, [&"whistle"], "whistle noise emitted once")
+	check(saci.whistle_voice != null and saci.whistle_voice.playing, "the whistle is heard")
+	check_eq(saci.whistle_voice.bus, &"Effects", "whistle on the Effects bus")
 	game.queue_free()
 	await wait_frames(1)
 	WorldState.reset()

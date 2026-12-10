@@ -1,6 +1,6 @@
 ## HUD noise indicator (GDD §4.1): a ring around a dot (the Saci) that flashes with
 ## the radius of each noise the Saci makes and fades out. Footsteps make small faint
-## rings, knocks and doors big bright ones; sneaking shrinks them.
+## rings, the whistle and doors big bright ones; sneaking shrinks them.
 ## While villagers are after the Saci the dot and the outer ring change colour: amber while
 ## someone searches where it was last seen, pulsing red while someone chases it.
 class_name NoiseRing

@@ -1,5 +1,5 @@
-## The Saci (GDD §2, §8.4 B): moves relative to the camera, sneaks, jumps, interacts and
-## emits footstep / landing noise on the EventBus (quieter when sneaking).
+## The Saci (GDD §2, §8.4 B): moves relative to the camera, sneaks, jumps, interacts,
+## whistles and emits footstep / landing noise on the EventBus (quieter when sneaking).
 class_name SaciController
 extends CharacterBody3D
 
@@ -9,6 +9,12 @@ signal state_changed(state: State)
 signal camera_mode_changed(first_person: bool)
 
 const PLAYER_GROUP: StringName = &"player"
+const WHISTLE_NOISE: StringName = &"whistle"
+const EFFECTS_BUS: StringName = &"Effects"
+const WHISTLE_SOUNDS: Array[String] = [
+	"res://assets/audio/saci_whistle_0.wav", "res://assets/audio/saci_whistle_1.wav",
+	"res://assets/audio/saci_whistle_2.wav",
+]
 
 @export var walk_speed: float = 4.0
 @export var sneak_speed: float = 1.8
@@ -23,12 +29,13 @@ const PLAYER_GROUP: StringName = &"player"
 @export var landing_noise_intensity: float = 0.6
 ## Multiplier applied to noise radius and intensity while sneaking.
 @export_range(0.0, 1.0) var sneak_noise_factor: float = 0.35
-## Knocking on walls/windows to keep sleepers awake (GDD §4.1 sleep sabotage).
+## The Saci's whistle, to keep sleepers awake (GDD §4.1 sleep sabotage).
 ## Intentional, so sneaking does not soften it.
-@export var knock_noise_radius: float = 10.0
-@export var knock_noise_intensity: float = 0.8
-@export var knock_cooldown: float = 1.0
-@export var knock_duration: float = 0.3
+@export var whistle_noise_radius: float = 10.0
+@export var whistle_noise_intensity: float = 0.8
+## About the length of a whistle, so they never overlap.
+@export var whistle_cooldown: float = 1.6
+@export var whistle_duration: float = 0.3
 ## Movement is locked this long after an interaction.
 @export var interact_duration: float = 0.4
 @export var spawn_marker: StringName = &"SaciSpawn"
@@ -44,7 +51,10 @@ var state: State = State.IDLE
 var input_enabled: bool = true
 var _step_accumulator: float = 0.0
 var _interact_timer: float = 0.0
-var _knock_timer: float = 0.0
+var _whistle_timer: float = 0.0
+## Plays the whistle (created in _ready, a child at mouth height).
+var whistle_voice: AudioStreamPlayer3D
+var _whistles: Array[AudioStream] = []
 var _sneaking: bool = false
 var _was_on_floor: bool = true
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -52,6 +62,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 
 func _ready() -> void:
 	add_to_group(PLAYER_GROUP)
+	_create_whistle_voice()
 	camera_rig.mode_changed.connect(camera_mode_changed.emit)
 	camera_rig.mode_changed.connect(_on_camera_mode_changed)
 	if not spawn_marker.is_empty():
@@ -74,8 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"interact"):
 		try_interact()
-	elif event.is_action_pressed(&"make_noise"):
-		make_noise()
+	elif event.is_action_pressed(&"whistle"):
+		whistle()
 	elif event.is_action_pressed(&"toggle_camera"):
 		camera_rig.toggle_mode()
 
@@ -83,7 +94,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## One movement step; separated from input so tests can drive it.
 func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bool) -> void:
 	_sneaking = sneaking
-	_knock_timer = maxf(_knock_timer - delta, 0.0)
+	_whistle_timer = maxf(_whistle_timer - delta, 0.0)
 	if _interact_timer > 0.0:
 		_interact_timer -= delta
 		input_dir = Vector2.ZERO
@@ -148,15 +159,32 @@ func try_interact() -> bool:
 	return true
 
 
-## Knocks where the Saci stands (walls, windows, doors nearby). False while cooling down.
-func make_noise() -> bool:
-	if _knock_timer > 0.0:
+## Whistles where the Saci stands (heard by sleepers, villagers and the guard post).
+## False while cooling down.
+func whistle() -> bool:
+	if _whistle_timer > 0.0:
 		return false
-	_knock_timer = knock_cooldown
-	_interact_timer = maxf(_interact_timer, knock_duration)
-	emit_noise(knock_noise_radius, knock_noise_intensity, &"knock")
+	_whistle_timer = whistle_cooldown
+	_interact_timer = maxf(_interact_timer, whistle_duration)
+	emit_noise(whistle_noise_radius, whistle_noise_intensity, WHISTLE_NOISE)
+	if whistle_voice != null and not _whistles.is_empty():
+		whistle_voice.stream = _whistles.pick_random()
+		whistle_voice.pitch_scale = randf_range(0.95, 1.05)
+		whistle_voice.play()
 	_update_state(_sneaking)
 	return true
+
+
+func _create_whistle_voice() -> void:
+	for path: String in WHISTLE_SOUNDS:
+		_whistles.append(load(path))
+	whistle_voice = AudioStreamPlayer3D.new()
+	whistle_voice.name = "WhistleVoice"
+	whistle_voice.bus = EFFECTS_BUS
+	whistle_voice.unit_size = 8.0
+	whistle_voice.max_distance = 40.0
+	whistle_voice.position = Vector3(0.0, 0.9, 0.0)
+	add_child(whistle_voice)
 
 
 ## In first person the camera is inside the head: keep only the body's shadow and hide the

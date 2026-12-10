@@ -53,6 +53,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
   * **Sono Leve (início do descanso / horários irregulares):** O morador acorda ou fica alerta ao ouvir uma porta abrir.
   * **Sono Profundo (após longo período dormindo):** O morador não percebe a porta sendo aberta.
 * **Sabotagem de Sono:** Fazer barulhos propositais perto de uma casa à noite impede o morador de descansar, reduzindo ou anulando sua produtividade no dia seguinte.
+* **O Assobio do Saci:** O barulho proposital do Saci é o seu **assobio** (agudo, soprado, que sobe e desce). Ele se ouve a uns 10 m: acorda quem dorme leve, chama a atenção de quem está acordado e alerta a guarita. A benzedeira reconhece o assobio na noite como sinal do Saci.
 
 ### 4.2. Economia Ambiental: O Estoque de Lenha & Ameaça à Caverna
 

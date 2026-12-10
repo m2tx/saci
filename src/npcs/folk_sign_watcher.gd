@@ -1,5 +1,5 @@
 ## Dona Zulmira reads the Saci's signs (GDD §5): vanished objects and villagers woken by
-## knocks in the night. While she is awake she recognises at most one sign every
+## its whistle in the night. While she is awake she recognises at most one sign every
 ## `min_hours_between` game hours; each one is a flavour message (FOLK_SIGN_* keys) and a
 ## small rise of the security attention (SecuritySystem). Child of Zulmira's Npc node.
 class_name FolkSignWatcher
@@ -14,8 +14,8 @@ const SIGN_TEXT_KEYS: Dictionary = {
 	SIGN_VANISHED_OBJECT: "FOLK_SIGN_VANISHED_OBJECT",
 	SIGN_NIGHT_WHISTLE: "FOLK_SIGN_NIGHT_WHISTLE",
 }
-## Wake-up causes that betray the Saci (its knocks).
-const MISCHIEF_WAKE_CAUSES: Array[StringName] = [&"knock"]
+## Wake-up causes that betray the Saci (its whistle).
+const MISCHIEF_WAKE_CAUSES: Array[StringName] = [&"whistle"]
 
 @export var min_hours_between: float = 12.0
 
