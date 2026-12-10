@@ -828,7 +828,8 @@ Notes:
   frames) with `walk_clip_speed` 1.55 and `run_clip_speed` 2.8 (stride of the 0.52 m legs).
   `Npc.LYING_BACK_HEIGHT` 0.2 (the big head is the deepest part), `LYING_CENTER_OFFSET` 0.8.
   `villager_*_stout.glb.import` copy the villagers' settings (RESET, no LODs, no shadow meshes).
-- **Saci**: shorter body (hip 0.4, knee 0.23, ankle still 0.06), 0.19 m head radius, cap bones
+- **Saci**: friendly face (round ears, no brows, pupils straight ahead, wide upturned smile),
+  shorter body (hip 0.4, knee 0.23, ankle still 0.06), 0.19 m head radius, cap bones
   re-placed so the tip droops back. Shoulder to chest base is still 0.12 m, but the hands meet
   lower (the carried item sits about 0.53 m up, the test bound is now 0.45). `PipeSmoke`
   (GPUParticles3D on a `HeadBone` attachment at the pipe bowl) is hidden in first person

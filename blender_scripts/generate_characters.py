@@ -10,7 +10,7 @@ Exports to assets/models/characters/:
         signature accessory `acc_<name>` (ACCESSORIES: separate skinned meshes, shown or
         hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert.
     saci.glb
-        The one-legged Saci: big head, floppy red cap (carapuça; `cap`, `cap_tip` bones so
+        The one-legged Saci: big friendly head, floppy red cap (carapuça; `cap`, `cap_tip` bones so
         its tip sways), big clay pipe, red shorts. Fixed material slots (SACI_SLOTS). Clips
         (SACI_CLIPS): hop cycles, jump/fall/land, interact and the two-handed carry pose.
     characters.json
@@ -946,22 +946,17 @@ def build_saci_body(sk: SkinnedBuilder) -> None:
         ex, ez = x * 0.37 * r, hz + 0.08 * r
         fy = _saci_face_y(ex, ez - hz)
         m.sphere((ex, fy - 0.03 * r, ez), 0.25 * r, "eye_white", scale=(0.9, 0.55, 1.15), subdivisions=2)
-        # Pupils glance to the side: a mischievous look.
-        m.box((ex + 0.07 * r, fy + 0.1 * r, ez - 0.02 * r), (0.15 * r, 0.04 * r, 0.22 * r), "eye_dark")
-        # Brows raised at the outer end.
-        by = _saci_face_y(ex, 0.42 * r) + 0.03 * r
-        m.limb((x * 0.12 * r, by + 0.02 * r, hz + 0.36 * r), (x * 0.6 * r, by - 0.04 * r, hz + 0.5 * r),
-               0.05 * r, "eye_dark", segments=4)
-        # Pointed ears.
-        m.limb((x * 0.9 * r, -0.05 * r, hz), (x * 1.45 * r, -0.12 * r, hz + 0.32 * r), 0.2 * r,
-               "saci_skin", radius_end=0.02 * r, segments=5)
+        # Friendly look: round pupils looking straight ahead, small round ears, no brows.
+        m.box((ex, fy + 0.1 * r, ez - 0.02 * r), (0.15 * r, 0.04 * r, 0.22 * r), "eye_dark")
+        ellipsoid(m, (x * 0.98 * r, -0.05 * r, hz), (0.12 * r, 0.2 * r, 0.26 * r), "saci_skin",
+                  segments=6, rings=3)
     ellipsoid(m, (0, _saci_face_y(0, -0.15 * r) + 0.12 * r, hz - 0.15 * r), (0.2 * r, 0.2 * r, 0.18 * r),
               "saci_skin", segments=6, rings=3)
     # Wide grin: a dark arc with a row of teeth.
     arc = []
     for i in range(5):
         t = -1.0 + 0.5 * i
-        dx, dz = 0.55 * r * t, -0.5 * r + 0.16 * r * t * t
+        dx, dz = 0.55 * r * t, -0.52 * r + 0.26 * r * t * t
         arc.append((dx, _saci_face_y(dx, dz) + 0.005, hz + dz))
     for a, b in zip(arc, arc[1:]):
         m.limb(a, b, 0.065 * r, "eye_dark", segments=4)
