@@ -1,5 +1,6 @@
-"""Generates the 9 whitebox buildings of the test map (GDD §6, §8.3); the firewood
-stands under a shelter at the lumberjack's house (a prop), not in a building of its own.
+"""Generates the 10 whitebox buildings of the test map (GDD §6, §8.3): nine houses and the
+fisherman's tent. The firewood stands under a shelter at the lumberjack's house (a prop),
+not in a building of its own.
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_buildings.py
 
@@ -778,6 +779,70 @@ def build_tavern(b: Building) -> None:
     b.spot("lamp", (0.0, 4.6, 0.05), 180.0)
 
 
+# --- fisherman's tent (Joselino, GDD §6.12) ---------------------------------------------
+# An A-frame canvas tent, its open front (north) towards the lake. The canvas is the
+# "roof" (hidden in 3rd person when the Saci is inside); poles, flaps and ropes are walls.
+TENT_W, TENT_D, TENT_H = 2.6, 3.2, 2.0
+# Rod rack beside the entrance: two forked posts and the rod resting across them (z).
+TENT_RACK = (1.9, 1.0, 1.0)
+
+
+def build_fisher_tent(b: Building) -> None:
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    b.footprint = (TENT_W + 1.0, TENT_D + 2.4)
+    b.wall_height = TENT_H
+    # Canvas: two sloping sides from the ground to the ridge, closed at the back.
+    verts = [(-hw, -hd, 0.06), (-hw, hd, 0.06), (0.0, -hd, TENT_H), (0.0, hd, TENT_H),
+             (hw, -hd, 0.06), (hw, hd, 0.06)]
+    b.roof.polyhedron(verts, [(0, 1, 3, 2), (4, 2, 3, 5), (0, 2, 4)], "canvas")
+    # Inside faces too, so the canvas shows from within (the polyhedron is one-sided).
+    b.roof.polyhedron(verts, [(0, 2, 3, 1), (4, 5, 3, 2), (0, 4, 2)], "canvas")
+    # Poles: front and back uprights and the ridge pole.
+    for y in (-hd, hd):
+        b.walls_ns.limb((0.0, y, 0.0), (0.0, y, TENT_H + 0.1), 0.035, "furniture")
+    b.walls_ns.limb((0.0, -hd - 0.05, TENT_H), (0.0, hd + 0.05, TENT_H), 0.03, "furniture")
+    # Front flaps tied back beside the entrance, and guy ropes to pegs.
+    for sx in (-1, 1):
+        flap = [(sx * 0.15, hd, TENT_H - 0.1), (sx * hw * 0.85, hd + 0.05, 0.1),
+                (sx * hw * 0.55, hd + 0.35, 0.1)]
+        b.walls_ew.polyhedron(flap, [(0, 1, 2)], "canvas")
+        b.walls_ew.polyhedron(flap, [(0, 2, 1)], "canvas")
+        for y in (-hd + 0.3, hd - 0.3):
+            peg = (sx * (hw + 0.7), y, 0.0)
+            b.walls_ew.limb((sx * hw * 0.5, y, TENT_H * 0.55), peg, 0.008, "fishing_line", segments=4)
+            b.walls_ew.cylinder(peg, 0.025, 0.12, "furniture", segments=6)
+    for y in (-hd, hd):
+        b.walls_ew.limb((0.0, y, TENT_H + 0.05), (0.0, y + (0.9 if y > 0 else -0.9), 0.0), 0.008,
+                        "fishing_line", segments=4)
+    # Ground sheet, bedroll, a crate of gear and a ring of stones for the fire outside.
+    b.floor.box_minmax((-hw + 0.1, -hd, -0.05), (hw - 0.1, hd, 0.04), "fabric")
+    b.floor.box((-0.45, -0.5, 0.1), (0.8, 1.9, 0.14), "bed_sheet")
+    b.floor.cylinder((-0.45, -1.35, 0.06), 0.12, 0.8, "fabric", segments=8, axis="x")
+    b.floor.cylinder((-0.85, -1.35, 0.18), 0.12, 0.8, "fabric", segments=8, axis="x")  # pillow roll
+    b.floor.box((0.75, -1.0, 0.2), (0.5, 0.45, 0.4), "furniture")
+    for i in range(9):
+        a = 2.0 * math.pi * i / 9
+        b.floor.sphere((-0.3 + 0.45 * math.cos(a), hd + 1.6 + 0.45 * math.sin(a), 0.06), 0.1, "stone",
+                       scale=(1.2, 1.0, 0.7))
+    for a in (0.4, 2.2):
+        b.floor.limb((-0.3 - 0.3 * math.cos(a), hd + 1.6 - 0.3 * math.sin(a), 0.08),
+                     (-0.3 + 0.3 * math.cos(a), hd + 1.6 + 0.3 * math.sin(a), 0.08), 0.04, "bark")
+    # Rod rack: two forked posts.
+    rx, ry, rz = TENT_RACK
+    for dy in (-0.7, 0.7):
+        b.floor.cylinder((rx, ry + dy, 0.0), 0.035, rz, "furniture", segments=6)
+        for sx in (-1, 1):
+            b.floor.limb((rx, ry + dy, rz - 0.05), (rx + sx * 0.08, ry + dy, rz + 0.1), 0.015, "furniture")
+    b.interior = {"center": to_godot((0.0, 0.0, TENT_H / 2.0)),
+                  "size": size_to_godot((TENT_W - 0.4, TENT_D, TENT_H))}
+    b.mark_open_side("north", (0.0, hd), 1.4, 1.6)
+    b.spot("bed", (-0.45, -0.5, 0.2), 180.0)  # head at the back (pillow roll)
+    b.spot("rack", (rx, ry, rz + 0.02), 90.0)
+    b.spot("idle", (0.4, hd + 1.0, 0.05))
+    b.spot("bucket", (1.15, hd + 0.4, 0.05))
+    b.spot("fire", (-0.3, hd + 1.6, 0.05))
+
+
 BUILDINGS = {
     "cave": build_cave,
     "lumberjack_house": build_lumberjack_house,
@@ -788,6 +853,7 @@ BUILDINGS = {
     "healer_house": build_healer_house,
     "farm": build_farm,
     "tavern": build_tavern,
+    "fisher_tent": build_fisher_tent,
 }
 
 

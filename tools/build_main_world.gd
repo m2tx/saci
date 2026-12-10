@@ -90,6 +90,8 @@ const LAYOUT: Dictionary = {
 	"healer_house": [Vector3(-40, 0, -24), 180.0],
 	"farm": [Vector3(32, 0, 26), 0.0],
 	"cave": [Vector3(-10, 0, -85), 180.0],
+	# Joselino's tent on the lake's east bank, its open front (west) towards the water.
+	"fisher_tent": [Vector3(-17.5, 0, 26), 90.0],
 }
 
 const GROUND_CENTER: Vector3 = Vector3(0, 0, -30)
@@ -170,6 +172,12 @@ const WORLD_MARKERS: Dictionary = {
 	# Bento looks over the firewood here, east of the woodpile shelter.
 	"LumberjackWoodpileCheck": Vector3(-18.3, 0, -12.3),
 	"SaciSpawn": Vector3(-10, 0.1, -86),
+}
+## Where Joselino fishes (GDD §6.12): on the lake shore, [position, yaw]; the marker's -Z
+## looks over the water.
+const FISHING_SPOTS: Dictionary = {
+	"LakeFishingSpot": [Vector3(-27.5, 0, 18.0), 180.0],
+	"LakeFishingSpot2": [Vector3(-21.5, 0, 23.2), 90.0],
 }
 ## The village's firewood (GDD §4.2, §6.3): a lean-to shelter against the lumberjack
 ## house's east wall (it has no window there). FirewoodDepot puts a pile on each
@@ -916,6 +924,10 @@ func _build_markers(world: Node3D) -> void:
 	for marker_name: String in WORLD_MARKERS:
 		var marker: Marker3D = _add(markers, Marker3D.new(), marker_name, world)
 		marker.position = WORLD_MARKERS[marker_name]
+	for marker_name: String in FISHING_SPOTS:
+		var spot: Marker3D = _add(markers, Marker3D.new(), marker_name, world)
+		spot.position = FISHING_SPOTS[marker_name][0]
+		spot.rotation_degrees.y = FISHING_SPOTS[marker_name][1]
 	var route: Node3D = _add(markers, Node3D.new(), "VillagePatrolRoute", world)
 	for i: int in PATROL_POINTS.size():
 		var point: Marker3D = _add(route, Marker3D.new(), "PatrolPoint%d" % i, world)
@@ -1011,10 +1023,11 @@ func _new_navmesh() -> NavigationMesh:
 
 func _bake_navigation() -> void:
 	# Roofs must not become walkable islands: take them out of the parse. The cave's
-	# "roof" is its mountain: it stays in, so its foot is an obstacle on the navmesh.
+	# "roof" is its mountain and the tent's is its canvas, down to the ground: they stay in,
+	# so NPCs walk round them.
 	var excluded: Array[StaticBody3D] = []
 	for body: Node in _world.find_children("*_roof_col", "StaticBody3D", true, false):
-		if body.name != &"cave_roof_col":
+		if body.name not in [&"cave_roof_col", &"fisher_tent_roof_col"]:
 			excluded.append(body)
 	# The lake's block would also become an island on top of the water; its
 	# NavigationObstacle3D cuts the lake out of the navmesh instead.

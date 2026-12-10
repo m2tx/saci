@@ -6,7 +6,9 @@ Usage: blender --background --factory-startup --python blender_scripts/generate_
 Each prop is exported to assets/models/props/<name>.glb with one visible mesh
 named <name>. Static props also carry a `<name>_col` StaticBody3D (from a
 `-colonly` object). Stealable items (axe, bread, fruit_crate, scale, lantern,
-smith_hammer, herb_basket, egg_basket, cachaca_jug, errand_basket) have no collision: Godot wraps them in their own interactable body.
+smith_hammer, herb_basket, egg_basket, cachaca_jug, errand_basket, fishing_rod) have no
+collision: Godot wraps them in their own interactable body. fish_bucket (Joselino carries it)
+has none either.
 Origin is the centre of the base; front faces Godot -Z.
 """
 
@@ -101,6 +103,42 @@ def errand_basket(m: MeshBuilder, col: MeshBuilder | None) -> None:
     """Bia's errand basket, covered with a red-checked cloth."""
     _basket(m, 0.19, 0.14)
     m.box((0.0, 0.0, 0.15), (0.3, 0.28, 0.03), "fabric")
+
+
+# Joselino's rod: a 2.2 m bamboo pole lying along x (butt at -x), as it rests on its rack.
+# FISHING_ROD_GRIP in npc_appearance.gd holds it by the grip, 0.25 m from the butt.
+ROD_LENGTH = 2.2
+
+
+def fishing_rod(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Joselino's bamboo fishing rod with a wooden reel, its line wound round the tip."""
+    x0 = -ROD_LENGTH / 2
+    m.limb((x0, 0.0, 0.03), (x0 + ROD_LENGTH, 0.0, 0.03), 0.018, "bamboo", radius_end=0.006, segments=6)
+    for k in range(1, 5):  # bamboo nodes
+        x = x0 + k * ROD_LENGTH / 5
+        m.cylinder((x - 0.012, 0.0, 0.03), 0.02 - 0.003 * k, 0.024, "furniture", segments=6, axis="x")
+    m.cylinder((x0 + 0.08, 0.0, 0.03), 0.022, 0.3, "fence", segments=8, axis="x")  # cork grip
+    m.cylinder((x0 + 0.42, -0.04, 0.03), 0.045, 0.03, "furniture", segments=10, axis="y")  # reel
+    m.cylinder((x0 + 0.42, -0.035, 0.03), 0.03, 0.035, "fishing_line", segments=10, axis="y")
+    tip = x0 + ROD_LENGTH
+    m.limb((tip - 0.02, 0.0, 0.03), (tip - 0.02, 0.0, -0.0), 0.003, "fishing_line", segments=4)
+    m.box((tip - 0.02, 0.0, 0.0), (0.015, 0.015, 0.012), "metal")  # hook and sinker
+
+
+def fish_bucket(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Joselino's wooden bucket with a rope handle and a fish tail sticking out."""
+    m.cylinder((0.0, 0.0, 0.0), 0.15, 0.3, "furniture", segments=12, radius_top=0.18)
+    for z in (0.05, 0.24):
+        m.cylinder((0.0, 0.0, z), 0.165 + z * 0.1, 0.025, "metal", segments=12)
+    m.cylinder((0.0, 0.0, 0.26), 0.165, 0.01, "water", segments=12)
+    m.limb((0.02, 0.0, 0.25), (0.06, 0.02, 0.38), 0.025, "fish", radius_end=0.01, segments=6)
+    m.box((0.07, 0.025, 0.4), (0.05, 0.01, 0.05), "fish")  # tail fin
+    arch = 0.14
+    for i in range(7):
+        a0, a1 = math.pi * i / 7, math.pi * (i + 1) / 7
+        p0 = (math.cos(a0) * 0.18, 0.0, 0.3 + math.sin(a0) * arch)
+        p1 = (math.cos(a1) * 0.18, 0.0, 0.3 + math.sin(a1) * arch)
+        m.limb(p0, p1, 0.008, "fence")
 
 
 def anvil(m: MeshBuilder, col: MeshBuilder | None) -> None:
@@ -480,6 +518,8 @@ PROPS = {
     "egg_basket": (egg_basket, False),
     "cachaca_jug": (cachaca_jug, False),
     "errand_basket": (errand_basket, False),
+    "fishing_rod": (fishing_rod, False),
+    "fish_bucket": (fish_bucket, False),
     "anvil": (anvil, True),
     "bed": (bed, True),
     "firewood_full": (firewood_full, True),

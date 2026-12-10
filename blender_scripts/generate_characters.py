@@ -43,7 +43,7 @@ BONES = [
     "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R",
 ]
 SLOTS = ["skin", "hair", "shirt", "pants", "shoes", "accent"]
-VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert", "tired"]
+VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert", "tired", "fish", "irritated"]
 BODY_KINDS = ["male", "male_stout", "female", "female_stout"]
 # Every body carries every accessory, so any profile can wear any of them.
 ACCESSORIES = [
@@ -837,6 +837,33 @@ def tired_pose(t: float) -> dict:
     return pose
 
 
+def fish_pose(t: float) -> dict:
+    """Fishing: both hands hold the rod forward at the waist, the weight on one leg; now and
+    then (t 0.7-0.85) a little tug lifts the rod tip."""
+    breath = wave(t)
+    tug = math.sin(math.pi * min(max((t - 0.7) / 0.15, 0.0), 1.0)) ** 2
+    pose = {"spine": (-3.0, 0.0, 0.0), "chest": (1.0 * breath, 0.0, -6.0),
+            "head": (-8.0, 0.0, 3.0 * wave(t, 1, 0.3)), "hips": (0.0, 0.0, 4.0),
+            ROOT_OFFSET: (0.0, 0.0, -0.004 + 0.002 * breath)}
+    _limbs(pose, "R", thigh=-2.0, shin=-3.0, arm=(34.0 + 14.0 * tug, 6.0), forearm=58.0 + 16.0 * tug)
+    _limbs(pose, "L", thigh=6.0, shin=-8.0, arm=(26.0 + 8.0 * tug, -4.0), forearm=74.0 + 6.0 * tug)
+    return pose
+
+
+def irritated_pose(t: float) -> dict:
+    """Irritated: shakes the head and a raised fist, the other hand on the hip; neutral at
+    both ends (it plays once each time he stops while searching)."""
+    e = math.sin(math.pi * t) ** 2
+    shake = math.sin(6.0 * math.pi * t)
+    pose = {"spine": (-5.0 * e, 0.0, 0.0), "chest": (2.0 * e, 0.0, 8.0 * e * shake),
+            "head": (6.0 * e, 0.0, 24.0 * e * shake), ROOT_OFFSET: (0.0, 0.0, -0.01 * e)}
+    _limbs(pose, "R", thigh=4.0 * e, shin=-6.0 * e, arm=(2.0 + 110.0 * e, 5.0 + 15.0 * e),
+           forearm=10.0 + (70.0 + 18.0 * shake) * e)
+    _limbs(pose, "L", thigh=2.0 * e, shin=-4.0 * e, arm=(2.0 - 14.0 * e, 5.0 + 32.0 * e),
+           forearm=10.0 + 85.0 * e)
+    return pose
+
+
 # (clip, frames at 24 fps, pose, samples). Short legs: walk and run cycles are quicker than a
 # realistic body's (NpcAppearance.walk_clip_speed / run_clip_speed match their stride).
 VILLAGER_CLIP_SPECS = [
@@ -847,9 +874,11 @@ VILLAGER_CLIP_SPECS = [
     ("work", 32, work_pose, 8),
     ("alert", 96, alert_pose, 8),
     ("tired", 48, tired_pose, 12),
+    ("fish", 96, fish_pose, 16),
+    ("irritated", 48, irritated_pose, 16),
 ]
 # Clips that play once (and hold their last pose) instead of cycling.
-VILLAGER_ONE_SHOT = {"tired"}
+VILLAGER_ONE_SHOT = {"tired", "irritated"}
 
 
 def generate_villager(kind: str) -> dict:

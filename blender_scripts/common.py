@@ -112,6 +112,11 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     # Stage 18 village props.
     "sack": (0.42, 0.33, 0.20),
     "water": (0.10, 0.22, 0.28),
+    # Stage 32: the fisherman's tent and gear.
+    "canvas": (0.72, 0.66, 0.50),
+    "bamboo": (0.70, 0.62, 0.36),
+    "fishing_line": (0.90, 0.90, 0.86),
+    "fish": (0.55, 0.60, 0.62),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -128,6 +133,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
     "herbs": "leaves",
     "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster", "sack": "plaster",
+    "canvas": "plaster",
     "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",
     "plaster_pink": "plaster_wall", "plaster_blue": "plaster_wall",
     "barrado_red": "plaster_wall", "barrado_blue": "plaster_wall", "barrado_green": "plaster_wall",

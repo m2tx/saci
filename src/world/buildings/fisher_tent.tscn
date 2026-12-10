@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/building.gd" id="1_boyi2"]
+[ext_resource type="PackedScene" path="res://assets/models/buildings/fisher_tent.glb" id="2_medhq"]
+[ext_resource type="Script" path="res://src/world/interior_zone.gd" id="3_f5yox"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mv82s"]
+size = Vector3(2.2, 2, 3.2)
+
+[node name="FisherTent" type="Node3D" unique_id=1219018597]
+script = ExtResource("1_boyi2")
+building_id = &"fisher_tent"
+
+[node name="Model" type="Node3D" parent="." unique_id=1249293668 instance=ExtResource("2_medhq")]
+
+[node name="InteriorZone" type="Area3D" parent="." unique_id=894616171]
+collision_layer = 16
+collision_mask = 2
+monitorable = false
+script = ExtResource("3_f5yox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=480782152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("BoxShape3D_mv82s")
+
+[node name="Windows" type="Node3D" parent="." unique_id=519451814]
+
+[node name="Doors" type="Node3D" parent="." unique_id=1303556345]
