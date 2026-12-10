@@ -102,7 +102,8 @@
       "run",
       "sleep",
       "work",
-      "alert"
+      "alert",
+      "tired"
     ],
     "height": 1.601,
     "slots": [
@@ -168,7 +169,8 @@
       "run",
       "sleep",
       "work",
-      "alert"
+      "alert",
+      "tired"
     ],
     "height": 1.559,
     "slots": [
@@ -234,7 +236,8 @@
       "run",
       "sleep",
       "work",
-      "alert"
+      "alert",
+      "tired"
     ],
     "height": 1.676,
     "slots": [
@@ -300,7 +303,8 @@
       "run",
       "sleep",
       "work",
-      "alert"
+      "alert",
+      "tired"
     ],
     "height": 1.626,
     "slots": [

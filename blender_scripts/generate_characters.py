@@ -8,7 +8,7 @@ Exports to assets/models/characters/:
         mitten hands, boots) bound to a humanoid skeleton (BONES), with recolourable
         material slots (SLOTS: near-white textures that Godot tints per NPC) and every
         signature accessory `acc_<name>` (ACCESSORIES: separate skinned meshes, shown or
-        hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert.
+        hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert, tired (one-shot).
     saci.glb
         The one-legged Saci: big friendly head, floppy red cap (carapuça; `cap`, `cap_tip` bones so
         its tip sways), big clay pipe, red shorts. Fixed material slots (SACI_SLOTS). Clips
@@ -43,7 +43,7 @@ BONES = [
     "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R",
 ]
 SLOTS = ["skin", "hair", "shirt", "pants", "shoes", "accent"]
-VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert"]
+VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert", "tired"]
 BODY_KINDS = ["male", "male_stout", "female", "female_stout"]
 # Every body carries every accessory, so any profile can wear any of them.
 ACCESSORIES = [
@@ -826,6 +826,17 @@ def alert_pose(t: float) -> dict:
     return pose
 
 
+def tired_pose(t: float) -> dict:
+    """Out of breath: bends forward and drops the head twice, upright at t = 0, 0.5 and 1."""
+    b = 0.5 - 0.5 * math.cos(4.0 * math.pi * t)
+    pose = {"spine": (-35.0 * b, 0.0, 0.0), "chest": (-10.0 * b + 1.5 * wave(t, 4), 0.0, 0.0),
+            "head": (-25.0 * b, 0.0, 0.0), ROOT_OFFSET: (0.0, 0.0, -0.03 * b)}
+    for side in ("L", "R"):
+        _limbs(pose, side, thigh=6.0 * b, shin=-12.0 * b, arm=(20.0 + 30.0 * b, 10.0),
+               forearm=20.0 + 15.0 * b)
+    return pose
+
+
 # (clip, frames at 24 fps, pose, samples). Short legs: walk and run cycles are quicker than a
 # realistic body's (NpcAppearance.walk_clip_speed / run_clip_speed match their stride).
 VILLAGER_CLIP_SPECS = [
@@ -835,7 +846,10 @@ VILLAGER_CLIP_SPECS = [
     ("sleep", 96, sleep_pose, 6),
     ("work", 32, work_pose, 8),
     ("alert", 96, alert_pose, 8),
+    ("tired", 48, tired_pose, 12),
 ]
+# Clips that play once (and hold their last pose) instead of cycling.
+VILLAGER_ONE_SHOT = {"tired"}
 
 
 def generate_villager(kind: str) -> dict:
@@ -853,7 +867,8 @@ def generate_villager(kind: str) -> dict:
         acc_sk.to_object(acc, armature)
     print(f"villager_{kind} vertices: {counts}")
     for name, frames, pose_at, samples in VILLAGER_CLIP_SPECS:
-        rigging.add_clip(armature, name, frames, pose_at, samples)
+        rigging.add_clip(armature, name, frames, pose_at, samples,
+                         loop=name not in VILLAGER_ONE_SHOT)
     common.export_glb(OUTPUT_DIR / f"villager_{kind}.glb", animations=True)
     return {"bones": BONES, "clips": VILLAGER_CLIPS, "slots": SLOTS,
             "accessories": ACCESSORIES, "height": round(body.head_top, 3)}
