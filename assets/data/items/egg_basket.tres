@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/props/egg_basket.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/world/item_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+id = &"egg_basket"
+display_name_key = "ITEM_EGG_BASKET"
+relevance = 2
+owner_npc_id = &"tadeu"
+model = ExtResource("1_model")

@@ -10,3 +10,11 @@ extends Resource
 @export_range(1, 10) var relevance: int = 1
 @export var owner_npc_id: StringName
 @export var model: PackedScene
+
+const DATA_PATH: String = "res://assets/data/items/%s.tres"
+
+
+## The item's data resource, or null when there is none.
+static func load_by_id(item_id: StringName) -> ItemData:
+	var path: String = DATA_PATH % item_id
+	return load(path) as ItemData if ResourceLoader.exists(path) else null

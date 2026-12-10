@@ -27,6 +27,11 @@ ITEM_BREAD,Pão
 ITEM_FRUIT_CRATE,Caixote de frutas
 ITEM_FRUIT_SCALE,Balança da quitanda
 ITEM_GUARD_LANTERN,Lanterna do vigia
+ITEM_SMITH_HAMMER,Martelo do ferreiro
+ITEM_HERB_BASKET,Cesto de ervas
+ITEM_EGG_BASKET,Cesto de ovos
+ITEM_CACHACA_JUG,Moringa de cachaça
+ITEM_ERRAND_BASKET,Cesta de recados
 PROMPT_PICK_UP,Pegar %s
 PROMPT_PEEK,Espiar pela janela
 PROMPT_OPEN_DOOR,Abrir porta
@@ -59,6 +64,11 @@ MSG_MISSING_BREAD,O pão da Dona Clara sumiu!
 MSG_MISSING_FRUIT_CRATE,O caixote de frutas do Seu Joaquim sumiu!
 MSG_MISSING_FRUIT_SCALE,A balança da quitanda sumiu!
 MSG_MISSING_GUARD_LANTERN,A lanterna do Vigia Tiago sumiu!
+MSG_MISSING_SMITH_HAMMER,O martelo do Mestre Otto sumiu! Sem ele a bigorna fica parada.
+MSG_MISSING_HERB_BASKET,O cesto de ervas da Dona Zulmira sumiu!
+MSG_MISSING_EGG_BASKET,O cesto de ovos do Seu Tadeu sumiu!
+MSG_MISSING_CACHACA_JUG,A moringa de cachaça do Zé da Noite sumiu!
+MSG_MISSING_ERRAND_BASKET,A cesta de recados da Bia sumiu!
 MSG_ITEM_STASHED,Escondido na caverna: %s.
 MSG_ITEM_REPLACED,Mestre Otto fez uma reposição: %s.
 MSG_RUMOR,%s anda espalhando pela vila: “%s sumiu!”

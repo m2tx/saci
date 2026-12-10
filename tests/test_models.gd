@@ -14,7 +14,10 @@ const STATIC_PROPS: Array[String] = [
 	"barrel", "barrel_stack", "crate", "crate_stack", "hay_bale", "water_trough", "cart",
 	"sack_pile", "torch_post",
 ]
-const STEALABLE_PROPS: Array[String] = ["axe", "bread", "fruit_crate", "scale", "lantern"]
+const STEALABLE_PROPS: Array[String] = [
+	"axe", "bread", "fruit_crate", "scale", "lantern",
+	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket",
+]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
 const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
 ## Landscape models (Stage 12): only the lake collides.

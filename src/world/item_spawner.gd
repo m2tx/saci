@@ -3,8 +3,14 @@
 class_name ItemSpawner
 extends Node3D
 
+const GROUP: StringName = &"item_spawners"
+
 ## item_id → [ItemData, anchor_marker, anchor_offset]
 var _anchors: Dictionary = {}
+
+
+func _init() -> void:
+	add_to_group(GROUP)
 
 
 func _ready() -> void:
@@ -13,6 +19,11 @@ func _ready() -> void:
 		if stealable != null and stealable.item != null:
 			_anchors[stealable.item.id] = [stealable.item, stealable.anchor_marker, stealable.anchor_offset]
 	EventBus.item_replaced.connect(_on_item_replaced)
+
+
+## Building spot where `item_id` belongs (empty when unknown).
+func anchor_marker_of(item_id: StringName) -> StringName:
+	return _anchors[item_id][1] if _anchors.has(item_id) else &""
 
 
 func has_item_in_world(item_id: StringName) -> bool:

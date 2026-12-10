@@ -5,8 +5,8 @@ Usage: blender --background --factory-startup --python blender_scripts/generate_
 
 Each prop is exported to assets/models/props/<name>.glb with one visible mesh
 named <name>. Static props also carry a `<name>_col` StaticBody3D (from a
-`-colonly` object). Stealable items (axe, bread, fruit_crate, scale, lantern)
-have no collision: Godot wraps them in their own interactable body.
+`-colonly` object). Stealable items (axe, bread, fruit_crate, scale, lantern,
+smith_hammer, herb_basket, egg_basket, cachaca_jug, errand_basket) have no collision: Godot wraps them in their own interactable body.
 Origin is the centre of the base; front faces Godot -Z.
 """
 
@@ -48,6 +48,59 @@ def scale(m: MeshBuilder, col: MeshBuilder | None) -> None:
     m.box((0.0, 0.0, 0.47), (0.5, 0.02, 0.02), "metal")
     for x in (-0.24, 0.24):
         m.cylinder((x, 0.0, 0.25), 0.1, 0.02, "metal", segments=12)
+
+
+def smith_hammer(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Mestre Otto's forging hammer, lying on its side (handle along x)."""
+    m.cylinder((-0.2, 0.0, 0.03), 0.022, 0.36, "furniture", segments=8, axis="x")
+    m.box((0.19, 0.0, 0.045), (0.07, 0.16, 0.08), "metal")
+    m.cylinder((0.19, 0.08, 0.045), 0.035, 0.03, "metal", segments=8, axis="y")
+
+
+def _basket(m: MeshBuilder, radius: float, height: float, handle: bool = True) -> None:
+    """Woven straw basket flaring out to the rim, with an optional arched handle."""
+    m.cylinder((0.0, 0.0, 0.0), radius * 0.8, height, "straw", segments=12, radius_top=radius)
+    m.cylinder((0.0, 0.0, height - 0.02), radius + 0.01, 0.03, "fence", segments=12)
+    if handle:
+        arch = 0.16
+        for i in range(7):
+            a0 = math.pi * i / 7
+            a1 = math.pi * (i + 1) / 7
+            p0 = (math.cos(a0) * radius, 0.0, height + math.sin(a0) * arch)
+            p1 = (math.cos(a1) * radius, 0.0, height + math.sin(a1) * arch)
+            m.limb(p0, p1, 0.012, "fence")
+
+
+def herb_basket(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Dona Zulmira's basket of freshly picked herbs."""
+    _basket(m, 0.17, 0.13)
+    rng = random.Random(41)
+    for _ in range(7):
+        x, y = rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1)
+        m.sphere((x, y, 0.15), rng.uniform(0.05, 0.07), "herbs", scale=(1.0, 1.0, 0.7))
+
+
+def egg_basket(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Seu Tadeu's basket of eggs from the farm."""
+    _basket(m, 0.16, 0.11)
+    for i, (x, y) in enumerate(((-0.06, -0.05), (0.06, -0.05), (0.0, 0.06), (-0.08, 0.05), (0.08, 0.05))):
+        m.sphere((x, y, 0.12 + (i % 2) * 0.01), 0.04, "bed_sheet", scale=(1.0, 1.0, 1.3))
+
+
+def cachaca_jug(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Zé da Noite's clay jug of cachaça with a cork and a small loop handle."""
+    m.sphere((0.0, 0.0, 0.14), 0.13, "brick", scale=(1.0, 1.0, 1.1), subdivisions=2)
+    m.cylinder((0.0, 0.0, 0.0), 0.08, 0.04, "brick", segments=12)
+    m.cylinder((0.0, 0.0, 0.26), 0.045, 0.08, "brick", segments=10, radius_top=0.035)
+    m.cylinder((0.0, 0.0, 0.33), 0.03, 0.04, "furniture", segments=8)
+    m.limb((0.04, 0.0, 0.3), (0.13, 0.0, 0.24), 0.014, "brick")
+    m.limb((0.13, 0.0, 0.24), (0.12, 0.0, 0.16), 0.014, "brick")
+
+
+def errand_basket(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Bia's errand basket, covered with a red-checked cloth."""
+    _basket(m, 0.19, 0.14)
+    m.box((0.0, 0.0, 0.15), (0.3, 0.28, 0.03), "fabric")
 
 
 def anvil(m: MeshBuilder, col: MeshBuilder | None) -> None:
@@ -387,6 +440,11 @@ PROPS = {
     "fruit_crate": (fruit_crate, False),
     "scale": (scale, False),
     "lantern": (lantern, False),
+    "smith_hammer": (smith_hammer, False),
+    "herb_basket": (herb_basket, False),
+    "egg_basket": (egg_basket, False),
+    "cachaca_jug": (cachaca_jug, False),
+    "errand_basket": (errand_basket, False),
     "anvil": (anvil, True),
     "bed": (bed, True),
     "firewood_full": (firewood_full, True),

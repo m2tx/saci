@@ -67,6 +67,8 @@ var _catch_cooldown: float = 0.0
 var _last_blocked: bool = false
 ## The current INVESTIGATE is the search after losing sight of the Saci.
 var _searching_for_player: bool = false
+## Missing items of this NPC it has already noticed (item_missing_noticed sent).
+var _noticed_missing: Array[StringName] = []
 
 
 ## Called by the Npc once its components are ready (children are ready before parents).
@@ -81,6 +83,7 @@ func setup(owner_npc: Npc) -> void:
 	npc.perception.noise_heard.connect(_on_noise_heard)
 	if responds_to_guard_alerts:
 		EventBus.guard_alerted.connect(_on_guard_alerted)
+	EventBus.item_replaced.connect(func(item_id: StringName) -> void: _noticed_missing.erase(item_id))
 
 
 func _physics_process(delta: float) -> void:
@@ -211,7 +214,7 @@ func _enter_arrival_state() -> void:
 			npc.sleep.begin_rest()
 		State.SEARCH_ITEM:
 			_set_state(State.SEARCH_ITEM)
-			EventBus.item_missing_noticed.emit(decision.missing_item_id, npc.npc_id)
+			notice_missing(decision.missing_item_id)
 			EventBus.replacement_requested.emit(decision.missing_item_id, npc.npc_id)
 		_:
 			_set_state(_arrival_state)
@@ -219,6 +222,7 @@ func _enter_arrival_state() -> void:
 				npc.face_point(destination.global_position)
 			if _is_lighting_torches(state):
 				_relight_torch_near(npc.global_position)
+			notice_owned_missing_at(target_marker)
 
 
 func _on_time_advanced(game_minutes: float) -> void:
@@ -289,6 +293,36 @@ func chase(player: Node3D) -> void:
 		_set_state(State.CHASE)
 		EventBus.player_spotted.emit(npc.npc_id, player.global_position)
 	npc.navigate_to(player.global_position, true)
+
+
+## Reports a missing item once (event feed, GDD §4.3).
+func notice_missing(item_id: StringName) -> void:
+	if item_id in _noticed_missing:
+		return
+	_noticed_missing.append(item_id)
+	EventBus.item_missing_noticed.emit(item_id, npc.npc_id)
+
+
+## On arriving at `marker`: notices this NPC's missing items that belong in the same building.
+func notice_owned_missing_at(marker: StringName) -> void:
+	var building: String = building_of(marker)
+	if building.is_empty():
+		return
+	var spawner: ItemSpawner = get_tree().get_first_node_in_group(ItemSpawner.GROUP) as ItemSpawner
+	if spawner == null:
+		return
+	for item_id: StringName in WorldState.missing_items:
+		var item: ItemData = ItemData.load_by_id(item_id)
+		if item != null and item.owner_npc_id == npc.npc_id \
+				and building_of(spawner.anchor_marker_of(item_id)) == building:
+			notice_missing(item_id)
+
+
+## Building id of a `<building>_spot_<name>` marker; empty for world markers.
+static func building_of(marker: StringName) -> String:
+	var text: String = String(marker)
+	var at: int = text.find("_spot_")
+	return text.substr(0, at) if at > 0 else ""
 
 
 # --- senses -------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 ## An item lying in the world that the Saci can take (GDD §2 pillar 1).
 ## Shows `item.model`; placed at `anchor_marker` (a building spot) when it enters the tree.
+## An ItemGlint above it twinkles when the Saci comes near.
 class_name StealableItem
 extends Interactable
 
@@ -11,12 +12,19 @@ const PICK_RADIUS: float = 0.6
 @export var anchor_offset: Vector3 = Vector3.ZERO
 
 var visual: Node3D
+var glint: ItemGlint
 
 
 func _ready() -> void:
 	if item != null and item.model != null and visual == null:
 		visual = item.model.instantiate()
 		add_child(visual)
+	if item != null and glint == null:
+		glint = ItemGlint.new()
+		glint.name = "Glint"
+		add_child(glint)
+		if visual != null:
+			glint.fit_above(visual)
 	if get_node_or_null(^"CollisionShape3D") == null:
 		var shape: CollisionShape3D = CollisionShape3D.new()
 		shape.name = "CollisionShape3D"

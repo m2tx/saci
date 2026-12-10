@@ -9,6 +9,11 @@
 [ext_resource type="Resource" path="res://assets/data/items/fruit_crate.tres" id="7_crate"]
 [ext_resource type="Resource" path="res://assets/data/items/fruit_scale.tres" id="8_scale"]
 [ext_resource type="Resource" path="res://assets/data/items/guard_lantern.tres" id="9_lantern"]
+[ext_resource type="Resource" path="res://assets/data/items/smith_hammer.tres" id="12_hammer"]
+[ext_resource type="Resource" path="res://assets/data/items/herb_basket.tres" id="13_herbs"]
+[ext_resource type="Resource" path="res://assets/data/items/egg_basket.tres" id="14_eggs"]
+[ext_resource type="Resource" path="res://assets/data/items/cachaca_jug.tres" id="15_jug"]
+[ext_resource type="Resource" path="res://assets/data/items/errand_basket.tres" id="16_errand"]
 [ext_resource type="Script" path="res://src/systems/continuous_noise_emitter.gd" id="10_emitter"]
 [ext_resource type="Script" path="res://src/systems/guard_hearing_zone.gd" id="11_guard"]
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/bento.tscn" id="20_bento"]
@@ -63,6 +68,36 @@ script = ExtResource("3_item")
 item = ExtResource("9_lantern")
 anchor_marker = &"guard_post_spot_lantern"
 
+[node name="SmithHammer" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("12_hammer")
+anchor_marker = &"smithy_spot_workbench"
+anchor_offset = Vector3(0, 0.9, -0.65)
+
+[node name="HerbBasket" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("13_herbs")
+anchor_marker = &"healer_house_spot_herb_shelf"
+anchor_offset = Vector3(1.2, 0.74, 0.9)
+
+[node name="EggBasket" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("14_eggs")
+anchor_marker = &"farm_spot_sacks"
+anchor_offset = Vector3(2.7, 0.74, 1.5)
+
+[node name="CachacaJug" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("15_jug")
+anchor_marker = &"tavern_spot_bar"
+anchor_offset = Vector3(-0.8, 1.05, -0.85)
+
+[node name="ErrandBasket" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("16_errand")
+anchor_marker = &"bakery_spot_work_table"
+anchor_offset = Vector3(0.4, 0.74, -0.7)
+
 [node name="FirewoodDepot" type="Node3D" parent="."]
 script = ExtResource("40_depot")
 
@@ -77,6 +112,7 @@ radius = 15.0
 masking_strength = 0.5
 active_periods = Array[Vector2]([Vector2(8, 12), Vector2(13, 18)])
 anchor_marker = &"smithy_spot_anvil"
+required_item_id = &"smith_hammer"
 
 [node name="TavernNoise" type="Node3D" parent="Sound"]
 script = ExtResource("10_emitter")

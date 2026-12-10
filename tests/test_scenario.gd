@@ -102,7 +102,9 @@ func test_three_days_of_sabotage() -> void:
 	# The stolen axe stays stashed: nobody asks Otto for a new one.
 	check(WorldState.is_item_stolen(AXE), "axe in the cave stash")
 	check(WorldState.is_item_missing(AXE), "axe still missing for Bento")
-	check(noticed.is_empty() and replaced.is_empty(), "a tired Bento never goes looking for it")
+	# He sees the empty axe rack at breakfast (once), but never goes to ask Otto.
+	check_eq(noticed, [[2, AXE, &"bento"]], "Bento notices the empty rack at home")
+	check(replaced.is_empty(), "a tired Bento never goes looking for it")
 	# Sleep sabotage: only Bento was woken, and his day 3 failed.
 	check_eq(wake_ups.keys(), [&"bento"], "only Bento was woken")
 	var bento_nights: Array = rest_outcomes.get(&"bento", [])

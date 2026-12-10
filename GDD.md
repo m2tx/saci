@@ -66,6 +66,23 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 * Itens possuem **níveis distintos de relevância** para o vilarejo (ex.: frutas/objetos pessoais vs. ferramentas essenciais/itens comunitários).
 * O sumiço de itens relevantes pode acionar o envio de **Guardas da Capital**, reforçando a vigilância e aumentando a dificuldade no vilarejo por um período temporário.
+* **Itens roubáveis (um por morador):**
+
+  | Item | Dono | Onde fica | Relevância | Efeito do sumiço |
+  | :--- | :--- | :--- | :---: | :--- |
+  | Machado do lenhador | Seu Bento | Bancada da casa do lenhador | 7 | Sem corte de lenha; pede outro ao Mestre Otto. |
+  | Martelo do ferreiro | Mestre Otto | Bancada da ferraria | 6 | A bigorna fica em silêncio (some o mascaramento de som) e Otto não forja nada até fazer outro martelo, mais devagar. |
+  | Lanterna do vigia | Vigia Tiago | Guarita | 5 | Alarde na vila. |
+  | Balança da quitanda | Seu Joaquim | Banca | 3 | Alarde na vila. |
+  | Moringa de cachaça | Zé da Noite | Balcão da taverna | 3 | Alarde na vila. |
+  | Caixote de frutas | Seu Joaquim | Estoque da quitanda | 2 | Alarde leve. |
+  | Cesto de ervas | Dona Zulmira | Mesa da casa da benzedeira | 2 | Alarde leve. |
+  | Cesto de ovos | Seu Tadeu | Mesa do sítio | 2 | Alarde leve. |
+  | Pão | Dona Clara | Balcão da padaria | 1 | Travessura. |
+  | Cesta de recados | Bia | Mesa da padaria | 1 | Travessura. |
+
+  O dono percebe o sumiço quando chega a um ponto da rotina no mesmo prédio do item. A relevância alimenta a escalada de segurança, e Bia espalha o boato.
+* **Marca sutil:** um pequeno brilho em forma de estrela pisca por um instante a cada poucos segundos sobre o item, e só aparece quando o Saci está a uns 7 m dele.
 
 ### 4.4. Fuga pela Mata
 
