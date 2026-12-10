@@ -3,7 +3,7 @@
 class_name SaciController
 extends CharacterBody3D
 
-enum State { IDLE, WALK, SNEAK, JUMP, INTERACT }
+enum State { IDLE, WALK, SNEAK, JUMP, INTERACT, THROW }
 
 signal state_changed(state: State)
 signal camera_mode_changed(first_person: bool)
@@ -36,6 +36,8 @@ const WHISTLE_SOUNDS: Array[String] = [
 ## About the length of a whistle, so they never overlap.
 @export var whistle_cooldown: float = 1.6
 @export var whistle_duration: float = 0.3
+## Seconds the throw gesture shows (movement is not locked).
+@export var throw_duration: float = 0.4
 ## Movement is locked this long after an interaction.
 @export var interact_duration: float = 0.4
 @export var spawn_marker: StringName = &"SaciSpawn"
@@ -52,6 +54,9 @@ var input_enabled: bool = true
 var _step_accumulator: float = 0.0
 var _interact_timer: float = 0.0
 var _whistle_timer: float = 0.0
+## Aims and throws stones (created in _ready).
+var stone_thrower: StoneThrower
+var _throw_timer: float = 0.0
 ## Plays the whistle (created in _ready, a child at mouth height).
 var whistle_voice: AudioStreamPlayer3D
 var _whistles: Array[AudioStream] = []
@@ -63,6 +68,10 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 func _ready() -> void:
 	add_to_group(PLAYER_GROUP)
 	_create_whistle_voice()
+	stone_thrower = StoneThrower.new()
+	stone_thrower.setup(self)
+	add_child(stone_thrower)
+	stone_thrower.stone_thrown.connect(func(_stone: ThrownStone) -> void: _throw_timer = throw_duration)
 	camera_rig.mode_changed.connect(camera_mode_changed.emit)
 	camera_rig.mode_changed.connect(_on_camera_mode_changed)
 	if not spawn_marker.is_empty():
@@ -77,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		input_dir = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 		sneaking = Input.is_action_pressed(&"sneak")
 		jump_pressed = Input.is_action_just_pressed(&"jump")
+	stone_thrower.update_input(input_enabled and Input.is_action_pressed(&"throw_stone"))
 	simulate(delta, input_dir, sneaking, jump_pressed)
 
 
@@ -95,6 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bool) -> void:
 	_sneaking = sneaking
 	_whistle_timer = maxf(_whistle_timer - delta, 0.0)
+	_throw_timer = maxf(_throw_timer - delta, 0.0)
 	if _interact_timer > 0.0:
 		_interact_timer -= delta
 		input_dir = Vector2.ZERO
@@ -131,6 +142,12 @@ func get_noise_radius(base_radius: float, sneaking: bool) -> float:
 
 func emit_noise(radius: float, intensity: float, source_type: StringName) -> void:
 	EventBus.noise_emitted.emit(global_position, radius, intensity, source_type)
+
+
+## Turns the body towards a horizontal direction at once (e.g. the throw).
+func face_direction(direction: Vector3) -> void:
+	if Vector2(direction.x, direction.z).length_squared() > 0.0001 and not is_first_person():
+		visual.rotation.y = atan2(-direction.x, -direction.z)
 
 
 ## Nearest interactable in reach that accepts the player, or null.
@@ -224,6 +241,8 @@ func _update_state(sneaking: bool) -> void:
 	var new_state: State
 	if _interact_timer > 0.0:
 		new_state = State.INTERACT
+	elif _throw_timer > 0.0:
+		new_state = State.THROW
 	elif not is_on_floor():
 		new_state = State.JUMP
 	elif sneaking:

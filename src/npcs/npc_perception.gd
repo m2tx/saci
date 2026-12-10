@@ -27,6 +27,7 @@ const PLAYER_CHEST: float = 0.6
 @export_range(0.0, 1.0) var hearing_threshold: float = 0.15
 @export var suspicious_sounds: Array[StringName] = [
 	&"door_open", &"door_close", &"door_force", &"whistle", &"landing", &"footstep",
+	&"stone_impact",
 ]
 
 var enabled: bool = true

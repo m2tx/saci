@@ -1,6 +1,6 @@
 ## Plays the Saci model's clips (Stage 15) from the SaciController's state, speed and
 ## carry slot: he hops on his one leg, crouches when sneaking, holds the carried item in
-## both hands, and plays one-shot jump / land / interact clips.
+## both hands, and plays one-shot jump / land / interact / throw clips.
 class_name SaciAnimator
 extends Node
 
@@ -47,6 +47,8 @@ static func choose_clip(state: SaciController.State, horizontal_speed: float, ve
 	match state:
 		SaciController.State.INTERACT:
 			return &"interact"
+		SaciController.State.THROW:
+			return &"throw"
 		SaciController.State.JUMP:
 			return &"jump" if vertical_speed > RISING_SPEED else &"fall"
 		SaciController.State.SNEAK:
@@ -78,7 +80,7 @@ func update(delta: float) -> void:
 	var entered: bool = state != _last_state
 	_last_state = state
 	match clip:
-		&"interact", &"jump":
+		&"interact", &"jump", &"throw":
 			if entered:
 				animator.restart(clip, 0.08)
 		&"land":

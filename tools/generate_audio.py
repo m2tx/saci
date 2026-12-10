@@ -16,6 +16,7 @@ Sounds (22.05 kHz, mono, 16-bit):
   snore_0, snore_1   one breath of snoring each
   axe_chop           an axe biting into a trunk
   saci_whistle_0..2  the Saci's breathy, eerie whistle (long fall, rise-and-fall, three calls)
+  stone_hit_0, _1    a thrown stone: a hard clack, a smaller bounce and a short roll
 """
 
 from __future__ import annotations
@@ -401,6 +402,31 @@ def saci_whistle(rng: random.Random, kind: int) -> list[float]:
     return out
 
 
+def clack(rng: random.Random, pitch: float) -> list[float]:
+    """Stone on hard ground: a sharp band-passed click with two short ringing partials."""
+    n = int(0.12 * RATE)
+    out = [0.0] * n
+    for f, amp, tau in ((pitch, 0.6, 0.018), (pitch * 2.7, 0.35, 0.01), (pitch * 0.45, 0.5, 0.03)):
+        for i in range(n):
+            out[i] += amp * math.sin(TAU * f * i / RATE) * math.exp(-i / (tau * RATE))
+    click = biquad(noise(rng, 0.03), "bandpass", pitch * 1.6, 1.2)
+    mix(out, apply(click, decay(len(click), 0.004)), 0, 1.4)
+    return out
+
+
+def stone_hit(rng: random.Random) -> list[float]:
+    """First impact, one smaller bounce, then a brief gritty roll."""
+    pitch = rng.uniform(1200, 1700)
+    out = silence(0.75)
+    mix(out, clack(rng, pitch), 0)
+    bounce = int(rng.uniform(0.16, 0.24) * RATE)
+    mix(out, clack(rng, pitch * rng.uniform(1.05, 1.2)), bounce, 0.45)
+    roll = biquad(noise(rng, 0.35), "bandpass", 2600, 0.9)
+    roll = [r * (0.5 + 0.5 * abs(math.sin(TAU * 23 * i / RATE))) for i, r in enumerate(roll)]
+    mix(out, apply(roll, decay(len(roll), 0.08)), bounce + int(0.06 * RATE), 0.25)
+    return out
+
+
 # --- loops ----------------------------------------------------------------------------
 
 
@@ -491,6 +517,8 @@ def main() -> None:
     write_wav("axe_chop", normalize(axe_chop(random.Random(501))))
     for kind in range(3):
         write_wav(f"saci_whistle_{kind}", normalize(saci_whistle(random.Random(601 + kind), kind), 0.85))
+    for i in range(2):
+        write_wav(f"stone_hit_{i}", normalize(stone_hit(random.Random(701 + i))))
 
 
 if __name__ == "__main__":

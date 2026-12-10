@@ -93,6 +93,12 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 * **À noite eles não entram na mata:** um morador que persegue o Saci ou ouve um barulho dentro da mata à noite para na borda, fica olhando para as árvores por um tempo e volta à rotina. Os guardas (Vigia Tiago e Guardas da Capital) entram só alguns metros antes de desistir.
 * **Indicador de perseguição:** a roda de barulho do HUD fica âmbar enquanto alguém procura o Saci onde o viu por último e vermelha pulsante enquanto alguém o persegue.
 
+### 4.5. Pedras para Distrair
+
+* **Arremesso:** o Saci tem pedras à vontade (não ocupam a mão do item carregado). Segurando o botão de arremesso aparece uma trajetória pontilhada e um anel no chão mostrando onde a pedra vai cair, na direção da câmera; quanto mais a câmera olha para o horizonte, mais longe (até uns 15 m). Ao soltar, ele arremessa. Entre um arremesso e outro há uns 3 s de espera.
+* **Onde a pedra cai:** ela estala no chão e faz um barulho que se ouve a uns 14 m dali, não onde o Saci está.
+* **Reação dos moradores:** quem está acordado e ouve vai direto até o local investigar, olha em volta por um tempo (uns 20 min de jogo) e, se não avistar o Saci, volta à rotina. Quem avista o Saci no caminho passa a persegui-lo. Quem dorme leve perto dali pode acordar.
+
 ---
 
 ## 5. Elenco, Lojas e Rotinas

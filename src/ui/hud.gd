@@ -61,7 +61,8 @@ func refresh() -> void:
 	var target: Interactable = saci.get_interaction_target() if saci != null and saci.is_inside_tree() else null
 	prompt_label.text = UiText.prompt_text(target) if target != null else ""
 	hints_label.text = tr("HUD_HINTS") % [
-		UiText.action_key_label(&"whistle"), UiText.action_key_label(&"sneak"),
+		UiText.action_key_label(&"whistle"), UiText.action_key_label(&"throw_stone"),
+		UiText.action_key_label(&"sneak"),
 		UiText.action_key_label(&"toggle_camera"),
 	]
 

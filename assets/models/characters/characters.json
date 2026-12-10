@@ -29,7 +29,8 @@
       "land",
       "interact",
       "carry_idle",
-      "carry_hop"
+      "carry_hop",
+      "throw"
     ],
     "height": 1.099,
     "looping": [

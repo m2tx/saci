@@ -883,7 +883,7 @@ SACI_BONES = [
 ]
 SACI_SLOTS = ["saci_skin", "saci_cap", "saci_shorts", "saci_pipe"]
 SACI_CLIPS = ["idle", "hop", "sneak_idle", "sneak_hop", "jump", "fall", "land", "interact",
-              "carry_idle", "carry_hop"]
+              "carry_idle", "carry_hop", "throw"]
 # Joints (metres). The single leg stands under the middle of the body; the big head is
 # about 40% of the height. Shoulder to chest base stays 0.12 m so the carry pose's hands
 # still meet at the CarryAnchor (saci.tscn).
@@ -1128,6 +1128,30 @@ def saci_interact_pose(t: float) -> dict:
     return pose
 
 
+def saci_throw_pose(t: float) -> dict:
+    """Overarm throw with the right hand: wind back (first third), whip forward over the
+    shoulder, then settle. The chest turns with the arm."""
+    if t < 0.35:
+        k = math.sin(0.5 * math.pi * t / 0.35)  # 0 -> 1: wound up
+        arm, twist, lean = -70.0 * k, -18.0 * k, 4.0 * k
+    elif t < 0.6:
+        k = (t - 0.35) / 0.25  # the whip
+        k = k * k * (3.0 - 2.0 * k)
+        arm, twist, lean = -70.0 + 190.0 * k, -18.0 + 34.0 * k, 4.0 - 16.0 * k
+    else:
+        k = (t - 0.6) / 0.4
+        k = k * k * (3.0 - 2.0 * k)
+        arm, twist, lean = 120.0 - 116.0 * k, 16.0 - 16.0 * k, -12.0 + 12.0 * k
+    pose = {"spine": (lean, 0.0, 0.0), "chest": (0.0, 0.0, twist), "head": (-lean * 0.5, 0.0, -twist * 0.5),
+            "cap_tip": (-lean * 1.5, 0.0, 0.0)}
+    _saci_leg(pose, 7.0 + 0.5 * abs(lean), -14.0 - abs(lean))
+    _saci_arms(pose)
+    pose["upper_arm.R"] = (arm, 10.0, 0.0)
+    pose["forearm.R"] = (30.0 if arm < 0.0 else 10.0, 0.0, 0.0)
+    pose["upper_arm.L"] = (-0.3 * arm, -14.0, 0.0)
+    return pose
+
+
 # (clip, frames at 24 fps, pose, samples, loops)
 SACI_CLIP_SPECS = [
     ("idle", 64, saci_idle_pose, 8, True),
@@ -1140,6 +1164,7 @@ SACI_CLIP_SPECS = [
     ("interact", 10, saci_interact_pose, 5, False),
     ("carry_idle", 64, lambda t: saci_idle_pose(t, carry=True), 8, True),
     ("carry_hop", 12, lambda t: saci_hop_pose(t, carry=True), 8, True),
+    ("throw", 10, saci_throw_pose, 10, False),
 ]
 
 

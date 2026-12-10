@@ -42,6 +42,9 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 ## Game minutes a guard looks around at each random search point.
 @export var guard_search_pause_minutes: float = 3.0
 ## Real seconds without seeing the Saci before a chase turns into an investigation.
+## Noises that draw an awake NPC straight there, without the alert pause (a thrown
+## stone, GDD §4.5): it looks around for `investigate_minutes`, then resumes the routine.
+@export var distraction_sounds: Array[StringName] = [&"stone_impact"]
 @export var lose_sight_seconds: float = 3.0
 @export var catch_distance: float = 1.0
 ## Real seconds the Saci is ignored after being caught (lets it run away).
@@ -451,6 +454,9 @@ func _update_chase(delta: float) -> void:
 
 func _on_noise_heard(noise: NoiseEvent) -> void:
 	if state == State.CHASE or state == State.SLEEP:
+		return
+	if noise.source_type in distraction_sounds and not (state == State.INVESTIGATE and _searching_for_player):
+		investigate(noise.origin)
 		return
 	_alert_at(noise.origin)
 
