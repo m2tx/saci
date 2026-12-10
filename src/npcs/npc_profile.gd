@@ -16,6 +16,10 @@ extends Resource
 ## At night, how far (m) into the forest this NPC follows the Saci or a noise before
 ## turning back to the edge (GDD §4 "fuga pela mata"): 0 for villagers, a few metres for guards.
 @export_range(0.0, 50.0, 0.5) var night_forest_reach: float = 0.0
+## Real seconds this NPC can run on a full stamina bar before it has to walk (GDD §4.4).
+@export_range(0.5, 60.0, 0.5) var stamina_seconds: float = 5.0
+## Guards search the area at random after losing the Saci; villagers soon give up.
+@export var is_guard: bool = false
 ## Look (Stage 14, NpcAppearance). `color` is the shirt: each villager's own colour.
 @export var color: Color = Color.WHITE
 ## Base model: &"male", &"male_stout", &"female" or &"female_stout" (NpcAppearance.BODY_SCENES).

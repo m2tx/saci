@@ -19,9 +19,8 @@ const LYING_CENTER_OFFSET: float = 0.8
 @export var walk_speed: float = 2.2
 @export var run_speed: float = 3.8
 @export var turn_speed: float = 10.0
-## Speed multipliers among the trees (GDD §4 "fuga pela mata"): a chaser falls behind the Saci.
-@export var forest_run_factor: float = 0.6
-@export var forest_walk_factor: float = 0.8
+## Stamina seconds regained per real second while not running (GDD §4.4).
+@export var stamina_recovery_rate: float = 0.5
 ## Moving this long without covering `stuck_distance` warps to the next path point;
 ## after MAX_STUCK_WARPS the move counts as arrived.
 @export var stuck_seconds: float = 4.0
@@ -39,6 +38,10 @@ var npc_id: StringName = &""
 var moving: bool = false
 var running: bool = false
 var lying: bool = false
+## Real seconds of running left (full = profile.stamina_seconds).
+var stamina: float = 5.0
+## Out of breath: walks even when running, until stamina is full again.
+var winded: bool = false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _stuck_timer: float = 0.0
 var _stuck_origin: Vector3 = Vector3.ZERO
@@ -52,6 +55,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	if profile != null:
 		npc_id = profile.id
+		stamina = profile.stamina_seconds
 		sleep.profile = profile
 		sleep.npc_id = profile.id
 		appearance.apply(profile, self)
@@ -68,6 +72,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
+	update_stamina(delta)
 	var horizontal: Vector3 = Vector3.ZERO
 	if moving and is_navigation_ready():
 		# Query the next point first: it (re)builds the path after a new target, so
@@ -87,12 +92,31 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-## Current ground speed: walk or run, slower in the forest.
+## Current ground speed: run while there is stamina, otherwise walk.
 func get_move_speed() -> float:
-	var speed: float = run_speed if running else walk_speed
-	if is_in_forest():
-		speed *= forest_run_factor if running else forest_walk_factor
-	return speed
+	return run_speed if is_sprinting() else walk_speed
+
+
+## Running and not out of breath.
+func is_sprinting() -> bool:
+	return running and not winded
+
+
+func get_max_stamina() -> float:
+	return profile.stamina_seconds if profile != null else 5.0
+
+
+## Drains stamina while sprinting; refills it otherwise. Empty → winded until full again.
+func update_stamina(delta: float) -> void:
+	var max_stamina: float = get_max_stamina()
+	if moving and is_sprinting():
+		stamina = maxf(stamina - delta, 0.0)
+		if stamina <= 0.0:
+			winded = true
+	else:
+		stamina = minf(stamina + stamina_recovery_rate * delta, max_stamina)
+		if stamina >= max_stamina:
+			winded = false
 
 
 func get_clearing() -> VillageClearing:

@@ -33,27 +33,6 @@ func test_clearing_geometry() -> void:
 	clearing.free()
 
 
-func test_forest_slows_npcs() -> void:
-	await wait_frames(1)
-	var clearing: VillageClearing = _clearing()
-	_tree().root.add_child(clearing)
-	var npc: Npc = _npc("joaquim")
-	_tree().root.add_child(npc)
-	npc.global_position = Vector3(0, 0, 0)
-	npc.running = false
-	check_eq(npc.get_move_speed(), npc.walk_speed, "walks at full speed on the meadow")
-	npc.running = true
-	check_eq(npc.get_move_speed(), npc.run_speed, "runs at full speed on the meadow")
-	npc.global_position = Vector3(0, 0, -20)
-	check(npc.is_in_forest(), "in the forest")
-	check(is_equal_approx(npc.get_move_speed(), npc.run_speed * npc.forest_run_factor), "runs slower")
-	check(npc.get_move_speed() < 3.0, "slower than the Saci walks")
-	npc.running = false
-	check(is_equal_approx(npc.get_move_speed(), npc.walk_speed * npc.forest_walk_factor), "walks slower")
-	npc.free()
-	clearing.free()
-
-
 func test_night_keeps_villagers_out_of_the_forest() -> void:
 	await wait_frames(1)
 	TimeManager.reset()

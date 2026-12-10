@@ -71,8 +71,9 @@ func update_clip() -> void:
 	if npc.lying or npc.sleep.asleep:
 		animator.play(&"sleep", 0.4)
 	elif speed > MOVING_SPEED:
-		var reference: float = run_clip_speed if npc.running else walk_clip_speed
-		animator.play(&"run" if npc.running else &"walk", 0.2, clampf(speed / reference, 0.5, 1.6))
+		var sprinting: bool = npc.is_sprinting()
+		var reference: float = run_clip_speed if sprinting else walk_clip_speed
+		animator.play(&"run" if sprinting else &"walk", 0.2, clampf(speed / reference, 0.5, 1.6))
 	else:
 		match npc.brain.state if npc.brain != null else NPCBrain.State.IDLE:
 			NPCBrain.State.WORK:
