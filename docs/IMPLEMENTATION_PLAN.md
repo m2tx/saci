@@ -958,8 +958,8 @@ Notes:
   `VILLAGE_CLEARING`. Everything outside it is forest (the forest-edge band and Zulmira's herb
   marker too). `forest_depth` > 0 in the forest; `edge_point_towards` = closest outline point,
   `EDGE_INSET` (1 m) on the meadow side. Without a clearing (bare test scenes) nothing is forest.
-- **Speed**: `Npc.get_move_speed()` × `forest_run_factor` 0.6 / `forest_walk_factor` 0.8 while
-  `Npc.is_in_forest()` (run 3.8 → 2.28 m/s vs the Saci's 4.0). Routines are slowed too.
+- **Speed**: (removed in Stage 26, replaced by stamina) `Npc.get_move_speed()` × `forest_run_factor`
+  0.6 / `forest_walk_factor` 0.8 while `Npc.is_in_forest()`.
 - **Night** (`TimeManager.is_night()`, NIGHT phase only): `NPCBrain.forest_forbids(point)` =
   `forest_depth(point) > profile.night_forest_reach` (0 villagers, 8 m Tiago and the capital
   guard). A chase whose target is forbidden becomes an INVESTIGATE at the edge point (pursuit
@@ -1078,3 +1078,28 @@ Notes:
   folder that exists, and `TOUR_OUT` outside the project did not get files in this environment.
 - The smithy hammer moved onto the inner half of the workbench (offset z -0.65 → -0.5): the bench
   pokes through the smithy wall.
+
+
+## Stage 26 — NPC stamina; guards search at random
+GDD: §4.4
+- [x] Remove the forest slowdown; NPCs run on stamina and walk while winded until it refills.
+- [x] Guards (`NpcProfile.is_guard`) get more stamina (`NpcProfile.stamina_seconds`).
+- [x] After losing the Saci (pursuit SEARCHING): villagers look briefly and resume the routine;
+      guards walk between random points around where it was lost, then give up.
+- [x] GDD note and tests.
+Notes:
+- **Stamina** (`src/npcs/npc.gd`): `stamina` (real seconds, full = `profile.stamina_seconds`: 5 for
+  villagers, 12 for Tiago and the capital guard) drains while `moving and is_sprinting()` and refills
+  at `stamina_recovery_rate` 0.5/s otherwise. Empty → `winded`, which clears only on a full bar.
+  `is_sprinting()` = `running and not winded`; `get_move_speed()` = run (3.8) if sprinting, else walk
+  (2.2), anywhere. Routines never run, so only chases use stamina. `NpcAppearance` plays run/walk by
+  `is_sprinting()`. `is_in_forest()` stays (unused by speed now).
+- **Search** (`src/npcs/npc_brain.gd`): `start_player_search(point)` (used by both chase-ending
+  branches of `_update_chase`) = an INVESTIGATE with `_searching_for_player`, `_search_center` and
+  `_search_minutes`. Villagers: `resume_routine()` `player_search_minutes` (8) after arriving.
+  Guards: every `guard_search_pause_minutes` (3) after arriving, `pick_search_point()` (uniform in a
+  `guard_search_radius` 10 m disc, `floor_point`-snapped, night forest clamped to the edge by
+  `_walk_to_investigate`), walked not run; after `guard_search_minutes` (45) total, the routine. A
+  noise while searching moves the search there (timer kept). Plain noise/guard-alert investigations
+  still use `investigate_minutes`.
+- Tests: `tests/test_npc_stamina.gd`; `test_forest_escape.gd` lost its slowdown test.
