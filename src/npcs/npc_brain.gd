@@ -33,6 +33,14 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 @export var light_torch_minutes: float = 3.0
 ## How close a route point must be to a doused torch to relight it.
 @export var torch_reach: float = 3.0
+## Game minutes a villager looks around where it lost the Saci before going back (GDD §4.4).
+@export var player_search_minutes: float = 8.0
+## Game minutes a guard searches the area at random before giving up.
+@export var guard_search_minutes: float = 45.0
+## How far (m) from where the Saci was lost a guard's random search goes.
+@export var guard_search_radius: float = 10.0
+## Game minutes a guard looks around at each random search point.
+@export var guard_search_pause_minutes: float = 3.0
 ## Real seconds without seeing the Saci before a chase turns into an investigation.
 @export var lose_sight_seconds: float = 3.0
 @export var catch_distance: float = 1.0
@@ -71,6 +79,9 @@ var _catch_cooldown: float = 0.0
 var _last_blocked: bool = false
 ## The current INVESTIGATE is the search after losing sight of the Saci.
 var _searching_for_player: bool = false
+## Where the current search for the Saci is centred, and its game minutes so far.
+var _search_center: Vector3 = Vector3.ZERO
+var _search_minutes: float = 0.0
 ## Missing items of this NPC it has already noticed (item_missing_noticed sent).
 var _noticed_missing: Array[StringName] = []
 ## Edge tree the lumberjack is felling (CUT_WOOD); overrides the block's marker.
@@ -275,7 +286,9 @@ func _on_time_advanced(game_minutes: float) -> void:
 				else:
 					resume_routine()
 		State.INVESTIGATE:
-			if _arrived and _state_minutes >= investigate_minutes:
+			if _searching_for_player:
+				_update_player_search(game_minutes)
+			elif _arrived and _state_minutes >= investigate_minutes:
 				resume_routine()
 	if is_in_routine() and _routine_changed():
 		replan()
@@ -289,6 +302,7 @@ func _routine_changed() -> bool:
 func resume_routine() -> void:
 	_has_investigate_point = false
 	_searching_for_player = false
+	_search_minutes = 0.0
 	npc.perception.enabled = true
 	replan()
 
@@ -297,6 +311,46 @@ func resume_routine() -> void:
 func investigate(point: Vector3) -> void:
 	_leave_bed()
 	_searching_for_player = false
+	_search_minutes = 0.0
+	_walk_to_investigate(point)
+
+
+## Searches for the Saci from `point` (where it was lost): pursuit SEARCHING. Villagers look
+## around for `player_search_minutes`; guards walk between random points around it for
+## `guard_search_minutes` (GDD §4.4).
+func start_player_search(point: Vector3) -> void:
+	investigate(point)
+	_searching_for_player = true
+	_search_center = point
+	_search_minutes = 0.0
+
+
+func is_guard() -> bool:
+	return npc.profile != null and npc.profile.is_guard
+
+
+## Random walkable point within `guard_search_radius` of the search centre (kept out of the
+## forest at night like any investigation).
+func pick_search_point() -> Vector3:
+	var angle: float = randf() * TAU
+	var distance: float = sqrt(randf()) * guard_search_radius
+	var point: Vector3 = _search_center + Vector3(cos(angle), 0.0, sin(angle)) * distance
+	return npc.floor_point(point)
+
+
+func _update_player_search(game_minutes: float) -> void:
+	_search_minutes += game_minutes
+	if not is_guard():
+		if _arrived and _state_minutes >= player_search_minutes:
+			resume_routine()
+		return
+	if _search_minutes >= guard_search_minutes:
+		resume_routine()
+	elif _arrived and _state_minutes >= guard_search_pause_minutes:
+		_walk_to_investigate(pick_search_point())
+
+
+func _walk_to_investigate(point: Vector3) -> void:
 	if forest_forbids(point):
 		point = npc.get_clearing().edge_point_towards(point)
 	investigate_point = point
@@ -377,8 +431,7 @@ func _update_chase(delta: float) -> void:
 		return
 	if forest_forbids(player.global_position):
 		# Fled into the forest at night: give up at the edge and look into the trees.
-		investigate(player.global_position)
-		_searching_for_player = true
+		start_player_search(player.global_position)
 		return
 	if npc.perception.seeing_player:
 		_lost_sight_time = 0.0
@@ -393,8 +446,7 @@ func _update_chase(delta: float) -> void:
 	else:
 		_lost_sight_time += delta
 		if _lost_sight_time >= lose_sight_seconds:
-			investigate(npc.perception.last_seen_position)
-			_searching_for_player = true
+			start_player_search(npc.perception.last_seen_position)
 
 
 func _on_noise_heard(noise: NoiseEvent) -> void:
@@ -411,10 +463,12 @@ func _on_guard_alerted(origin: Vector3, _source_type: StringName) -> void:
 
 func _alert_at(origin: Vector3) -> void:
 	if state == State.INVESTIGATE:
-		# A noise while searching for the Saci is a new lead: still searching.
-		var searching: bool = _searching_for_player
-		investigate(origin)
-		_searching_for_player = searching
+		if _searching_for_player:
+			# A noise while searching for the Saci is a new lead: still searching, now there.
+			_search_center = origin
+			_walk_to_investigate(origin)
+		else:
+			investigate(origin)
 		return
 	_alert_in_bed = false
 	investigate_point = origin
