@@ -322,6 +322,19 @@ func test_game_scene_npcs_run_routines() -> void:
 	EventBus.player_spotted.disconnect(on_spotted)
 	check_eq(joaquim.brain.state, NPCBrain.State.CHASE, "Joaquim chases the Saci")
 	check(spotted.has(&"joaquim"), "player_spotted on the EventBus")
+	check_eq(joaquim.brain.get_pursuit(), NPCBrain.Pursuit.CHASING, "pursuit: chasing")
+
+	# Losing sight: he searches where the Saci was last seen, then gives up.
+	joaquim.brain.lose_sight_seconds = 0.05
+	saci.global_position = Vector3(0, -50, 0)
+	for i: int in 30:
+		await _tree().physics_frame
+		if joaquim.brain.state == NPCBrain.State.INVESTIGATE:
+			break
+	check_eq(joaquim.brain.state, NPCBrain.State.INVESTIGATE, "lost sight: investigates")
+	check_eq(joaquim.brain.get_pursuit(), NPCBrain.Pursuit.SEARCHING, "pursuit: searching")
+	joaquim.brain.resume_routine()
+	check_eq(joaquim.brain.get_pursuit(), NPCBrain.Pursuit.NONE, "pursuit over")
 
 	# Hearing: a knock behind awake Clara puts her on alert.
 	var clara: Npc = npcs[&"clara"]

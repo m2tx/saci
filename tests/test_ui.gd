@@ -183,6 +183,17 @@ func test_hud_shows_world_state() -> void:
 	check_eq(ring.noise_radius, 2.0, "next noise shows")
 	check(ring.ring_pixels(2.0) < ring.ring_pixels(10.0), "bigger noise, bigger ring")
 
+	check_eq(hud.get_pursuit(), NPCBrain.Pursuit.NONE, "nobody after the Saci")
+	check_eq(ring.dot_color(), NoiseRing.DOT_COLOR, "plain dot")
+	check_eq(ring.outer_color(), NoiseRing.OUTER_COLOR, "plain outer ring")
+	ring.pursuit = NPCBrain.Pursuit.SEARCHING
+	check_eq(ring.outer_color(), ring.searching_color, "amber while searched for")
+	ring.pursuit = NPCBrain.Pursuit.CHASING
+	check_eq(ring.outer_color(), ring.chasing_color, "red while chased")
+	check_eq(ring.dot_color(), ring.chasing_color, "red dot while chased")
+	hud.refresh()
+	check_eq(ring.pursuit, NPCBrain.Pursuit.NONE, "the HUD resets it from the villagers")
+
 	hud.free()
 	WorldState.reset()
 	TimeManager.reset()

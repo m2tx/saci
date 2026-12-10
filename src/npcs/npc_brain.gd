@@ -10,6 +10,9 @@ class_name NPCBrain
 extends Node
 
 enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE }
+## How hard this NPC is after the Saci (HUD noise ring): chasing it in sight, or searching
+## where it was last seen after losing it.
+enum Pursuit { NONE, SEARCHING, CHASING }
 
 signal state_changed(state: State)
 
@@ -61,6 +64,8 @@ var _has_investigate_point: bool = false
 var _lost_sight_time: float = 0.0
 var _catch_cooldown: float = 0.0
 var _last_blocked: bool = false
+## The current INVESTIGATE is the search after losing sight of the Saci.
+var _searching_for_player: bool = false
 
 
 ## Called by the Npc once its components are ready (children are ready before parents).
@@ -114,6 +119,14 @@ func is_work_blocked() -> bool:
 
 func is_in_routine() -> bool:
 	return state in ROUTINE_STATES
+
+
+func get_pursuit() -> Pursuit:
+	if state == State.CHASE:
+		return Pursuit.CHASING
+	if state == State.INVESTIGATE and _searching_for_player:
+		return Pursuit.SEARCHING
+	return Pursuit.NONE
 
 
 ## Resolves the block active now and heads there (or appears there with `snap`).
@@ -249,6 +262,7 @@ func _routine_changed() -> bool:
 
 func resume_routine() -> void:
 	_has_investigate_point = false
+	_searching_for_player = false
 	npc.perception.enabled = true
 	replan()
 
@@ -256,6 +270,7 @@ func resume_routine() -> void:
 ## Walks to `point` and looks around there.
 func investigate(point: Vector3) -> void:
 	_leave_bed()
+	_searching_for_player = false
 	investigate_point = point
 	_has_investigate_point = true
 	_arrived = false
@@ -301,6 +316,7 @@ func _update_chase(delta: float) -> void:
 		_lost_sight_time += delta
 		if _lost_sight_time >= lose_sight_seconds:
 			investigate(npc.perception.last_seen_position)
+			_searching_for_player = true
 
 
 func _on_noise_heard(noise: NoiseEvent) -> void:
@@ -317,7 +333,10 @@ func _on_guard_alerted(origin: Vector3, _source_type: StringName) -> void:
 
 func _alert_at(origin: Vector3) -> void:
 	if state == State.INVESTIGATE:
+		# A noise while searching for the Saci is a new lead: still searching.
+		var searching: bool = _searching_for_player
 		investigate(origin)
+		_searching_for_player = searching
 		return
 	_alert_in_bed = false
 	investigate_point = origin

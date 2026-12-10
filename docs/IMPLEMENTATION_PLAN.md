@@ -927,3 +927,65 @@ Notes:
 - HUD: the clock shows "· Chuva" while it rains (`HUD_CLOCK_WEATHER`, `WEATHER_RAIN`).
 - Tests: `tests/test_weather.gd` (rolls, clock, dousing, stealth, routine decision, Tiago relighting
   every torch in the game scene), `test_ui` clock text.
+
+
+## Stage 20 — Noise ring shows pursuit
+GDD: §4.1, §8.4 D
+- [x] `NPCBrain.Pursuit` (NONE / SEARCHING / CHASING) and `get_pursuit()`.
+- [x] HUD noise ring: amber dot and outer ring while someone searches for the Saci, pulsing red
+      while someone chases it; unchanged otherwise.
+- [x] Tests: ring colours, brain pursuit through chase → lost sight → routine.
+Notes:
+- SEARCHING = the INVESTIGATE that `_update_chase` starts after `lose_sight_seconds`
+  (`_searching_for_player`). A noise heard while searching keeps it SEARCHING; any other
+  investigate (guard alert, plain noise) or `resume_routine()` clears it.
+- `Hud.get_pursuit()` takes the strongest value over `Npc.GROUP` each `refresh()` and sets
+  `NoiseRing.pursuit`; colours are `NoiseRing.searching_color` / `chasing_color`
+  (`chase_pulse_rate` 2 Hz). No text, so no new strings.
+- Tests: `test_ui::test_hud_shows_world_state`, `test_npc::test_game_scene_npcs_run_routines`.
+
+
+## Stage 21 — Forest slows pursuers; at night they stay out
+GDD: §3, §4, §5
+- [ ] `VillageClearing` node (meadow polygon) with `is_in_forest`, `forest_depth`, `edge_point_towards`.
+- [ ] NPCs move slower in the forest (run ×0.6, walk ×0.8).
+- [ ] At night villagers stop chases/investigations at the forest edge; guards go in only a few metres
+      (`NpcProfile.night_forest_reach`).
+- [ ] GDD note and tests.
+Notes:
+
+
+## Stage 22 — Stealable item set + subtle glint
+GDD: §2, §4.3, §5
+- [ ] One item per villager: add smith_hammer (Otto), herb_basket (Zulmira), egg_basket (Tadeu),
+      cachaca_jug (Zé), errand_basket (Bia) — models, ItemData, strings, spots.
+- [ ] Missing hammer: anvil silent, no forging.
+- [ ] `ItemGlint`: small sparkle every few seconds, only when the Saci is within ~7 m.
+- [ ] GDD item table; tests.
+Notes:
+
+
+## Stage 23 — Firewood seen at the lumberjack's house; visible woodcutting
+GDD: §4.2, §5 (Bento), §6.2, §6.3
+- [ ] Remove the firewood_depot building; firewood piles stand at the lumberjack's house.
+- [ ] HUD and event feed no longer show the firewood level (debug overlay keeps it).
+- [ ] Bento cuts the next standing edge tree at the forest entrance (work clip, chop noise).
+- [ ] GDD and tests.
+Notes:
+
+
+## Stage 24 — Ambient, chatter and snoring audio
+GDD: §3, §4.1
+- [ ] `tools/generate_audio.py` + `make audio`: synthesized forest, village, animal, babble, snore
+      and axe sounds in `assets/audio/`.
+- [ ] `AmbientAudio`: forest ↔ village crossfade by forest depth, day/night variants, animal one-shots.
+- [ ] `NpcVoice`: chatter when idle near another awake NPC, snoring while asleep.
+- [ ] Tests.
+Notes:
+
+
+## Stage 25 — Thinner deep forest
+GDD: §3
+- [ ] Lower the thicket density (spacing, bushes); the map border stays closed.
+- [ ] Rebuild the world; tests and tour screenshots.
+Notes:

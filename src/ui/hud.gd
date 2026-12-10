@@ -1,5 +1,5 @@
 ## Minimal HUD (GDD §7, §8.2 `src/ui/`): clock and day phase, firewood stock, alert
-## level, the carried item, the noise ring, the interaction prompt, control hints, event
+## level, the carried item, the noise ring (coloured while villagers chase the Saci), the interaction prompt, control hints, event
 ## messages and the cave-exposed banner. Built in code; every text goes through tr().
 ## Reads the world every frame (refresh) and the Saci's noises from SoundSystem.
 class_name Hud
@@ -57,6 +57,7 @@ func refresh() -> void:
 	firewood_bar.modulate = _firewood_color(stock)
 	alert_label.text = tr("HUD_ALERT") % UiText.alert_name(WorldState.security_alert_level)
 	alert_label.modulate = _alert_color(WorldState.security_alert_level)
+	noise_ring.pursuit = get_pursuit()
 	game_over_label.visible = WorldState.is_cave_exposed()
 
 	var saci: SaciController = get_player()
@@ -69,6 +70,16 @@ func refresh() -> void:
 		UiText.action_key_label(&"make_noise"), UiText.action_key_label(&"sneak"),
 		UiText.action_key_label(&"toggle_camera"),
 	]
+
+
+## Strongest pursuit among the villagers (NPCBrain.Pursuit): drives the noise ring colour.
+func get_pursuit() -> NPCBrain.Pursuit:
+	var best: NPCBrain.Pursuit = NPCBrain.Pursuit.NONE
+	for node: Node in get_tree().get_nodes_in_group(Npc.GROUP):
+		var npc: Npc = node as Npc
+		if npc != null and npc.brain != null:
+			best = maxi(best, npc.brain.get_pursuit()) as NPCBrain.Pursuit
+	return best
 
 
 func _on_noise_processed(origin: Vector3, radius: float, intensity: float, _source_type: StringName) -> void:
