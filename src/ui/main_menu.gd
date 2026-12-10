@@ -20,6 +20,8 @@ const STORY_KEYS: Array[String] = [
 ## Turntable speed of the Saci model (radians per second) and how far it swings each way.
 const TURN_SPEED: float = 0.35
 const TURN_RANGE: float = 0.6
+## Gamepad A confirms through ui_accept (project.godot adds it). Back is its own action
+## (Esc / gamepad B): B is also sneak, so it is kept out of ui_cancel, which frees the mouse in game.
 ## Pixels per second the story scrolls with the gamepad's right stick.
 const STICK_SCROLL_SPEED: float = 700.0
 const ACCENT: Color = Color(0.95, 0.3, 0.22)
@@ -58,7 +60,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_story_open() and event.is_action_pressed(&"ui_cancel"):
+	if is_story_open() and event.is_action_pressed(&"menu_back"):
 		show_menu()
 		get_viewport().set_input_as_handled()
 

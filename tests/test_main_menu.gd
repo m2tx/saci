@@ -47,12 +47,45 @@ func test_story_opens_and_closes() -> void:
 
 	menu.show_story()
 	var cancel: InputEventAction = InputEventAction.new()
-	cancel.action = &"ui_cancel"
+	cancel.action = &"menu_back"
 	cancel.pressed = true
 	menu._unhandled_input(cancel)
-	check(not menu.is_story_open(), "ui_cancel closes the story")
+	check(not menu.is_story_open(), "menu_back closes the story")
 	menu.queue_free()
 	await wait_frames(1)
+
+
+## Real gamepad presses through the viewport: A activates the focused button, B goes back.
+func test_gamepad_buttons_work() -> void:
+	check(_has_joypad_button(&"ui_accept", JOY_BUTTON_A), "ui_accept has gamepad A")
+	check(_has_joypad_button(&"menu_back", JOY_BUTTON_B), "menu_back has gamepad B")
+	var menu: MainMenu = _spawn_menu()
+	await wait_frames(1)
+	menu.story_button.grab_focus()
+	await _press_joypad(JOY_BUTTON_A)
+	check(menu.is_story_open(), "gamepad A on Historia opens the story")
+	await _press_joypad(JOY_BUTTON_B)
+	check(not menu.is_story_open(), "gamepad B closes the story")
+	InputDevice.set_using_gamepad(false)  # the presses switched the HUD labels to the pad
+	menu.queue_free()
+	await wait_frames(1)
+
+
+func _has_joypad_button(action: StringName, button: JoyButton) -> bool:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == button:
+			return true
+	return false
+
+
+func _press_joypad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await wait_frames(2)
 
 
 func test_reset_world_restores_start() -> void:

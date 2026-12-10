@@ -1312,7 +1312,7 @@ Notes:
 - Backdrop: dusk gradient plus a `SubViewportContainer` (own 3D world) with `saci.glb` playing
   `idle` through `CharacterAnimator` + `SaciAnimator.LOOPING`, swinging gently on `SaciPivot`.
 - Story panel: `STORY_KEYS` in reading order (`STORY_*_HEADING` + paragraphs), one autowrapped
-  label each in a `ScrollContainer`; Voltar or `ui_cancel` closes it; the right stick
+  label each in a `ScrollContainer`; Voltar or `menu_back` (Esc / gamepad B) closes it; the right stick
   (`look_up`/`look_down`) scrolls. Focus goes to the first button of each view (keyboard/gamepad).
   Text written from web sources on the legend (Yaci-Yaterê, carapuça, redemoinho, peneira e
   garrafa, crinas trançadas, Dia do Saci 31/10) — paraphrased, not quoted.
@@ -1322,4 +1322,8 @@ Notes:
 - Strings: `MENU_SUBTITLE`, `MENU_NEW_GAME`, `MENU_STORY`, `MENU_QUIT`, `MENU_BACK`,
   `STORY_TITLE`, `STORY_*`.
 - Windowed check (1280×720 screenshots): menu and story panel look right.
-- Tests: `tests/test_main_menu.gd`.
+- Gamepad: Godot's default `ui_accept` has no pad button, so project.godot overrides it with
+  Enter / Kp Enter / Space + **A**. B stays out of `ui_cancel` (B is also sneak, and `ui_cancel`
+  frees the mouse in `camera_rig.gd`), hence the separate `menu_back` action.
+- Tests: `tests/test_main_menu.gd` (incl. real A/B presses through the viewport; it puts
+  `InputDevice` back to keyboard afterwards, or the HUD key-label tests see pad labels).
