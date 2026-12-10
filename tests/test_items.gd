@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 const ITEM_IDS: Array[StringName] = [
 	&"lumberjack_axe", &"bread", &"fruit_crate", &"fruit_scale", &"guard_lantern",
-	&"smith_hammer", &"herb_basket", &"egg_basket", &"cachaca_jug", &"errand_basket",
+	&"smith_hammer", &"herb_basket", &"egg_basket", &"cachaca_jug", &"errand_basket", &"fishing_rod",
 ]
 const HAMMER: StringName = &"smith_hammer"
 const AXE: StringName = &"lumberjack_axe"
@@ -26,7 +26,7 @@ func test_every_item_is_defined() -> void:
 		check(tr(missing_key) != missing_key, "%s missing message" % item_id)
 		if item.owner_npc_id not in owners:
 			owners.append(item.owner_npc_id)
-	for npc_id: StringName in [&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze"]:
+	for npc_id: StringName in [&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze", &"joselino"]:
 		check(npc_id in owners, "%s owns something worth stealing" % npc_id)
 	check(ItemData.load_by_id(&"nothing") == null, "unknown id")
 

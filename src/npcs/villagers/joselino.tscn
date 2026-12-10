@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/npcs/npc.tscn" id="1_npc"]
+[ext_resource type="Resource" path="res://assets/data/npcs/joselino.tres" id="2_profile"]
+[ext_resource type="Script" path="res://src/npcs/fisher_gear.gd" id="3_gear"]
+
+[node name="Joselino" instance=ExtResource("1_npc")]
+profile = ExtResource("2_profile")
+
+[node name="FisherGear" type="Node" parent="."]
+script = ExtResource("3_gear")

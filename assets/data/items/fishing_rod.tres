@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/props/fishing_rod.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/world/item_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+id = &"fishing_rod"
+display_name_key = "ITEM_FISHING_ROD"
+relevance = 3
+owner_npc_id = &"joselino"
+model = ExtResource("1_model")
+replaceable = false

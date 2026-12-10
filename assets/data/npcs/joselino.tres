@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="NpcProfile" format=3]
+
+[ext_resource type="Resource" path="res://assets/data/routines/joselino_routine.tres" id="1_day"]
+[ext_resource type="Resource" path="res://assets/data/routines/joselino_night_routine.tres" id="2_night"]
+[ext_resource type="Script" path="res://src/npcs/npc_profile.gd" id="3_profile"]
+
+[resource]
+script = ExtResource("3_profile")
+id = &"joselino"
+display_name_key = "NPC_JOSELINO"
+role_key = "ROLE_FISHER"
+home_building = &"fisher_tent"
+routine = ExtResource("1_day")
+night_routine = ExtResource("2_night")
+night_routine_chance = 0.4
+time_to_deep_sleep_hours = 4.0
+tiredness_factor = 0.8
+color = Color(0.25, 0.45, 0.5, 1)
+body = &"male"
+skin_color = Color(0.55, 0.38, 0.25, 1)
+hair_color = Color(0.2, 0.18, 0.16, 1)
+pants_color = Color(0.62, 0.55, 0.4, 1)
+shoes_color = Color(0.35, 0.25, 0.15, 1)
+accent_color = Color(0.45, 0.3, 0.15, 1)
+accessories = PackedStringArray("acc_straw_hat", "acc_beard", "acc_satchel")

@@ -13,6 +13,7 @@ NPC_ZULMIRA,Dona Zulmira
 NPC_TADEU,Seu Tadeu
 NPC_BIA,Bia
 NPC_ZE,Zé da Noite
+NPC_JOSELINO,Joselino
 ROLE_LUMBERJACK,Lenhador
 ROLE_FRUIT_SELLER,Vendedor de Frutas
 ROLE_GUARD,Guarda Local
@@ -22,6 +23,7 @@ ROLE_HEALER,Benzedeira
 ROLE_FARMER,Fazendeiro
 ROLE_HELPER,Ajudante
 ROLE_TAVERN_KEEPER,Taverneiro
+ROLE_FISHER,Pescador
 ITEM_LUMBERJACK_AXE,Machado do lenhador
 ITEM_BREAD,Pão
 ITEM_FRUIT_CRATE,Caixote de frutas
@@ -32,6 +34,7 @@ ITEM_HERB_BASKET,Cesto de ervas
 ITEM_EGG_BASKET,Cesto de ovos
 ITEM_CACHACA_JUG,Moringa de cachaça
 ITEM_ERRAND_BASKET,Cesta de recados
+ITEM_FISHING_ROD,Vara de pesca
 PROMPT_PICK_UP,Pegar %s
 PROMPT_PEEK,Espiar pela janela
 PROMPT_OPEN_DOOR,Abrir porta
@@ -65,6 +68,7 @@ MSG_MISSING_HERB_BASKET,O cesto de ervas da Dona Zulmira sumiu!
 MSG_MISSING_EGG_BASKET,O cesto de ovos do Seu Tadeu sumiu!
 MSG_MISSING_CACHACA_JUG,A moringa de cachaça do Zé da Noite sumiu!
 MSG_MISSING_ERRAND_BASKET,A cesta de recados da Bia sumiu!
+MSG_MISSING_FISHING_ROD,A vara de pesca do Joselino sumiu! Ele anda pela vila procurando e resmungando.
 MSG_ITEM_STASHED,Escondido na caverna: %s.
 MSG_ITEM_REPLACED,Mestre Otto fez uma reposição: %s.
 MSG_ITEM_RETURNED,%s achou e devolveu a %s: %s.

@@ -9,7 +9,7 @@ const STEP_MINUTES: float = 10.0
 const DAYS: int = 3
 const AXE: StringName = &"lumberjack_axe"
 const VILLAGERS: Array[StringName] = [
-	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze",
+	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze", &"joselino",
 ]
 
 var game: Node3D

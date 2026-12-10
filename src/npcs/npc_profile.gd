@@ -9,6 +9,10 @@ extends Resource
 ## Building model name from assets/models/buildings/buildings.json.
 @export var home_building: StringName
 @export var routine: RoutineResource
+## Optional second agenda for some days (Joselino fishes at night and sleeps by day): each
+## game day uses it with `night_routine_chance` (NPCBrain.uses_night_routine).
+@export var night_routine: RoutineResource
+@export_range(0.0, 1.0, 0.05) var night_routine_chance: float = 0.0
 ## Game hours asleep until sleep_depth reaches 1.0 (GDD §8.4 C formula).
 @export_range(0.25, 24.0, 0.25) var time_to_deep_sleep_hours: float = 3.0
 ## Base multiplier of sleep depth; Stage 5/6 raise it after tiring days.
@@ -32,3 +36,12 @@ extends Resource
 @export var accent_color: Color = Color(0.35, 0.22, 0.12)
 ## Accessory meshes shown on the body (`acc_*` names from characters.json).
 @export var accessories: PackedStringArray = []
+
+
+## Every agenda this NPC can follow.
+func get_routines() -> Array[RoutineResource]:
+	var result: Array[RoutineResource] = []
+	for candidate: RoutineResource in [routine, night_routine]:
+		if candidate != null:
+			result.append(candidate)
+	return result

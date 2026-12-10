@@ -69,6 +69,7 @@ func _ready() -> void:
 	add_child(voice)
 	voice.setup(self)
 	brain.setup(self)
+	brain.search_paused.connect(appearance.play_irritated)
 
 
 func _physics_process(delta: float) -> void:

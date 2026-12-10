@@ -27,6 +27,8 @@
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/bia.tscn" id="27_bia"]
 [ext_resource type="PackedScene" path="res://src/npcs/villagers/ze.tscn" id="28_ze"]
 [ext_resource type="Script" path="res://src/world/item_spawner.gd" id="30_spawner"]
+[ext_resource type="PackedScene" path="res://src/npcs/villagers/joselino.tscn" id="29_joselino"]
+[ext_resource type="Resource" path="res://assets/data/items/fishing_rod.tres" id="18_rod"]
 [ext_resource type="Script" path="res://src/world/firewood_depot.gd" id="40_depot"]
 [ext_resource type="Script" path="res://src/systems/firewood_economy.gd" id="41_economy"]
 [ext_resource type="Script" path="res://src/systems/security_system.gd" id="42_security"]
@@ -99,6 +101,11 @@ item = ExtResource("16_errand")
 anchor_marker = &"bakery_spot_work_table"
 anchor_offset = Vector3(0.4, 0.74, -0.7)
 
+[node name="FishingRod" type="Area3D" parent="Items"]
+script = ExtResource("3_item")
+item = ExtResource("18_rod")
+anchor_marker = &"fisher_tent_spot_rack"
+
 [node name="FirewoodDepot" type="Node3D" parent="."]
 script = ExtResource("40_depot")
 
@@ -147,6 +154,8 @@ script = ExtResource("17_ambient")
 [node name="Bia" parent="NPCs" instance=ExtResource("27_bia")]
 
 [node name="Ze" parent="NPCs" instance=ExtResource("28_ze")]
+
+[node name="Joselino" parent="NPCs" instance=ExtResource("29_joselino")]
 
 [node name="Systems" type="Node" parent="."]
 

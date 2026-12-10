@@ -82,6 +82,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
   | Cesto de ovos | Seu Tadeu | Mesa do sítio | 2 | Alarde leve. |
   | Pão | Dona Clara | Balcão da padaria | 1 | Travessura. |
   | Cesta de recados | Bia | Mesa da padaria | 1 | Travessura. |
+  | Vara de pesca | Joselino | Suporte ao lado da barraca | 3 | Ninguém faz outra: ele anda pela vila procurando, irritado e resmungando, até alguém devolvê-la (ou ele mesmo achá-la). |
 
   O dono percebe o sumiço quando chega a um ponto da rotina no mesmo prédio do item. A relevância alimenta a escalada de segurança, e Bia espalha o boato.
 * **Esconder em qualquer lugar:** o item carregado não precisa ir para a caverna: o Saci pode largá-lo onde estiver (atrás de uma casa, no mato, embaixo de uma árvore). Para o vilarejo ele continua sumido, e o Saci pode pegá-lo de novo depois sem contar como um novo roubo.
@@ -116,6 +117,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 | **Seu Tadeu (Fazendeiro)** | Sítio / Casa do Fazendeiro | Abastecimento rural | Cuida do quintal/animais e leva cargas pontuais às lojas/vilarejo. | Deita cedo (\~20h30); **sono profundo na segunda metade da noite**. | Afeta abastecimento de insumos e gera movimento em área mais afastada. |
 | **Bia (Ajudante / Moradora Ativa)** | Padaria / Centro | Apoio na loja e recados | Circula entre a padaria, lojas e praça durante o dia, notando sumiços. | Deita em horário intermediário (\~21h30); **sono leve no início da noite**. | Espalha comentários sobre sumiços e aumenta atenção na vila. |
 | **Zé da Noite (Taverneiro)** | Taverna / Ponto Noturno | Funcionamento noturno | Descansa/organiza mais tarde; mantém atividade até tarde da noite. | Deita bem tarde (madrugada); **sono leve até o fim da manhã**. | Mantém movimento noturno e ocupa horários em que outros dormem pesado. |
+| **Joselino (Pescador)** | Barraca à beira do lago | Pesca | Pesca no lago com a vara e o balde (o balde fica ao seu lado enquanto pesca); almoça na fogueira da barraca, passa pela praça e pela taverna. | **Não respeita o horário de dormir:** em alguns dias (sorteados) pesca a noite toda e dorme de dia na barraca; sono leve. | Testemunha noturna inesperada à beira do lago. Sem a vara, anda pela vila procurando, irritado, e não sai mais para pescar. |
 
 ---
 
@@ -178,6 +180,12 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
   * A chuva **apaga as tochas expostas** (mesmo de dia). Elas continuam apagadas — inclusive na noite seguinte — até o **Vigia Tiago** reacendê-las no fim da tarde (17h) de um dia sem chuva; se ainda chover nessa hora, ele faz a ronda normal e tenta de novo no dia seguinte.
   * **Vantagem furtiva leve:** enquanto chove, os ruídos do Saci são mascarados (−0,15 de intensidade percebida) e os NPCs enxergam 20 % menos longe. As noites sem tochas depois da chuva também são mais escuras.
 * **Objetos de cenário:** barris, caixotes, sacas, fardos de feno, cocho d'água e carroças espalhados perto da taverna, quitanda, padaria/ferraria, lenhador e sítio. São obstáculos sólidos (bloqueiam o Saci e os NPCs) e servem de cobertura visual, sem ocupar portas nem pontos de rotina.
+
+### 6.12. Barraca do Pescador (Joselino)
+
+* **Lugar:** na margem leste do lago, perto do vilarejo, com a frente aberta para a água.
+* **Tem:** barraca de lona em A com colchonete dentro, caixote de tralhas, fogueira cercada de pedras na frente, o **suporte da vara de pesca** ao lado e o lugar do balde. Dois pontos de pesca na margem (norte e leste do lago).
+* **Uso:** de dentro, o Saci fica escondido pela lona (como dentro de uma casa); a vara no suporte é o item roubável de Joselino.
 
 ---
 
@@ -311,7 +319,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
 ### 8.6. Instruções de Execução para o Agente Gerador
 
 1. **Passo 1 (Assets Modulares):** Gerar script Python para o Blender criar as 10 construções do mapa de teste em escala real (`whitebox` colorido por material) respeitando os sufixos `_roof`, `_walls_ns`, `_walls_ew` e `-col`, exportando para `assets/models/`.
-2. **Passo 2 (Singletons & Dados):** Implementar `TimeManager`, `WorldState`, `EventBus` e os `Resources` de `ItemData` (com peso de relevância para escalada policial) e `RoutineResource` para os 9 NPCs.
+2. **Passo 2 (Singletons & Dados):** Implementar `TimeManager`, `WorldState`, `EventBus` e os `Resources` de `ItemData` (com peso de relevância para escalada policial) e `RoutineResource` para os 10 NPCs.
 3. **Passo 3 (Cena Principal & Navegação):** Montar `main_world.tscn` conectando Caverna $\leftrightarrow$ Floresta $\leftrightarrow$ Vilarejo, assar a `NavigationMesh` (`bake_navigation_mesh`) e posicionar os `Marker3D` de rotina.
 4. **Passo 4 (Loops de Gameplay):** Implementar `SaciController` (câmera híbrida + 1 item), `InteractiveDoor` + `SleepComponent` + `SoundSystem`, e o ciclo de consumo/reposição de lenha.
 5. **Passo 5 (Validação Headless):** Incluir target `make test` no `Makefile` rodando `godot --headless` para validar ausência de erros de parse, importação dos `.glb` e transição de estados de rotina/sono.

@@ -10,6 +10,9 @@ extends Resource
 @export_range(1, 10) var relevance: int = 1
 @export var owner_npc_id: StringName
 @export var model: PackedScene
+## Mestre Otto can forge a new one when it goes missing. Not so for Joselino's rod: he
+## searches the village for it until someone gives it back (GDD §4.3).
+@export var replaceable: bool = true
 
 const DATA_PATH: String = "res://assets/data/items/%s.tres"
 

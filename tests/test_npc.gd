@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 const GAME_SCENE: String = "res://scenes/game.tscn"
 const NPC_IDS: Array[StringName] = [
-	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze",
+	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze", &"joselino",
 ]
 const AXE: StringName = &"lumberjack_axe"
 
@@ -196,7 +196,7 @@ func test_npc_appearance_follows_profile() -> void:
 		check(look not in looks, "%s looks different from the others" % profile.id)
 		looks.append(look)
 		appearance.free()
-	check_eq(looks.size(), 10, "every villager profile checked")
+	check_eq(looks.size(), 11, "every villager profile checked")
 
 
 func test_game_scene_npcs_run_routines() -> void:

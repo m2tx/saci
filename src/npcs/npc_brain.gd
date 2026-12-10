@@ -17,8 +17,14 @@ enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE,
 enum Pursuit { NONE, SEARCHING, CHASING }
 
 signal state_changed(state: State)
+## Searching for an item nobody can replace, the NPC stopped at a spot to look, irritated.
+signal search_paused()
 
 const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, State.IDLE, State.SEARCH_ITEM]
+## Actions done with the block's required item in hand (it leaves its place meanwhile).
+const TOOL_ACTIONS: Array[RoutineBlock.Action] = [RoutineBlock.Action.CUT_WOOD, RoutineBlock.Action.FISH]
+## Centre of the village search for a lost item (GDD §4.3).
+const WANDER_CENTER_MARKER: StringName = &"PlazaMarker"
 
 ## Tiago: investigates what the guard post hears and keeps it listening while awake.
 @export var responds_to_guard_alerts: bool = false
@@ -46,6 +52,10 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 ## Noises that draw an awake NPC straight there, without the alert pause (a thrown
 ## stone, GDD §4.5): it looks around for `investigate_minutes`, then resumes the routine.
 @export var distraction_sounds: Array[StringName] = [&"stone_impact"]
+## Searching the village for a lost item: how far from the plaza (m) and how long (game
+## minutes) the NPC looks around at each stop.
+@export var wander_radius: float = 22.0
+@export var wander_pause_minutes: float = 4.0
 @export var lose_sight_seconds: float = 3.0
 ## Close enough (m) to hand an item back to its owner.
 @export var hand_over_distance: float = 1.8
@@ -104,6 +114,10 @@ var _carried_item: ItemData
 var _return_owner: Npc
 var _return_retarget: float = 0.0
 var _return_minutes: float = 0.0
+## SEARCH_ITEM for an item nobody can replace: walking the village (no smithy).
+var _wandering: bool = false
+## -1: the night routine is rolled per day; 0 / 1 force the day / night agenda (tests).
+var forced_night_routine: int = -1
 var _chop_minutes: float = 0.0
 
 
@@ -121,7 +135,9 @@ func setup(owner_npc: Npc) -> void:
 	npc.perception.item_filter = cares_about
 	if responds_to_guard_alerts:
 		EventBus.guard_alerted.connect(_on_guard_alerted)
-	EventBus.item_replaced.connect(func(item_id: StringName) -> void: _noticed_missing.erase(item_id))
+	EventBus.item_replaced.connect(_on_item_back)
+	EventBus.item_returned.connect(func(item_id: StringName, _by: StringName, _owner: StringName) -> void:
+		_on_item_back(item_id))
 
 
 func _physics_process(delta: float) -> void:
@@ -149,7 +165,21 @@ func start() -> void:
 
 
 func get_routine() -> RoutineResource:
-	return npc.profile.routine if npc.profile != null else null
+	if npc.profile == null:
+		return null
+	return npc.profile.night_routine if uses_night_routine() else npc.profile.routine
+
+
+## Whether `day` follows the profile's night agenda: a roll per NPC and day, the same every
+## time it is asked (Joselino fishes at night on some days, GDD §5).
+func uses_night_routine(day: int = TimeManager.get_day()) -> bool:
+	if npc.profile == null or npc.profile.night_routine == null:
+		return false
+	if forced_night_routine >= 0:
+		return forced_night_routine == 1
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d" % [npc.profile.id, day])
+	return rng.randf() < npc.profile.night_routine_chance
 
 
 func get_home_marker() -> StringName:
@@ -184,6 +214,8 @@ func replan(snap: bool = false) -> void:
 	decision = RoutineDecision.decide(current_block, WorldState, _last_blocked, get_home_marker())
 	if decision.is_search():
 		go_to(decision.marker, State.SEARCH_ITEM, snap)
+	elif decision.is_wander_search():
+		_start_wander_search()
 	else:
 		go_to(decision.marker, state_for_action(decision.action), snap)
 
@@ -204,7 +236,7 @@ func go_to(marker: StringName, arrival_state: State, snap: bool = false) -> void
 	_arrival_state = arrival_state
 	_patrol_points.clear()
 	_cut_target = _find_cut_target() if _is_cutting(arrival_state) else null
-	if _is_cutting(arrival_state) and not decision.block.required_item_id.is_empty():
+	if _uses_tool(arrival_state) and not decision.block.required_item_id.is_empty():
 		_take_item(decision.block.required_item_id)
 	var target: Node3D = MarkerLookup.find(npc, marker)
 	if target != null and target.get_child_count() > 0 and target is not Building:
@@ -244,6 +276,9 @@ func _on_arrived() -> void:
 			_enter_arrival_state()
 		State.INVESTIGATE:
 			_state_minutes = 0.0
+		State.SEARCH_ITEM:
+			if _wandering:
+				search_paused.emit()
 		State.RETURN_ITEM:
 			_on_return_arrived()
 
@@ -265,7 +300,12 @@ func _enter_arrival_state() -> void:
 			EventBus.replacement_requested.emit(decision.missing_item_id, npc.npc_id)
 		_:
 			_set_state(_arrival_state)
-			if destination != null:
+			if is_fishing() and destination != null:
+				# Over the water: the shore marker's -Z.
+				npc.face_direction(-destination.global_basis.z)
+				if _held_item.is_empty() and not decision.block.required_item_id.is_empty():
+					_take_item(decision.block.required_item_id)  # back on its rack just now
+			elif destination != null:
 				npc.face_point(destination.global_position)
 			if _is_lighting_torches(state):
 				_relight_torch_near(npc.global_position)
@@ -296,7 +336,10 @@ func _on_time_advanced(game_minutes: float) -> void:
 				_arrival_state = State.WORK
 				npc.navigate_to(get_target_node().global_position)
 		State.SEARCH_ITEM:
-			if _state_minutes >= search_minutes:
+			if _wandering:
+				if _arrived and _state_minutes >= wander_pause_minutes:
+					_walk_to_wander_point()
+			elif _state_minutes >= search_minutes:
 				go_to(decision.after_search_marker, state_for_action(decision.after_search_action))
 		State.ALERT:
 			if _alert_in_bed:
@@ -702,6 +745,7 @@ func _finish_block() -> void:
 		EventBus.wood_cut.emit(npc.npc_id, cut_hours)
 	cut_hours = 0.0
 	_chop_minutes = 0.0
+	_wandering = false
 	_cut_target = null
 	if not _held_item.is_empty():
 		var spawner: ItemSpawner = _item_spawner()
@@ -709,6 +753,60 @@ func _finish_block() -> void:
 			spawner.set_held_by_owner(_held_item, false)
 		npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
 		_held_item = &""
+
+
+# --- a lost item nobody can replace (GDD §4.3, Joselino's rod) -------------------------
+
+
+func is_wandering() -> bool:
+	return state == State.SEARCH_ITEM and _wandering
+
+
+## Walks the village from stop to stop looking for the lost item, irritated, until it is
+## given back (or the block ends).
+func _start_wander_search() -> void:
+	_leave_bed()
+	target_marker = decision.marker
+	_patrol_points.clear()
+	_cut_target = null
+	_wandering = true
+	notice_missing(decision.missing_item_id)
+	_set_state(State.SEARCH_ITEM)
+	_walk_to_wander_point()
+
+
+func _walk_to_wander_point() -> void:
+	_arrived = false
+	_state_minutes = 0.0
+	npc.navigate_to(pick_wander_point())
+
+
+## A random walkable point around the plaza, out of the forest.
+func pick_wander_point() -> Vector3:
+	var center_node: Node3D = MarkerLookup.find(npc, WANDER_CENTER_MARKER)
+	var center: Vector3 = center_node.global_position if center_node != null else npc.global_position
+	var clearing: VillageClearing = npc.get_clearing()
+	var point: Vector3 = center
+	for attempt: int in 8:
+		var angle: float = randf() * TAU
+		point = center + Vector3(cos(angle), 0.0, sin(angle)) * sqrt(randf()) * wander_radius
+		if clearing == null or not clearing.is_in_forest(point):
+			break
+	return npc.floor_point(point)
+
+
+func _on_item_back(item_id: StringName) -> void:
+	_noticed_missing.erase(item_id)
+	if is_wandering() and decision != null and decision.missing_item_id == item_id:
+		resume_routine()
+
+
+func is_fishing() -> bool:
+	return state == State.WORK and decision != null and decision.action == RoutineBlock.Action.FISH
+
+
+func _uses_tool(arrival_state: State) -> bool:
+	return arrival_state == State.WORK and decision != null and decision.action in TOOL_ACTIONS
 
 
 func is_cutting_wood() -> bool:

@@ -4,7 +4,7 @@ extends "res://tests/test_case.gd"
 const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const BUILDINGS: Array[String] = [
 	"cave", "lumberjack_house", "bakery", "fruit_stand",
-	"guard_post", "smithy", "healer_house", "farm", "tavern",
+	"guard_post", "smithy", "healer_house", "farm", "tavern", "fisher_tent",
 ]
 const MESH_SUFFIXES: Array[String] = ["_roof", "_walls_ns", "_walls_ew", "_floor_interior"]
 const BODY_SUFFIXES: Array[String] = ["_col", "_roof_col"]
@@ -16,10 +16,10 @@ const STATIC_PROPS: Array[String] = [
 ]
 const STEALABLE_PROPS: Array[String] = [
 	"axe", "bread", "fruit_crate", "scale", "lantern",
-	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket",
+	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket", "fishing_rod",
 ]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
-const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern"]
+const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern", "fish_bucket"]
 ## Landscape models (Stage 12): only the lake collides.
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"

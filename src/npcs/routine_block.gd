@@ -4,7 +4,7 @@ class_name RoutineBlock
 extends Resource
 
 ## New values go at the end: routines store them as integers.
-enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD, LIGHT_TORCHES }
+enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD, LIGHT_TORCHES, FISH }
 enum Condition { NONE, FIREWOOD_LOW, TORCHES_DOUSED }
 
 @export_range(0.0, 24.0, 0.25) var start_hour: float = 0.0

@@ -2,16 +2,16 @@
 extends "res://tests/test_case.gd"
 
 const NPC_IDS: Array[StringName] = [
-	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze",
+	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze", &"joselino",
 ]
 const ITEM_IDS: Array[StringName] = [
 	&"lumberjack_axe", &"bread", &"fruit_crate", &"fruit_scale", &"guard_lantern",
-	&"smith_hammer", &"herb_basket", &"egg_basket", &"cachaca_jug", &"errand_basket",
+	&"smith_hammer", &"herb_basket", &"egg_basket", &"cachaca_jug", &"errand_basket", &"fishing_rod",
 ]
 ## Outdoor markers Stage 3 must place in main_world.tscn.
 const WORLD_MARKERS: Array[StringName] = [
 	&"ForestCutMarker", &"ForestEdgeHerbsMarker", &"PlazaMarker", &"VillagePatrolRoute", &"TorchRoute",
-	&"LumberjackWoodpileCheck",
+	&"LumberjackWoodpileCheck", &"LakeFishingSpot", &"LakeFishingSpot2",
 ]
 const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"
 const STRINGS_CSV: String = "res://assets/i18n/strings.csv"
@@ -26,9 +26,9 @@ func test_all_npc_profiles_and_routines_load() -> void:
 		check_eq(profile.id, id, "%s: profile id" % id)
 		check(profile.routine != null, "%s: has routine" % id)
 		check(profile.time_to_deep_sleep_hours > 0.0, "%s: time_to_deep_sleep" % id)
-		if profile.routine != null:
-			check_eq(profile.routine.npc_id, id, "%s: routine npc_id" % id)
-			for error: String in profile.routine.validate():
+		for routine: RoutineResource in profile.get_routines():
+			check_eq(routine.npc_id, id, "%s: routine npc_id" % id)
+			for error: String in routine.validate():
 				check(false, error)
 
 
@@ -41,8 +41,9 @@ func test_routine_markers_exist() -> void:
 	for id: StringName in NPC_IDS:
 		var profile: NpcProfile = load("res://assets/data/npcs/%s.tres" % id) as NpcProfile
 		check(profile.home_building in metadata, "%s: home %s exists" % [id, profile.home_building])
-		for marker: StringName in profile.routine.get_marker_names():
-			check(marker in known, "%s: unknown marker %s" % [id, marker])
+		for routine: RoutineResource in profile.get_routines():
+			for marker: StringName in routine.get_marker_names():
+				check(marker in known, "%s: unknown marker %s" % [id, marker])
 
 
 func test_routine_block_lookup_wraps_midnight() -> void:

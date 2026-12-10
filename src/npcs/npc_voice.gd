@@ -1,11 +1,11 @@
 ## A villager's voice (GDD §4.1): gibberish chatter while it is idle or working near
-## another awake villager, snoring while asleep (louder in deep sleep), and the thud of
-## the axe for the lumberjack. Positional and purely cosmetic: NPCs never hear it.
+## another awake villager, snoring while asleep (louder in deep sleep), grumbling to itself
+## while it searches the village for a lost item, and the thud of the axe for the lumberjack. Positional and purely cosmetic: NPCs never hear it.
 ## Created by Npc._ready as its child.
 class_name NpcVoice
 extends AudioStreamPlayer3D
 
-enum Mode { SILENT, CHAT, SNORE }
+enum Mode { SILENT, CHAT, SNORE, GRUMBLE }
 
 const BUS: StringName = &"Voices"
 const LOW_VOICES: Array[String] = ["res://assets/audio/babble_0.wav", "res://assets/audio/babble_1.wav"]
@@ -26,6 +26,10 @@ const CHAT_STATES: Array[NPCBrain.State] = [
 @export var snore_volume_db: Vector2 = Vector2(-18.0, -6.0)
 ## Real seconds between snores (random in range).
 @export var snore_gap: Vector2 = Vector2(0.3, 1.0)
+## Grumbles: lower, louder and more often than chatter, even alone.
+@export var grumble_interval: Vector2 = Vector2(2.0, 5.0)
+@export var grumble_volume_db: float = -4.0
+@export_range(0.5, 1.0) var grumble_pitch: float = 0.85
 ## Real seconds between mode checks.
 @export var check_seconds: float = 0.5
 
@@ -64,9 +68,12 @@ func setup(owner_npc: Npc) -> void:
 
 
 ## What the voice does for a brain state (pure, for tests).
-static func mode_for(state: NPCBrain.State, asleep: bool, has_neighbour: bool) -> Mode:
+static func mode_for(state: NPCBrain.State, asleep: bool, has_neighbour: bool,
+		irritated: bool = false) -> Mode:
 	if asleep:
 		return Mode.SNORE
+	if irritated:
+		return Mode.GRUMBLE
 	if has_neighbour and state in CHAT_STATES:
 		return Mode.CHAT
 	return Mode.SILENT
@@ -90,7 +97,7 @@ func current_mode() -> Mode:
 	if npc == null or npc.brain == null:
 		return Mode.SILENT
 	var asleep: bool = npc.sleep.asleep
-	return mode_for(npc.brain.state, asleep, not asleep and has_neighbour())
+	return mode_for(npc.brain.state, asleep, not asleep and has_neighbour(), npc.brain.is_wandering())
 
 
 func play_chop() -> void:
@@ -122,6 +129,12 @@ func _process(delta: float) -> void:
 			volume_db = chat_volume_db
 			play()
 			_wait = _rng.randf_range(chat_interval.x, chat_interval.y)
+		Mode.GRUMBLE:
+			stream = _voices[_rng.randi() % _voices.size()]
+			pitch_scale = _pitch * grumble_pitch * _rng.randf_range(0.95, 1.05)
+			volume_db = grumble_volume_db
+			play()
+			_wait = _rng.randf_range(grumble_interval.x, grumble_interval.y)
 		Mode.SNORE:
 			stream = _snores[_rng.randi() % _snores.size()]
 			pitch_scale = _pitch * _rng.randf_range(0.97, 1.03)

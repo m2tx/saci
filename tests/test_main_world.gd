@@ -3,11 +3,11 @@ extends "res://tests/test_case.gd"
 
 const WORLD_PATH: String = "res://scenes/main_world.tscn"
 const NPC_IDS: Array[StringName] = [
-	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze",
+	&"bento", &"joaquim", &"tiago", &"clara", &"otto", &"zulmira", &"tadeu", &"bia", &"ze", &"joselino",
 ]
 const BUILDING_NODES: Array[String] = [
 	"Cave", "LumberjackHouse", "Bakery", "FruitStand",
-	"GuardPost", "Smithy", "HealerHouse", "Farm", "Tavern",
+	"GuardPost", "Smithy", "HealerHouse", "Farm", "Tavern", "FisherTent",
 ]
 const TimeManagerScript: GDScript = preload("res://src/autoload/time_manager.gd")
 ## A routine target counts as reachable if the navmesh gets this close to it
@@ -40,8 +40,9 @@ func test_routine_markers_exist_in_world() -> void:
 	var world: Node = _load_world()
 	for id: StringName in NPC_IDS:
 		var profile: NpcProfile = load("res://assets/data/npcs/%s.tres" % id)
-		for marker: StringName in profile.routine.get_marker_names():
-			check(world.find_child(marker, true, false) is Node3D, "%s: marker %s" % [id, marker])
+		for routine: RoutineResource in profile.get_routines():
+			for marker: StringName in routine.get_marker_names():
+				check(world.find_child(marker, true, false) is Node3D, "%s: marker %s" % [id, marker])
 	check(world.find_child("SaciSpawn", true, false) is Marker3D, "SaciSpawn exists")
 	var route: Node = world.find_child("VillagePatrolRoute", true, false)
 	check(route != null and route.get_child_count() >= 3, "patrol route has points")
@@ -58,7 +59,12 @@ func test_npc_routines_are_walkable() -> void:
 	for id: StringName in NPC_IDS:
 		var profile: NpcProfile = load("res://assets/data/npcs/%s.tres" % id)
 		var bed: Vector3 = _marker_position(world, _sleep_marker(profile.routine))
-		for marker: StringName in profile.routine.get_marker_names():
+		var markers: Array[StringName] = []
+		for routine: RoutineResource in profile.get_routines():
+			for marker: StringName in routine.get_marker_names():
+				if marker not in markers:
+					markers.append(marker)
+		for marker: StringName in markers:
 			var node: Node = world.find_child(marker, true, false)
 			var targets: Array[Node3D] = []
 			if node != null and node.get_child_count() > 0 and node is not Building:

@@ -10,8 +10,8 @@ const BODY_SCENES: Dictionary = {
 	&"female": "res://assets/models/characters/villager_female.glb",
 	&"female_stout": "res://assets/models/characters/villager_female_stout.glb",
 }
-## Looping clips; `tired` (out of breath) plays once.
-const CLIPS: Array[StringName] = [&"idle", &"walk", &"run", &"sleep", &"work", &"alert"]
+## Looping clips; `tired` (out of breath) and `irritated` (searching for a lost item) play once.
+const CLIPS: Array[StringName] = [&"idle", &"walk", &"run", &"sleep", &"work", &"alert", &"fish"]
 const ACCESSORY_PREFIX: String = "acc_"
 ## Below this horizontal speed (m/s) the villager stands still.
 const MOVING_SPEED: float = 0.1
@@ -24,6 +24,21 @@ const MOVING_SPEED: float = 0.1
 ## Hand bones items are held by.
 const RIGHT_HAND: StringName = &"hand.R"
 const LEFT_HAND: StringName = &"hand.L"
+## The rod's grip in its model (modelled along +X, see generate_props.py).
+const ROD_GRIP: Vector3 = Vector3(-0.87, 0.0, 0.0)
+
+## How an item's model sits in the hand bone (+Y runs along the hand to the fingers), by
+## item id, while working with it; others are held as modelled. Tuned on the clips: the
+## rod points ahead and ~25° up in the `fish` pose.
+var work_offsets: Dictionary = {
+	&"fishing_rod": grip_transform(Basis(Vector3.RIGHT, deg_to_rad(25.0)) * Basis(Vector3.BACK, PI / 2.0), ROD_GRIP),
+}
+## The same while only carrying it: the rod upright like a pole (not dragging on the ground).
+var carry_offsets: Dictionary = {
+	&"fishing_rod": grip_transform(Basis(Vector3.RIGHT, deg_to_rad(-30.0)) * Basis(Vector3.BACK, -PI / 2.0), ROD_GRIP),
+}
+## hand bone → id of the item held there (for its grip).
+var _held_ids: Dictionary = {}
 
 var npc: Npc
 var model: Node3D
@@ -68,12 +83,48 @@ func hold_model(item_model: PackedScene, hand: StringName = RIGHT_HAND,
 
 
 func hold_item(item: ItemData, hand: StringName = RIGHT_HAND) -> Node3D:
-	return hold_model(item.model if item != null else null, hand)
+	if item == null:
+		return null
+	var visual: Node3D = hold_model(item.model, hand, grip_for(item.id, _is_working()))
+	if visual != null:
+		_held_ids[hand] = item.id
+	return visual
+
+
+## Hand transform of a model held at `grip` (a point of the model), a little past the wrist.
+static func grip_transform(basis: Basis, grip: Vector3) -> Transform3D:
+	return Transform3D(basis, -(basis * grip) + Vector3(0.0, 0.05, 0.0))
+
+
+func grip_for(item_id: StringName, working: bool) -> Transform3D:
+	var table: Dictionary = work_offsets if working else carry_offsets
+	return table.get(item_id, Transform3D.IDENTITY)
+
+
+## The model held in `hand`, or null.
+func get_held_visual(hand: StringName = RIGHT_HAND) -> Node3D:
+	if not is_holding(hand) or _held[hand].get_child_count() == 0:
+		return null
+	return _held[hand].get_child(0) as Node3D
+
+
+func _is_working() -> bool:
+	return npc != null and npc.brain != null and npc.brain.state == NPCBrain.State.WORK
+
+
+## Switches held items between their work and carry grips.
+func _update_grips() -> void:
+	var working: bool = _is_working()
+	for hand: StringName in _held_ids:
+		var visual: Node3D = get_held_visual(hand)
+		if visual != null:
+			visual.transform = grip_for(_held_ids[hand], working)
 
 
 func release_hand(hand: StringName = RIGHT_HAND) -> void:
 	var attachment: Node = _held.get(hand)
 	_held.erase(hand)
+	_held_ids.erase(hand)
 	if attachment != null and is_instance_valid(attachment):
 		attachment.queue_free()
 
@@ -104,6 +155,12 @@ func get_visible_accessories() -> PackedStringArray:
 	return result
 
 
+## The NPC stopped while searching for a lost item: shakes its fist (one-shot).
+func play_irritated() -> void:
+	if animator != null:
+		animator.restart(&"irritated", 0.15)
+
+
 func get_current_clip() -> StringName:
 	return animator.current if animator != null else &""
 
@@ -115,7 +172,10 @@ func _process(_delta: float) -> void:
 
 ## Picks and plays the clip for the Npc's current state (also called by tests).
 func update_clip() -> void:
+	_update_grips()
 	var speed: float = Vector2(npc.velocity.x, npc.velocity.z).length()
+	if animator.current == &"irritated" and animator.player.is_playing() and speed <= MOVING_SPEED:
+		return  # let the fist shake finish
 	if npc.lying or npc.sleep.asleep:
 		animator.play(&"sleep", 0.4)
 	elif npc.is_catching_breath():
@@ -129,7 +189,7 @@ func update_clip() -> void:
 	else:
 		match npc.brain.state if npc.brain != null else NPCBrain.State.IDLE:
 			NPCBrain.State.WORK:
-				animator.play(&"work", 0.3)
+				animator.play(&"fish" if npc.brain.is_fishing() else &"work", 0.3)
 			NPCBrain.State.ALERT, NPCBrain.State.INVESTIGATE, NPCBrain.State.CHASE:
 				animator.play(&"alert", 0.3)
 			_:
