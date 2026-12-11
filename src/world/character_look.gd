@@ -11,6 +11,7 @@ const RIM_TINT: float = 0.5
 const ROUGHNESS: Dictionary = {
 	"eye_white": 0.25, "eye_dark": 0.2, "skin": 0.7, "skin_shade": 0.8, "saci_skin": 0.65, "hair": 0.8,
 	"brass": 0.4, "metal": 0.45, "beads_red": 0.35, "saci_pipe": 0.6, "button": 0.5,
+	"saci_tongue": 0.35, "saci_skin_shade": 0.75,
 }
 const METALLIC: Dictionary = {"brass": 0.6, "metal": 0.7}
 
