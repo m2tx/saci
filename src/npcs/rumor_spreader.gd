@@ -24,10 +24,7 @@ func learn(item_id: StringName) -> void:
 ## True while the NPC is chatting: arrived at a SOCIALIZE block.
 func is_socializing() -> bool:
 	var npc: Npc = get_parent() as Npc
-	if npc == null or npc.brain == null or not npc.brain.started or npc.brain.decision == null:
-		return false
-	return npc.brain.state == NPCBrain.State.IDLE \
-		and npc.brain.decision.action == RoutineBlock.Action.SOCIALIZE
+	return npc != null and npc.brain != null and npc.brain.is_socializing()
 
 
 ## Tells every pending rumor (EventBus.rumor_spread for each).

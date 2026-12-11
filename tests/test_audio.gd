@@ -46,15 +46,12 @@ func test_ambient_mix_follows_forest_depth_and_time() -> void:
 
 
 func test_voice_modes() -> void:
-	check_eq(NpcVoice.mode_for(NPCBrain.State.SLEEP, true, false), NpcVoice.Mode.SNORE, "asleep: snores")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.ALERT, true, true), NpcVoice.Mode.SNORE, "dozing in bed: snores")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.IDLE, false, true), NpcVoice.Mode.CHAT, "idle with company: chats")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.WORK, false, true), NpcVoice.Mode.CHAT, "working with company: chats")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.IDLE, false, false), NpcVoice.Mode.SILENT, "alone: quiet")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.CHASE, false, true), NpcVoice.Mode.SILENT, "chasing: no chatter")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.ALERT, false, true), NpcVoice.Mode.SILENT, "alert: no chatter")
-	check_eq(NpcVoice.mode_for(NPCBrain.State.INVESTIGATE, false, true), NpcVoice.Mode.SILENT,
-		"investigating: no chatter")
+	check_eq(NpcVoice.mode_for(false, true, false), NpcVoice.Mode.SNORE, "asleep: snores")
+	check_eq(NpcVoice.mode_for(true, true, true), NpcVoice.Mode.SNORE, "dozing at the plaza: snores")
+	check_eq(NpcVoice.mode_for(true, false, true), NpcVoice.Mode.CHAT, "socializing with company: chats")
+	check_eq(NpcVoice.mode_for(false, false, true), NpcVoice.Mode.SILENT, "not socializing: quiet")
+	check_eq(NpcVoice.mode_for(true, false, false), NpcVoice.Mode.SILENT, "socializing alone: quiet")
+	check_eq(NpcVoice.mode_for(false, false, false, true), NpcVoice.Mode.GRUMBLE, "irritated: grumbles")
 
 
 func test_villagers_chat_and_snore() -> void:
@@ -68,9 +65,25 @@ func test_villagers_chat_and_snore() -> void:
 	check(clara.voice != null and clara.voice.bus == &"Voices", "villagers have a voice")
 	clara.global_position = Vector3(0, 0, 0)
 	bia.global_position = Vector3(2, 0, 0)
+	# Routine decisions set by hand (checked before any frame lets the brains replan).
+	clara.brain.started = true
+	bia.brain.started = true
 	clara.brain.state = NPCBrain.State.IDLE
 	bia.brain.state = NPCBrain.State.IDLE
-	check_eq(clara.voice.current_mode(), NpcVoice.Mode.CHAT, "two idle villagers side by side chat")
+	clara.brain.decision = _decision(RoutineBlock.Action.IDLE)
+	bia.brain.decision = _decision(RoutineBlock.Action.IDLE)
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SILENT, "idle side by side, not meeting: quiet")
+	clara.brain.state = NPCBrain.State.WORK
+	bia.brain.state = NPCBrain.State.WORK
+	clara.brain.decision = _decision(RoutineBlock.Action.WORK)
+	bia.brain.decision = _decision(RoutineBlock.Action.WORK)
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SILENT, "working side by side: quiet")
+	clara.brain.state = NPCBrain.State.IDLE
+	bia.brain.state = NPCBrain.State.IDLE
+	clara.brain.decision = _decision(RoutineBlock.Action.SOCIALIZE)
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SILENT, "only one of them socializing: quiet")
+	bia.brain.decision = _decision(RoutineBlock.Action.SOCIALIZE)
+	check_eq(clara.voice.current_mode(), NpcVoice.Mode.CHAT, "two villagers meeting to talk chat")
 	bia.global_position = Vector3(10, 0, 0)
 	check_eq(clara.voice.current_mode(), NpcVoice.Mode.SILENT, "alone again")
 	clara.sleep.asleep = true
@@ -90,6 +103,12 @@ func test_game_scene_has_ambient_audio() -> void:
 	var game: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
 	check(game.get_node_or_null(^"Sound/AmbientAudio") is AmbientAudio, "Sound/AmbientAudio")
 	game.free()
+
+
+func _decision(action: RoutineBlock.Action) -> RoutineDecision:
+	var decision: RoutineDecision = RoutineDecision.new()
+	decision.action = action
+	return decision
 
 
 func _npc(profile_id: String) -> Npc:

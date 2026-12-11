@@ -822,6 +822,12 @@ func is_wandering() -> bool:
 	return state == State.SEARCH_ITEM and _wandering
 
 
+## True while the NPC is chatting: arrived at a SOCIALIZE block (plaza, tavern).
+func is_socializing() -> bool:
+	return started and decision != null and state == State.IDLE \
+		and decision.action == RoutineBlock.Action.SOCIALIZE
+
+
 ## Walks the village from stop to stop looking for the lost item, irritated, until it is
 ## given back (or the block ends).
 func _start_wander_search() -> void:

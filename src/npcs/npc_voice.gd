@@ -1,5 +1,5 @@
-## A villager's voice (GDD §4.1): gibberish chatter while it is idle or working near
-## another awake villager, snoring while asleep (louder in deep sleep), grumbling to itself
+## A villager's voice (GDD §4.1): gibberish chatter only when villagers meet to talk
+## (socializing next to another socializing villager), snoring while asleep (louder in deep sleep), grumbling to itself
 ## while it searches the village for a lost item, and the thud of the axe for the lumberjack. Positional and purely cosmetic: NPCs never hear it.
 ## Created by Npc._ready as its child.
 class_name NpcVoice
@@ -12,22 +12,18 @@ const LOW_VOICES: Array[String] = ["res://assets/audio/babble_0.wav", "res://ass
 const HIGH_VOICES: Array[String] = ["res://assets/audio/babble_2.wav", "res://assets/audio/babble_3.wav"]
 const SNORES: Array[String] = ["res://assets/audio/snore_0.wav", "res://assets/audio/snore_1.wav"]
 const AXE_CHOP: String = "res://assets/audio/axe_chop.wav"
-## Brain states in which a villager may chat.
-const CHAT_STATES: Array[NPCBrain.State] = [
-	NPCBrain.State.IDLE, NPCBrain.State.WORK, NPCBrain.State.WALK_TO, NPCBrain.State.SEARCH_ITEM,
-]
 
-## Another awake villager this close (m) makes a conversation.
+## Another socializing villager this close (m) makes a conversation.
 @export var chat_distance: float = 4.0
 ## Real seconds between lines (random in range).
-@export var chat_interval: Vector2 = Vector2(3.0, 8.0)
+@export var chat_interval: Vector2 = Vector2(6.0, 15.0)
 @export var chat_volume_db: float = -8.0
 ## Snore volume from light to deep sleep.
 @export var snore_volume_db: Vector2 = Vector2(-18.0, -6.0)
 ## Real seconds between snores (random in range).
 @export var snore_gap: Vector2 = Vector2(0.3, 1.0)
-## Grumbles: lower, louder and more often than chatter, even alone.
-@export var grumble_interval: Vector2 = Vector2(2.0, 5.0)
+## Grumbles: lower and louder than chatter, even alone.
+@export var grumble_interval: Vector2 = Vector2(8.0, 16.0)
 @export var grumble_volume_db: float = -4.0
 @export_range(0.5, 1.0) var grumble_pitch: float = 0.85
 ## Real seconds between mode checks.
@@ -68,18 +64,18 @@ func setup(owner_npc: Npc) -> void:
 
 
 ## What the voice does for a brain state (pure, for tests).
-static func mode_for(state: NPCBrain.State, asleep: bool, has_neighbour: bool,
+static func mode_for(socializing: bool, asleep: bool, has_neighbour: bool,
 		irritated: bool = false) -> Mode:
 	if asleep:
 		return Mode.SNORE
 	if irritated:
 		return Mode.GRUMBLE
-	if has_neighbour and state in CHAT_STATES:
+	if has_neighbour and socializing:
 		return Mode.CHAT
 	return Mode.SILENT
 
 
-## True when another awake, calm villager stands within chat_distance.
+## True when another socializing villager stands within chat_distance.
 func has_neighbour() -> bool:
 	if npc == null or not npc.is_inside_tree():
 		return false
@@ -87,7 +83,7 @@ func has_neighbour() -> bool:
 		var other: Npc = node as Npc
 		if other == null or other == npc or other.sleep.asleep or other.brain == null:
 			continue
-		if other.brain.state in CHAT_STATES \
+		if other.brain.is_socializing() \
 				and other.global_position.distance_to(npc.global_position) <= chat_distance:
 			return true
 	return false
@@ -97,7 +93,8 @@ func current_mode() -> Mode:
 	if npc == null or npc.brain == null:
 		return Mode.SILENT
 	var asleep: bool = npc.sleep.asleep
-	return mode_for(npc.brain.state, asleep, not asleep and has_neighbour(), npc.brain.is_wandering())
+	var socializing: bool = not asleep and npc.brain.is_socializing()
+	return mode_for(socializing, asleep, socializing and has_neighbour(), npc.brain.is_wandering())
 
 
 func play_chop() -> void:
