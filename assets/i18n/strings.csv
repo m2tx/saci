@@ -40,6 +40,8 @@ PROMPT_PEEK,Espiar pela janela
 PROMPT_OPEN_DOOR,Abrir porta
 PROMPT_CLOSE_DOOR,Fechar porta
 PROMPT_FORCE_DOOR,Forçar porta
+PROMPT_LIGHT_FIRE,Acender fogueira
+PROMPT_PUT_OUT_FIRE,Apagar fogueira
 NPC_CAPITAL_GUARD,Guarda da Capital
 ROLE_CAPITAL_GUARD,Guarda da Capital
 FOLK_SIGN_VANISHED_OBJECT,Dona Zulmira desconfia: coisas sumindo assim é coisa do Saci!

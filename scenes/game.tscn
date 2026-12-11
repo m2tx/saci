@@ -37,6 +37,7 @@
 [ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="50_hud"]
 [ext_resource type="PackedScene" path="res://src/ui/debug_overlay.tscn" id="51_debug"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="52_pause"]
+[ext_resource type="Script" path="res://src/world/campfire.gd" id="53_campfire"]
 
 [node name="Game" type="Node3D"]
 
@@ -113,6 +114,9 @@ script = ExtResource("40_depot")
 
 [node name="CaveDropZone" type="Area3D" parent="."]
 script = ExtResource("4_drop")
+
+[node name="CaveCampfire" type="Area3D" parent="."]
+script = ExtResource("53_campfire")
 
 [node name="Sound" type="Node3D" parent="."]
 

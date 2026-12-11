@@ -20,6 +20,10 @@ signal doused_changed(doused: bool)
 @export var exposed: bool = true
 ## How much the light energy wobbles (0 = steady).
 @export_range(0.0, 1.0) var flicker: float = 0.25
+## Lit at dusk and night only. Off: burns at any hour until doused (e.g. the cave fire).
+@export var follows_day_night: bool = true
+## In the guard's relighting round (group `torches`). Off for fires he never tends.
+@export var in_village_round: bool = true
 
 var light: OmniLight3D
 var flame: GPUParticles3D
@@ -32,7 +36,8 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
-	add_to_group(GROUP)
+	if in_village_round:
+		add_to_group(GROUP)
 	_build()
 	_unshadow_post()
 	TimeManager.day_phase_changed.connect(update_for_phase)
@@ -74,7 +79,7 @@ func _on_weather_changed(weather: int) -> void:
 
 
 func _refresh() -> void:
-	lit = _night and not doused
+	lit = (_night or not follows_day_night) and not doused
 	if light != null:
 		light.visible = lit
 		flame.emitting = lit
