@@ -14,6 +14,9 @@ extends Interactable
 
 enum State { CLOSED, OPEN, LOCKED }
 
+## Every door is in this group (NPCs look for their own house's open doors).
+const DOOR_GROUP: StringName = &"doors"
+
 signal state_changed(state: State)
 
 const PANEL_THICKNESS: float = 0.06
@@ -54,6 +57,11 @@ var sound: AudioStreamPlayer3D
 ## its noises are heard inside only by the people of that building (GDD §4.1).
 var building_id: StringName = &""
 var _tween: Tween
+
+
+func _init() -> void:
+	super()
+	add_to_group(DOOR_GROUP)
 
 
 func _ready() -> void:
@@ -115,12 +123,13 @@ func open(sneaking: bool = false, side: float = -1.0) -> bool:
 	return true
 
 
-func close(sneaking: bool = false) -> bool:
+## `source_type`: a resident shutting its own door uses one nobody finds suspicious.
+func close(sneaking: bool = false, source_type: StringName = &"door_close") -> bool:
 	if state != State.OPEN:
 		return false
 	_set_state(State.CLOSED)
 	var factor: float = (1.0 - sneak_radius_reduction) if sneaking else 1.0
-	_emit_noise(close_noise_radius * factor, close_noise_intensity, &"door_close")
+	_emit_noise(close_noise_radius * factor, close_noise_intensity, source_type)
 	play_sound(CLOSE_SOUND, sneaking)
 	_swing(0.0, get_duration(sneaking))
 	return true

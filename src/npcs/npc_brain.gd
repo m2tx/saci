@@ -5,13 +5,14 @@
 ## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
 ## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
 ## (walks to the noise), CHASE (saw the Saci), RETURN_ITEM (takes an item the Saci hid back
-## to its owner, who then carries it to its place). When an interruption ends, the current
+## to its owner, who then carries it to its place), CLOSE_DOOR (awake, saw its own house's
+## door open: walks there and shuts it). When an interruption ends, the current
 ## block is planned again. At night villagers will not follow the Saci or a noise into the
 ## forest beyond their profile's `night_forest_reach`: they stop at its edge and look.
 class_name NPCBrain
 extends Node
 
-enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE, RETURN_ITEM }
+enum State { SLEEP, WALK_TO, WORK, IDLE, ALERT, INVESTIGATE, SEARCH_ITEM, CHASE, RETURN_ITEM, CLOSE_DOOR }
 ## How hard this NPC is after the Saci (HUD noise ring): chasing it in sight, or searching
 ## where it was last seen after losing it.
 enum Pursuit { NONE, SEARCHING, CHASING }
@@ -31,6 +32,8 @@ const DEFAULT_CHAT_DISTANCE: float = 4.0
 const DOOR_SOUNDS: Array[StringName] = [&"door_open", &"door_close", &"door_force"]
 ## The Saci's stash: a forest search keeps away from it (GDD §4.3, the cave stays safe).
 const CAVE_MARKER: StringName = &"cave_spot_drop_zone"
+## Noise of a resident shutting its own door: not suspicious, not a door to go and check.
+const DOOR_SHUT_SOUND: StringName = &"door_shut"
 
 ## Tiago: investigates what the guard post hears and keeps it listening while awake.
 @export var responds_to_guard_alerts: bool = false
@@ -40,6 +43,10 @@ const CAVE_MARKER: StringName = &"cave_spot_drop_zone"
 @export var investigate_minutes: float = 20.0
 ## Game minutes a resident woken by its door looks around there before going back to bed.
 @export var door_check_minutes: float = 5.0
+## How far (m) from the doorway, on its own side, a resident stands to shut its door.
+@export var door_reach: float = 0.8
+## Game minutes after which a walk to shut a door that got stuck is given up.
+@export var close_door_timeout_minutes: float = 30.0
 ## Game minutes asking around at the smithy when an item is missing.
 @export var search_minutes: float = 30.0
 ## Game minutes at each patrol point.
@@ -148,6 +155,8 @@ var _last_max_alert: bool = false
 ## The SEARCH_FOREST block already announced (EventBus.forest_search_started).
 var _announced_forest_block: RoutineBlock
 var _chop_minutes: float = 0.0
+## CLOSE_DOOR: the open door of its house the NPC is walking to.
+var _door_target: InteractiveDoor
 
 
 ## Called by the Npc once its components are ready (children are ready before parents).
@@ -161,6 +170,9 @@ func setup(owner_npc: Npc) -> void:
 	npc.perception.player_seen.connect(_on_player_seen)
 	npc.perception.noise_heard.connect(_on_noise_heard)
 	npc.perception.item_spotted.connect(_on_item_spotted)
+	npc.perception.door_spotted.connect(_on_door_spotted)
+	if npc.profile != null:
+		npc.perception.home_building = npc.profile.home_building
 	npc.perception.item_filter = cares_about
 	npc.perception.building_provider = current_building
 	npc.perception.always_warned = is_guard()
@@ -317,6 +329,8 @@ func _on_arrived() -> void:
 				search_paused.emit()
 		State.RETURN_ITEM:
 			_on_return_arrived()
+		State.CLOSE_DOOR:
+			_shut_door()
 
 
 func _enter_arrival_state() -> void:
@@ -396,6 +410,9 @@ func _on_time_advanced(game_minutes: float) -> void:
 				_update_player_search(game_minutes)
 			elif _arrived and _state_minutes >= (door_check_minutes if _checking_door else investigate_minutes):
 				resume_routine()
+		State.CLOSE_DOOR:
+			if _state_minutes >= close_door_timeout_minutes:
+				resume_routine()
 		State.RETURN_ITEM:
 			_return_minutes += game_minutes
 			if _return_minutes >= return_timeout_minutes:
@@ -421,6 +438,7 @@ static func is_max_alert() -> bool:
 
 func resume_routine() -> void:
 	_abandon_return()
+	_door_target = null
 	_has_investigate_point = false
 	_searching_for_player = false
 	_checking_door = false
@@ -854,6 +872,52 @@ static func compute_blocked_until(routine: RoutineResource, outcome: SleepCompon
 	if until_hour < 0.0:
 		return -1.0
 	return now_minutes + (fposmod(until_hour - hour, 24.0) + extra) * TimeManager.MINUTES_PER_HOUR
+
+
+# --- its own open door ---------------------------------------------------------------
+
+
+func is_closing_door() -> bool:
+	return state == State.CLOSE_DOOR
+
+
+## Only awake, and not while chasing the Saci, searching for it or carrying an item back.
+func _on_door_spotted(door: InteractiveDoor) -> void:
+	if npc.sleep.asleep or state in [State.SLEEP, State.CHASE, State.RETURN_ITEM, State.CLOSE_DOOR]:
+		return
+	if state == State.INVESTIGATE and _searching_for_player:
+		return
+	close_door(door)
+
+
+## Walks to the doorway, on the side it is on, to shut its own open door.
+func close_door(door: InteractiveDoor) -> void:
+	_leave_bed()
+	_finish_block()
+	_has_investigate_point = false
+	_checking_door = false
+	_door_target = door
+	_state_minutes = 0.0
+	_set_state(State.CLOSE_DOOR)
+	_arrived = false
+	npc.navigate_to(door_stand_point(door))
+
+
+## A point `door_reach` m in front of the doorway on the NPC's side of it.
+func door_stand_point(door: InteractiveDoor) -> Vector3:
+	var side: float = 1.0 if door.to_local(npc.global_position).z > 0.0 else -1.0
+	return npc.floor_point(door.to_global(Vector3(0.0, 0.0, side * door_reach)))
+
+
+## At the doorway: shuts the door calmly (unless someone already did) and goes back.
+func _shut_door() -> void:
+	var door: InteractiveDoor = _door_target
+	_door_target = null
+	if is_instance_valid(door):
+		npc.face_point(door.global_position)
+		if door.is_open():
+			door.close(true, DOOR_SHUT_SOUND)
+	resume_routine()
 
 
 # --- helpers ------------------------------------------------------------------------

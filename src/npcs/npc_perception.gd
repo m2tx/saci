@@ -9,6 +9,8 @@ signal player_seen(player: Node3D)
 signal noise_heard(noise: NoiseEvent)
 ## A hidden (dropped) item this NPC cares about came into view (GDD §4.3).
 signal item_spotted(item: StealableItem)
+## An open door of this NPC's own house came into view.
+signal door_spotted(door: InteractiveDoor)
 
 const LISTENER_GROUP: StringName = &"sound_listeners"
 const PLAYER_GROUP: StringName = &"player"
@@ -53,6 +55,8 @@ var item_filter: Callable = func(_item: StealableItem) -> bool: return false
 ## Building this NPC is in now (empty outdoors); the brain sets it. Inside a building, the
 ## doors of another building are not heard (GDD §4.1).
 var building_provider: Callable = func() -> String: return ""
+## Building this NPC lives in (the brain sets it from the profile): its open doors are noticed.
+var home_building: StringName = &""
 
 
 func _init() -> void:
@@ -78,6 +82,9 @@ func _physics_process(delta: float) -> void:
 		var spotted: StealableItem = find_dropped_item()
 		if spotted != null:
 			item_spotted.emit(spotted)
+		var door: InteractiveDoor = find_open_home_door()
+		if door != null:
+			door_spotted.emit(door)
 	var player: Node3D = get_tree().get_first_node_in_group(PLAYER_GROUP) as Node3D
 	seeing_player = enabled and player != null and can_see(player)
 	if not seeing_player:
@@ -123,6 +130,28 @@ func find_dropped_item() -> StealableItem:
 		var distance: float = global_position.distance_to(target)
 		if distance < best_distance and has_line_of_sight(target):
 			best = stealable
+			best_distance = distance
+	return best
+
+
+## The nearest open door of `home_building` in view (middle of the doorway), or null.
+func find_open_home_door() -> InteractiveDoor:
+	if home_building.is_empty() or not is_inside_tree():
+		return null
+	var best: InteractiveDoor = null
+	var best_distance: float = INF
+	var distance_limit: float = get_view_distance(false)
+	for node: Node in get_tree().get_nodes_in_group(InteractiveDoor.DOOR_GROUP):
+		var door: InteractiveDoor = node as InteractiveDoor
+		if door == null or not door.is_open() or door.building_id != home_building \
+				or not door.is_inside_tree():
+			continue
+		var target: Vector3 = door.global_position + Vector3.UP * door.height * 0.5
+		if not is_in_cone(global_position, -global_basis.z, target, distance_limit, fov_degrees):
+			continue
+		var distance: float = global_position.distance_to(target)
+		if distance < best_distance and has_line_of_sight(target):
+			best = door
 			best_distance = distance
 	return best
 
