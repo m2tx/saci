@@ -28,6 +28,7 @@ signal mode_changed(first_person: bool)
 var mode: Mode = Mode.THIRD_PERSON
 var pitch_degrees: float = -45.0
 var peek_window: Node3D = null
+var _mode_before_peek: Mode = Mode.THIRD_PERSON
 var _tween: Tween
 
 
@@ -108,7 +109,10 @@ func get_move_basis() -> Basis:
 
 
 ## First person at the window's eye position, looking along the window's -Z.
+## Ending the peek returns to the mode the player was in before it.
 func peek_through(window: Node3D) -> void:
+	if peek_window == null:
+		_mode_before_peek = mode
 	set_mode(Mode.FIRST_PERSON)
 	peek_window = window
 	yaw.global_position.y = window.global_position.y
@@ -121,6 +125,8 @@ func end_peek() -> void:
 		return
 	peek_window = null
 	yaw.position.y = eye_height
+	if _mode_before_peek == Mode.THIRD_PERSON:
+		set_mode(Mode.THIRD_PERSON)
 
 
 func _set_pitch(degrees: float) -> void:

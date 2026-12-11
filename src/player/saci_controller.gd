@@ -124,7 +124,10 @@ func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bo
 	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
 	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
 	move_and_slide()
-	if direction.length_squared() > 0.0001 and not camera_rig.is_first_person():
+	if camera_rig.is_first_person():
+		# The camera is in the head: the body always faces where the player looks.
+		visual.rotation.y = camera_rig.yaw.rotation.y
+	elif direction.length_squared() > 0.0001:
 		var target_yaw: float = atan2(-direction.x, -direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
 	_update_noise(delta, sneaking)

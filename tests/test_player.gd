@@ -116,6 +116,46 @@ func test_camera_rig_switches_modes() -> void:
 	await wait_frames(1)
 
 
+func test_first_person_body_faces_the_view() -> void:
+	await wait_frames(1)
+	var saci: SaciController = (load(SACI_SCENE) as PackedScene).instantiate()
+	saci.spawn_marker = &""
+	_tree().root.add_child(saci)
+	var rig: CameraRig = saci.camera_rig
+	rig.stick_enabled = false
+	rig.set_mode(CameraRig.Mode.FIRST_PERSON, false)
+	saci.visual.rotation.y = 0.0
+	rig.apply_look(120.0, 0.0)
+	saci.simulate(1.0 / 60.0, Vector2.ZERO, false, false)
+	check(is_equal_approx(saci.visual.rotation.y, rig.yaw.rotation.y), "body turns with the first-person view")
+	saci.queue_free()
+	await wait_frames(1)
+
+
+func test_peek_returns_to_previous_camera_mode() -> void:
+	await wait_frames(1)
+	var saci: SaciController = (load(SACI_SCENE) as PackedScene).instantiate()
+	saci.spawn_marker = &""
+	_tree().root.add_child(saci)
+	var window: Node3D = Node3D.new()
+	_tree().root.add_child(window)
+	var rig: CameraRig = saci.camera_rig
+	rig.peek_through(window)
+	check(rig.is_first_person(), "peeking is first person")
+	rig.end_peek()
+	check(not rig.is_first_person(), "back to third person after peeking from third person")
+	rig.set_mode(CameraRig.Mode.FIRST_PERSON, false)
+	rig.peek_through(window)
+	rig.end_peek()
+	check(rig.is_first_person(), "still first person after peeking from first person")
+	rig.peek_through(window)
+	rig.toggle_mode()
+	check(not rig.is_first_person() and rig.peek_window == null, "toggling the camera ends the peek")
+	window.queue_free()
+	saci.queue_free()
+	await wait_frames(1)
+
+
 func test_saci_animator_picks_clips() -> void:
 	const S = SaciController.State
 	check_eq(SaciAnimator.choose_clip(S.IDLE, 0.0, 0.0, false, false), &"idle", "idle")
