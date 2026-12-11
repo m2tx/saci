@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 
 const LOOPS: Array[String] = ["forest_day_loop", "forest_night_loop", "village_day_loop", "village_night_loop"]
 const ONE_SHOTS: Array[String] = [
-	"bird_call_a", "bird_call_b", "bird_call_c", "monkey_call", "owl_hoot",
+	"bird_call_a", "bird_call_b", "bird_call_c", "cricket_call",
 	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
 	"saci_whistle_0", "saci_whistle_1", "saci_whistle_2",
 ]

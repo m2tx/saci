@@ -7,11 +7,12 @@ WAV `smpl` chunk with their loop points (Godot's importer detects it) and wrap t
 events around the end, so they repeat without a seam.
 
 Sounds (22.05 kHz, mono, 16-bit):
-  forest_day_loop    birds (chirps, trills, whistles, doves), cicadas, soft wind
-  forest_night_loop  crickets, frogs, faint wind
+  forest_day_loop    sparse birds (chirps, trills, whistles) over a faint wind
+  forest_night_loop  a few crickets over a faint wind
   village_day_loop   distant crowd murmur, hammer clanks, chickens, a rooster, a dog
   village_night_loop sparse crickets, a faint tavern murmur, a far dog
-  bird_call_a/b/c, monkey_call, owl_hoot    animal one-shots for the forest
+  bird_call_a/b/c    day one-shots for the forest
+  cricket_call       night one-shot for the forest
   babble_0..3        gibberish speech (0, 1 low voices; 2, 3 high voices)
   snore_0, snore_1   one breath of snoring each
   axe_chop           an axe biting into a trunk
@@ -182,16 +183,6 @@ def whistle(rng: random.Random) -> list[float]:
     return out
 
 
-def coo(rng: random.Random) -> list[float]:
-    """Dove: low hoots."""
-    out: list[float] = []
-    base = rng.uniform(420, 520)
-    for dur in (0.35, 0.25, 0.5):
-        note = tone(glide(base * 1.04, base * 0.96), dur, (1.0, 0.3), 0.006, 5.0)
-        out += apply(note, bell(len(note))) + silence(0.12)
-    return out
-
-
 def cricket_chirp(rng: random.Random, carrier: float) -> list[float]:
     out: list[float] = []
     for _ in range(rng.randint(2, 4)):
@@ -200,22 +191,14 @@ def cricket_chirp(rng: random.Random, carrier: float) -> list[float]:
     return out
 
 
-def frog_croak(rng: random.Random) -> list[float]:
-    """Low pulsed 'rrr': short buzzy bursts at ~25 Hz."""
-    f = rng.uniform(260, 380)
+def cricket_call(rng: random.Random) -> list[float]:
+    """A single cricket nearby: a handful of chirps at a steady pace."""
+    carrier = rng.uniform(4400, 5000)
     out: list[float] = []
-    for _ in range(rng.randint(5, 9)):
-        burst = tone(glide(f, f * 0.9), 0.022, (1.0, 0.6, 0.4, 0.2))
-        out += apply(burst, bell(len(burst))) + silence(0.018)
+    for _ in range(6):
+        chirp_ = cricket_chirp(rng, carrier)
+        out += chirp_ + silence(max(0.0, 0.45 - len(chirp_) / RATE))
     return out
-
-
-def cicada(rng: random.Random, seconds: float) -> list[float]:
-    raw = biquad(noise(rng, seconds), "bandpass", rng.uniform(4200, 5200), 6.0)
-    rate = rng.uniform(35, 50)
-    n = len(raw)
-    return [s * (0.5 + 0.5 * math.sin(TAU * rate * i / RATE)) * math.sin(math.pi * i / n) ** 2
-            for i, s in enumerate(raw)]
 
 
 def wind(rng: random.Random, seconds: float, cutoff: float = 380.0) -> list[float]:
@@ -224,28 +207,6 @@ def wind(rng: random.Random, seconds: float, cutoff: float = 380.0) -> list[floa
     p1, p2 = rng.uniform(0, TAU), rng.uniform(0, TAU)
     return [s * (0.6 + 0.25 * math.sin(TAU * i / (7.3 * RATE) + p1) + 0.15 * math.sin(TAU * i / (3.1 * RATE) + p2))
             for i, s in enumerate(raw[:n])]
-
-
-def howler(rng: random.Random) -> list[float]:
-    """A deep roaring call that swells twice."""
-    out: list[float] = []
-    for _ in range(2):
-        f0 = rng.uniform(95, 120)
-        dur = rng.uniform(1.0, 1.4)
-        source = tone(glide(f0, f0 * 1.25, 0.5), dur, tuple(1.0 / k for k in range(1, 12)), 0.03, 7.0)
-        voiced = [a + b for a, b in zip(biquad(source, "bandpass", 650, 2.5), biquad(source, "bandpass", 1100, 3.0))]
-        breath = biquad(noise(rng, dur), "bandpass", 900, 1.0)
-        call = [v + 0.15 * b for v, b in zip(voiced, breath)]
-        out += apply(call, bell(len(call))) + silence(0.25)
-    return out
-
-
-def owl(rng: random.Random) -> list[float]:
-    out: list[float] = silence(0.05)
-    for dur, gap in ((0.45, 0.5), (0.25, 0.12), (0.4, 0.1)):
-        note = tone(glide(390, 340), dur, (1.0, 0.12))
-        out += apply(note, envelope(len(note), 0.06, 0.12)) + silence(gap)
-    return out
 
 
 def rooster(rng: random.Random) -> list[float]:
@@ -437,27 +398,25 @@ def scatter(rng: random.Random, buf: list[float], make, count: int, gain: tuple[
 
 def forest_day(rng: random.Random) -> list[float]:
     buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.5 for x in wind(r, s)])
-    scatter(rng, buf, chirp, 34, (0.08, 0.3))
-    scatter(rng, buf, trill, 7, (0.06, 0.2))
-    scatter(rng, buf, whistle, 5, (0.12, 0.3))
-    scatter(rng, buf, coo, 3, (0.1, 0.18))
-    for _ in range(2):
-        mix(buf, cicada(rng, rng.uniform(4.0, 6.0)), rng.randrange(len(buf)), 0.05, wrap=True)
-    return normalize(buf, 0.8)
+    scatter(rng, buf, chirp, 14, (0.08, 0.25))
+    scatter(rng, buf, trill, 3, (0.06, 0.18))
+    scatter(rng, buf, whistle, 2, (0.12, 0.25))
+    return normalize(buf, 0.7)
 
 
 def forest_night(rng: random.Random) -> list[float]:
     buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.25 for x in wind(r, s, 300)])
-    for _ in range(7):  # crickets, each at its own pitch and pace
+    for _ in range(3):  # crickets, each at its own pitch and pace, with rests
         carrier = rng.uniform(4200, 5200)
-        gain = rng.uniform(0.04, 0.14)
-        period = rng.uniform(0.55, 1.1)
+        gain = rng.uniform(0.04, 0.09)
+        period = rng.uniform(0.9, 1.6)
         t = rng.uniform(0, period)
         while t < LOOP_SECONDS:
             mix(buf, cricket_chirp(rng, carrier), int(t * RATE), gain, wrap=True)
-            t += period * rng.uniform(0.95, 1.05)
-    scatter(rng, buf, frog_croak, 14, (0.1, 0.3))
-    return normalize(buf, 0.75)
+            t += period * rng.uniform(0.9, 1.1)
+            if rng.random() < 0.15:  # a pause of a few seconds
+                t += rng.uniform(2.0, 5.0)
+    return normalize(buf, 0.55)
 
 
 def murmur(rng: random.Random, seconds: float, voices: int) -> list[float]:
@@ -506,8 +465,7 @@ def main() -> None:
     write_wav("bird_call_a", normalize(whistle(rng) + silence(0.2) + whistle(rng)))
     write_wav("bird_call_b", normalize(trill(rng) + silence(0.15) + trill(rng)))
     write_wav("bird_call_c", normalize(sum((chirp(rng) + silence(rng.uniform(0.05, 0.15)) for _ in range(5)), [])))
-    write_wav("monkey_call", normalize(howler(random.Random(202))))
-    write_wav("owl_hoot", normalize(owl(random.Random(203))))
+    write_wav("cricket_call", normalize(cricket_call(random.Random(202))))
 
     rng = random.Random(301)
     for i, f0 in enumerate((110.0, 128.0, 205.0, 235.0)):

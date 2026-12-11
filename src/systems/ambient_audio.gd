@@ -1,7 +1,8 @@
 ## Ambient sound (GDD §3): the forest and the village are two looping beds that blend by
 ## how deep the listener (the Saci) is in the forest (VillageClearing.forest_depth), with
-## day and night variants following the clock and birds hushed by rain. In the forest,
-## animal calls play now and then from the trees around the listener. Purely cosmetic: it
+## day and night variants following the clock and birds hushed by rain. The forest is
+## birds only by day and crickets only by night, and once in a while a single bird or
+## cricket calls from the trees around the listener. Purely cosmetic: it
 ## never emits noises that NPCs hear.
 class_name AmbientAudio
 extends Node3D
@@ -17,8 +18,7 @@ const DAY_CALLS: Array[String] = [
 	"res://assets/audio/bird_call_a.wav", "res://assets/audio/bird_call_b.wav",
 	"res://assets/audio/bird_call_c.wav",
 ]
-const DEEP_FOREST_CALL: String = "res://assets/audio/monkey_call.wav"
-const NIGHT_CALL: String = "res://assets/audio/owl_hoot.wav"
+const NIGHT_CALL: String = "res://assets/audio/cricket_call.wav"
 
 @export var volume_db: float = -6.0
 ## Forest depth (m, VillageClearing) where the forest bed starts / is full.
@@ -28,7 +28,7 @@ const NIGHT_CALL: String = "res://assets/audio/owl_hoot.wav"
 ## How fast (per second) the mix follows its target.
 @export var follow_speed: float = 1.5
 ## Real seconds between animal calls (random in range) and their distance from the listener.
-@export var call_interval: Vector2 = Vector2(5.0, 14.0)
+@export var call_interval: Vector2 = Vector2(30.0, 70.0)
 @export var call_distance: Vector2 = Vector2(10.0, 25.0)
 ## Birds left while it rains (share of their volume).
 @export_range(0.0, 1.0) var rain_bird_share: float = 0.3
@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 		_play_animal_call()
 
 
-## An animal call from the trees around the listener (forest only).
+## A bird (day) or cricket (night) call from the trees around the listener (forest only).
 func _play_animal_call() -> void:
 	var forest: float = weights[&"forest_day"] + weights[&"forest_night"]
 	var listener: Node3D = get_listener()
@@ -126,8 +126,6 @@ func _play_animal_call() -> void:
 	var path: String
 	if night > 0.5:
 		path = NIGHT_CALL
-	elif forest > 0.8 and _rng.randf() < 0.2:
-		path = DEEP_FOREST_CALL
 	else:
 		path = DAY_CALLS[_rng.randi() % DAY_CALLS.size()]
 	var angle: float = _rng.randf() * TAU
@@ -136,7 +134,7 @@ func _play_animal_call() -> void:
 	call.stream = load(path)
 	call.bus = BUS
 	call.unit_size = 12.0
-	call.volume_db = volume_db - 2.0
+	call.volume_db = volume_db - 4.0
 	call.pitch_scale = _rng.randf_range(0.92, 1.08)
 	add_child(call)
 	call.global_position = listener.global_position + offset + Vector3.UP * _rng.randf_range(4.0, 8.0)
