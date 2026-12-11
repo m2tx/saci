@@ -1509,7 +1509,7 @@ def _saci_arm_towards(side: str, elbow_dir: tuple, wrist_dir: tuple) -> dict:
 SACI_THROW_COCKED = {
     "spine": (8.0, 0.0, 0.0), "chest": (0.0, 0.0, -28.0), "head": (-6.0, 0.0, 22.0),
     "cap_tip": (-16.0, 0.0, 6.0),
-    **_saci_arm_towards("R", (0.95, -0.1, 0.5), (0.3, -0.4, 0.9)),
+    **_saci_arm_towards("R", (1.0, -0.1, 0.4), (0.7, -0.3, 0.75)),
     "upper_arm.L": (70.0, -15.0, 0.0), "forearm.L": (15.0, 0.0, 0.0),
 }
 # Mid-whip: the chest has turned square, the elbow comes forward at shoulder height and the hand
