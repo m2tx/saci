@@ -7,6 +7,7 @@ const ONE_SHOTS: Array[String] = [
 	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
 	"saci_whistle_0", "saci_whistle_1", "saci_whistle_2",
 	"door_creak_0", "door_creak_1", "door_close", "door_force",
+	"campfire_light", "campfire_out",
 ]
 
 
@@ -22,6 +23,8 @@ func test_sounds_load() -> void:
 			check(stream.get_length() >= 15.0, "%s is a long bed" % name)
 		else:
 			check(stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s plays once" % name)
+	var crackle: AudioStreamWAV = load("res://assets/audio/campfire_crackle.wav") as AudioStreamWAV
+	check(crackle != null and crackle.loop_mode == AudioStreamWAV.LOOP_FORWARD, "campfire_crackle loops")
 	check(AudioServer.get_bus_index(&"Ambient") >= 0, "Ambient bus")
 	check(AudioServer.get_bus_index(&"Voices") >= 0, "Voices bus")
 	check(AudioServer.get_bus_index(&"Effects") >= 0, "Effects bus")

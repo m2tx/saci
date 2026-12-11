@@ -19,6 +19,9 @@ Sounds (22.05 kHz, mono, 16-bit):
   door_creak_0, _1   a wooden door swinging open on dry hinges (stick-slip creak)
   door_close         a door shutting: a wooden thump and the latch
   door_force         a shoulder against a locked door: a heavy thud and the rattling latch
+  campfire_crackle   the cave fire: a low breathy roar with pops and crackles (loop)
+  campfire_light     the fire catching: a soft airy whoosh
+  campfire_out       the fire put out: a hiss and a soft thud of earth
 """
 
 from __future__ import annotations
@@ -427,6 +430,63 @@ def door_force(rng: random.Random) -> list[float]:
     return out
 
 
+# --- campfire -------------------------------------------------------------------------
+
+CRACKLE_SECONDS = 6.0
+
+
+def pop(rng: random.Random) -> list[float]:
+    """A resin pocket bursting: a sharp bright click with a tiny ring."""
+    return clack(rng, rng.uniform(1800, 3600))
+
+
+def crackle(rng: random.Random) -> list[float]:
+    """A quick run of 3-8 tiny ticks, like a twig splitting in the embers."""
+    out = silence(0.25)
+    t = 0
+    for _ in range(rng.randint(3, 8)):
+        tick = biquad(noise(rng, 0.006), "highpass", rng.uniform(2500, 4500))
+        mix(out, apply(tick, decay(len(tick), 0.0015)), t, rng.uniform(0.3, 1.0))
+        t += int(rng.uniform(0.008, 0.035) * RATE)
+        if t >= len(out):
+            break
+    return out
+
+
+def roar(rng: random.Random, seconds: float) -> list[float]:
+    """The flames' breath: low-passed noise that slowly swells and sinks."""
+    bed = biquad(biquad(noise(rng, seconds), "lowpass", 320), "lowpass", 320)
+    phase = rng.uniform(0.0, TAU)
+    return [b * (0.7 + 0.3 * math.sin(TAU * 0.4 * i / RATE + phase)) for i, b in enumerate(bed)]
+
+
+def campfire_crackle(rng: random.Random) -> list[float]:
+    buf = seamless_bed(rng, CRACKLE_SECONDS, lambda r, s: [x * 0.5 for x in roar(r, s)])
+    scatter(rng, buf, crackle, 26, (0.15, 0.45))
+    scatter(rng, buf, pop, 7, (0.25, 0.6))
+    return normalize(buf, 0.6)
+
+
+def campfire_light(rng: random.Random) -> list[float]:
+    n = int(0.9 * RATE)
+    air = biquad(noise(rng, 0.9), "bandpass", 700, 0.6)
+    swell = [math.sin(math.pi * min(i / (0.35 * RATE), 1.0) / 2.0) * math.exp(-max(i - 0.35 * RATE, 0) / (0.2 * RATE))
+             for i in range(n)]
+    out = apply(air, swell)
+    mix(out, roar(rng, 0.9), 0, 0.6)
+    mix(out, crackle(rng), int(0.4 * RATE), 0.35)
+    return out
+
+
+def campfire_out(rng: random.Random) -> list[float]:
+    """Earth thrown on the embers: a soft thud, then a hiss that fades."""
+    out = silence(1.2)
+    mix(out, thump(rng, 60, 0.3), 0, 0.5)
+    hiss = biquad(noise(rng, 1.1), "highpass", 2800)
+    mix(out, apply(hiss, apply(envelope(len(hiss), 0.03, 0.05), decay(len(hiss), 0.35))), int(0.05 * RATE), 0.6)
+    return out
+
+
 # --- loops ----------------------------------------------------------------------------
 
 
@@ -482,6 +542,9 @@ def main() -> None:
         write_wav(f"door_creak_{kind}", normalize(door_creak(random.Random(801 + kind), kind), 0.8))
     write_wav("door_close", normalize(door_close(random.Random(811))))
     write_wav("door_force", normalize(door_force(random.Random(812))))
+    write_wav("campfire_crackle", campfire_crackle(random.Random(901)), loop=True)
+    write_wav("campfire_light", normalize(campfire_light(random.Random(902)), 0.7))
+    write_wav("campfire_out", normalize(campfire_out(random.Random(903)), 0.7))
 
 
 if __name__ == "__main__":
