@@ -33,10 +33,11 @@ const CHARACTER_HEIGHTS: Dictionary = {
 	"villager_female": Vector2(1.5, 1.85), "villager_female_stout": Vector2(1.5, 1.85),
 	"saci": Vector2(1.0, 1.2),
 }
-## Stage 16 low-poly budget: imported vertices (after normal splits) of a body mesh and
-## of any one accessory. The Stage 14/15 bodies had 2500-2900.
-const BODY_VERTEX_BUDGET: int = 1400
-const ACCESSORY_VERTEX_BUDGET: int = 300
+## Vertex budget: imported vertices (after normal and UV splits) of a body mesh and of any
+## one accessory. Stage 16 kept bodies at 1400; Stage 39 raised the definition (smoother
+## shapes, blended joints, textured cloth).
+const BODY_VERTEX_BUDGET: int = 4500
+const ACCESSORY_VERTEX_BUDGET: int = 900
 ## Cartoon proportions: the head is at least this share of the body height (~3.5 heads).
 const MIN_HEAD_SHARE: float = 0.25
 const CHARACTERS_JSON: String = "res://assets/models/characters/characters.json"
@@ -238,6 +239,39 @@ func test_character_poly_budget() -> void:
 			var budget: int = ACCESSORY_VERTEX_BUDGET if String(node.name).begins_with("acc_") \
 				else BODY_VERTEX_BUDGET
 			check(count <= budget, "%s/%s: %d vertices (budget %d)" % [character, node.name, count, budget])
+		root.free()
+
+
+## Stage 39: joints are blended between two bones at most, and every vertex's weights sum to 1.
+func test_character_skin_weights() -> void:
+	for character: String in CHARACTERS:
+		var root: Node = _instantiate("res://assets/models/characters/%s.glb" % character)
+		if root == null:
+			continue
+		var blended: int = 0
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			var bad: int = 0
+			for surface: int in mesh.get_surface_count():
+				var arrays: Array = mesh.surface_get_arrays(surface)
+				var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+				var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				var per_vertex: int = weights.size() / maxi(count, 1)
+				for v: int in count:
+					var used: int = 0
+					var total: float = 0.0
+					for k: int in per_vertex:
+						var w: float = weights[v * per_vertex + k]
+						total += w
+						if w > 0.001:
+							used += 1
+					if used > 2 or absf(total - 1.0) > 0.01:
+						bad += 1
+					elif used == 2:
+						blended += 1
+			check_eq(bad, 0, "%s/%s: vertices with >2 bones or unnormalised weights" % [character, node.name])
+		if character != "saci":  # The Saci's limbs are blended from Stage 41.
+			check(blended > 0, "%s: some vertices blend across a joint" % character)
 		root.free()
 
 

@@ -96,6 +96,7 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "pants": (0.92, 0.92, 0.92),
     "shoes": (0.92, 0.92, 0.92),
     "accent": (0.92, 0.92, 0.92),
+    "accent_knit": (0.92, 0.92, 0.92),  # Stage 39: knitted accent (wool cap), tinted as `accent`
     "eye_dark": (0.02, 0.015, 0.01),
     "apron_white": (0.82, 0.80, 0.74),
     "leather": (0.24, 0.13, 0.06),
@@ -145,11 +146,24 @@ MATERIAL_PATTERN: dict[str, str] = {
     "lake_bed": "silt", "mud": "wet_earth", "grass_bank": "leaves",
     "reed": "leaves", "forest_canopy": "leaves", "forest_canopy_light": "leaves",
 }
+# Character materials (Stage 39), merged into MATERIAL_PATTERN only by
+# generate_characters.py: it runs in its own Blender process, so the props and buildings that
+# share `leather` keep their textures. Character patterns average a brightness of 1, so the
+# Godot tint (albedo_color × texture) keeps its colour.
+CHARACTER_PATTERN: dict[str, str] = {
+    "skin": "skin", "saci_skin": "skin",
+    "hair": "hair_strands",
+    "shirt": "cloth", "pants": "cloth", "accent": "cloth", "cloth_white": "cloth",
+    "apron_white": "cloth", "saci_shorts": "cloth",
+    "accent_knit": "knit", "saci_cap": "knit",
+    "shoes": "leather_grain", "leather": "leather_grain",
+}
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
     "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
     "thatch": 3.0, "bark": 3.0, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
     "taipa": 2.5, "masonry": 5.0, "silt": 1.5, "wet_earth": 2.0,
+    "cloth": 0.6, "knit": 1.6, "leather_grain": 0.8, "hair_strands": 1.2,
 }
 # Colour revealed where a pattern's accent mask is set (fallen plaster, chipped paint...).
 ACCENT_COLOR: dict[str, tuple[float, float, float]] = {
@@ -363,11 +377,42 @@ def _pattern(kind: str, rng: np.random.Generator, n: int):
         bright = (0.75 + 0.45 * lumps) * (1.0 - 0.3 * hollows) * (0.9 + 0.2 * grit)
         crust = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 3.0, 0.0, 0.5) * (1.0 - hollows)
         return bright, None, crust
+    if kind in ("skin", "cloth", "knit", "leather_grain", "hair_strands"):
+        bright = _character_pattern(kind, rng, n, fine)
+        return bright / float(bright.mean()), None, None
     if kind == "tiles_moss":
         bright, tint, _ = _pattern("tiles", rng, n)
         moss = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 4.0, 0.0, 0.7) * np.clip(bright - 0.5, 0.0, 1.0)
         return bright, tint, moss
     return 0.94 + 0.12 * fine, None, None
+
+
+def _character_pattern(kind: str, rng: np.random.Generator, n: int, fine: np.ndarray) -> np.ndarray:
+    """Subtle close-range detail for the characters (Stage 39), brightness only."""
+    if kind == "skin":
+        # Faint warm mottling; no relief.
+        return 0.97 + 0.06 * _fbm(rng, n, 4, 4)
+    if kind == "cloth":
+        # Plain weave: threads alternate over and under on a checker of cells.
+        cells = 24
+        row, col, fv, fu = _cells(n, cells, cells, 0.0)
+        over = (row + col) % 2 == 0
+        weave = np.where(over, np.sin(np.pi * fv), np.sin(np.pi * fu))
+        return (0.92 + 0.08 * weave) * (0.96 + 0.08 * fine)
+    if kind == "knit":
+        # Stockinette: columns of V-shaped stitches.
+        rows, cols = 14, 14
+        _row, _col, fv, fu = _cells(n, rows, cols, 0.0)
+        leg = np.abs(fu - 0.5) * 2.0  # 0 in the middle of the column, 1 at its edges
+        stitch = np.sin(np.pi * np.clip(fv + 0.45 * (1.0 - leg), 0.0, 1.0))
+        bump = np.sin(np.pi * fu) * (0.55 + 0.45 * stitch)
+        return (0.8 + 0.22 * bump) * (0.95 + 0.1 * fine)
+    if kind == "leather_grain":
+        pores = np.clip((_tile_noise(rng, n, 72, 72) - 0.72) * 4.0, 0.0, 1.0)
+        return (0.88 + 0.16 * _fbm(rng, n, 6, 6)) * (1.0 - 0.12 * pores)
+    # hair_strands: long strands run along v (down the head on the box-projected sides).
+    strands = _fbm(rng, n, 96, 3, 3)
+    return (0.8 + 0.3 * strands) * (0.96 + 0.08 * fine)
 
 
 def _linear_to_srgb(c: np.ndarray) -> np.ndarray:
