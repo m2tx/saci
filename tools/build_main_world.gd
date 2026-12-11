@@ -35,6 +35,9 @@ const UNDERGROWTH_SCENES: Dictionary = {
 	"res://assets/models/props/bush_a.glb": 2.0,
 	"res://assets/models/props/bush_b.glb": 1.5,
 	"res://assets/models/props/fern.glb": 3.0,
+	"res://assets/models/props/plant_taioba.glb": 1.5,
+	"res://assets/models/props/plant_banana.glb": 0.8,
+	"res://assets/models/props/grass_tuft.glb": 2.5,
 }
 const STUMP_SCENE: String = "res://assets/models/props/tree_stump.glb"
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
