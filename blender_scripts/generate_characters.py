@@ -1217,87 +1217,140 @@ def _saci_face_y(dx: float, dz: float) -> float:
 
 def build_saci_body(sk: SkinnedBuilder) -> None:
     m = sk.mesh
+    up, down = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0)
+    torso_chain = (["hips", "spine", "chest", "neck"],
+                   [((0, 0, SACI_PELVIS_TOP), up), ((0, 0, SACI_CHEST_BASE), up),
+                    ((0, 0, SACI_NECK_BASE), up)], [0.03, 0.04, 0.015])
+
+    # Shorts: waistband with a drawstring knot, frayed hem.
     loft(m, [(0.3, 0.11, 0.095, 0.0), (SACI_PELVIS_TOP + 0.02, 0.118, 0.1, 0.005)], "saci_shorts")
     loft(m, [(SACI_PELVIS_TOP - 0.005, 0.122, 0.104, 0.005), (SACI_PELVIS_TOP + 0.03, 0.122, 0.104, 0.005)],
          "saci_shorts")
-    sk.bind("hips")
-
-    # A little potbelly.
+    ruffle(m, 0.285, 0.31, 0.114, 0.099, 0.0, "saci_shorts", waves=17, amp=0.09)
+    knot = (0.0, 0.112, SACI_PELVIS_TOP + 0.012)
+    ellipsoid(m, knot, (0.014, 0.01, 0.011), "cloth_white")
+    for x in (-1.0, 1.0):
+        strap(m, [knot, (x * 0.012, 0.114, SACI_PELVIS_TOP - 0.02), (x * 0.018, 0.112, SACI_PELVIS_TOP - 0.05)],
+              0.003, "cloth_white")
+    # A little potbelly and the chest, one surface blended across the spine.
     loft(m, [(SACI_PELVIS_TOP, 0.11, 0.095, 0.005), (0.51, 0.122, 0.11, 0.015),
-             (SACI_CHEST_BASE, 0.112, 0.088, 0.005)], "saci_skin")
-    sk.bind("spine")
-
-    loft(m, [(SACI_CHEST_BASE, 0.112, 0.088, 0.005), (0.62, 0.118, 0.085, 0.0),
+             (SACI_CHEST_BASE, 0.112, 0.088, 0.005), (0.62, 0.118, 0.085, 0.0),
              (SACI_NECK_BASE, 0.085, 0.065, 0.0), (SACI_NECK_BASE + 0.02, 0.045, 0.04, 0.0)], "saci_skin")
+    sk.bind_chain(*torso_chain)
     for side in ("L", "R"):
         m.sphere(saci_arm(side)[0], 0.038, "saci_skin", subdivisions=2)
     sk.bind("chest")
 
-    m.limb((0, 0, SACI_NECK_BASE - 0.01), (0, 0.005, SACI_HEAD_BASE + 0.05), 0.04, "saci_skin", segments=6)
-    sk.bind("neck")
+    tube(m, [(0, 0, SACI_NECK_BASE - 0.01), (0, 0.003, SACI_NECK_BASE + 0.01), (0, 0.005, SACI_HEAD_BASE + 0.05)],
+         [0.04, 0.04, 0.04], "saci_skin", steps=2)
+    sk.bind_chain(["chest", "neck", "head"], [((0, 0, SACI_NECK_BASE), up), ((0, 0, SACI_HEAD_BASE), up)],
+                  [0.012, 0.02])
 
-    r, hz = SACI_HEAD_R, SACI_HEAD_CENTER
-    ellipsoid(m, (0, 0, hz), (r, 0.95 * r, 1.15 * r), "saci_skin", segments=12, rings=6)
-    for side in ("L", "R"):
-        x = SIDES[side]
-        ex, ez = x * 0.37 * r, hz + 0.08 * r
-        fy = _saci_face_y(ex, ez - hz)
-        m.sphere((ex, fy - 0.03 * r, ez), 0.25 * r, "eye_white", scale=(0.9, 0.55, 1.15), subdivisions=2)
-        # Friendly look: round pupils looking straight ahead, small round ears, no brows.
-        m.box((ex, fy + 0.1 * r, ez - 0.02 * r), (0.15 * r, 0.04 * r, 0.22 * r), "eye_dark")
-        ellipsoid(m, (x * 0.98 * r, -0.05 * r, hz), (0.12 * r, 0.2 * r, 0.26 * r), "saci_skin",
-                  segments=6, rings=3)
-    ellipsoid(m, (0, _saci_face_y(0, -0.15 * r) + 0.12 * r, hz - 0.15 * r), (0.2 * r, 0.2 * r, 0.18 * r),
-              "saci_skin", segments=6, rings=3)
-    # Wide grin: a dark arc with a row of teeth.
-    arc = []
-    for i in range(5):
-        t = -1.0 + 0.5 * i
-        dx, dz = 0.55 * r * t, -0.52 * r + 0.26 * r * t * t
-        arc.append((dx, _saci_face_y(dx, dz) + 0.005, hz + dz))
-    for a, b in zip(arc, arc[1:]):
-        m.limb(a, b, 0.065 * r, "eye_dark", segments=4)
-    m.box((0, _saci_face_y(0, -0.44 * r) + 0.004, hz - 0.44 * r), (0.4 * r, 0.03 * r, 0.06 * r), "eye_white")
-    # Big clay pipe in the corner of the mouth.
-    corner = (0.45 * r, _saci_face_y(0.45 * r, -0.45 * r), hz - 0.45 * r)
-    bowl = (1.05 * r, corner[1] + 0.45 * r, hz - 0.62 * r)
-    m.limb(corner, bowl, 0.012, "saci_pipe", segments=6)
-    m.cylinder((bowl[0], bowl[1], bowl[2] - 0.035), 0.034, 0.08, "saci_pipe", segments=8,
-               radius_top=0.042)
-    m.cylinder((bowl[0], bowl[1], bowl[2] + 0.04), 0.03, 0.006, "eye_dark", segments=8)
+    build_saci_head(m)
     sk.bind("head")
-
-    # Carapuça: a floppy red cap on the cap/cap_tip bones, rolled brim.
-    m.cylinder((0, -0.02, SACI_CAP_BASE - 0.035), 0.205, 0.065, "saci_cap", segments=12, radius_top=0.2)
-    m.limb((0, -0.02, SACI_CAP_BASE), SACI_CAP_MID, 0.19, "saci_cap", radius_end=0.085, segments=12)
-    sk.bind("cap")
-    m.limb(SACI_CAP_MID, SACI_CAP_TIP, 0.085, "saci_cap", radius_end=0.012, segments=10)
-    ellipsoid(m, SACI_CAP_MID, (0.085, 0.085, 0.085), "saci_cap", segments=10, rings=4)
-    sk.bind("cap_tip")
+    build_saci_cap(m, sk)
 
     for side in ("L", "R"):
         x = SIDES[side]
-        shoulder, elbow, wrist, _hand = saci_arm(side)
-        m.limb(shoulder, elbow, 0.03, "saci_skin", radius_end=0.027, segments=6)
-        sk.bind(f"upper_arm.{side}")
-        m.sphere(elbow, 0.027, "saci_skin")
-        m.limb(elbow, wrist, 0.026, "saci_skin", radius_end=0.023, segments=6)
-        sk.bind(f"forearm.{side}")
+        shoulder, elbow, wrist, hand_end = saci_arm(side)
+        tube(m, [shoulder, elbow, wrist], [0.03, 0.027, 0.023], "saci_skin")
+        axes = rigging.joint_axes([shoulder, elbow, wrist, hand_end])
+        sk.bind_chain(["chest", f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}"],
+                      [(shoulder, axes[0]), (elbow, axes[1]), (wrist, axes[2])], [0.03, 0.03, 0.015])
         hr = SACI_HAND_R
         c = (wrist[0], 0.01, wrist[2] - 0.8 * hr)
-        ellipsoid(m, c, (0.72 * hr, 0.92 * hr, hr), "saci_skin", segments=6, rings=3)
-        ellipsoid(m, (c[0] - x * 0.35 * hr, c[1] + 0.72 * hr, c[2] + 0.25 * hr), (0.3 * hr, 0.38 * hr, 0.42 * hr),
-                  "saci_skin", segments=6, rings=2)
+        ellipsoid(m, c, (0.72 * hr, 0.92 * hr, hr), "saci_skin", segments=SEG_LIMB, rings=RINGS_LIMB)
+        ellipsoid(m, (c[0] + x * 0.2 * hr, c[1], c[2] - 0.12 * hr), (0.58 * hr, 0.86 * hr, 0.34 * hr),
+                  "saci_skin", segments=SEG_LIMB, rings=RINGS_SMALL)
+        ellipsoid(m, (c[0] - x * 0.35 * hr, c[1] + 0.62 * hr, c[2] + 0.28 * hr), (0.3 * hr, 0.34 * hr, 0.36 * hr),
+                  "saci_skin")
+        ellipsoid(m, (c[0] - x * 0.4 * hr, c[1] + 0.92 * hr, c[2] + 0.02 * hr), (0.24 * hr, 0.26 * hr, 0.28 * hr),
+                  "saci_skin")
         sk.bind(f"hand.{side}")
 
-    m.limb((0, 0, SACI_HIP + 0.04), (0, 0, SACI_KNEE), 0.058, "saci_skin", radius_end=0.048, segments=6)
-    sk.bind("thigh")
-    m.sphere((0, 0, SACI_KNEE), 0.047, "saci_skin")
-    m.limb((0, 0, SACI_KNEE), (0, 0, SACI_ANKLE), 0.045, "saci_skin", radius_end=0.036, segments=6)
-    sk.bind("shin")
+    # The one leg: a single blended tube from inside the shorts to the ankle.
+    tube(m, [(0, 0, SACI_HIP + 0.04), (0, 0, SACI_KNEE), (0, 0, SACI_ANKLE)], [0.058, 0.047, 0.036], "saci_skin")
+    sk.bind_chain(["hips", "thigh", "shin", "foot"],
+                  [((0, 0, SACI_HIP), down), ((0, 0, SACI_KNEE), down), ((0, 0, SACI_ANKLE), down)],
+                  [0.04, 0.04, 0.02])
     m.sphere((0, 0, SACI_ANKLE), 0.04, "saci_skin")
-    ellipsoid(m, (0, 0.05, 0.035), (0.055, 0.11, 0.04), "saci_skin", segments=8, rings=3)
+    ellipsoid(m, (0, 0.05, 0.035), (0.055, 0.11, 0.04), "saci_skin", segments=SEG_LIMB, rings=RINGS_LIMB)
+    for i, tx in enumerate((-0.033, -0.012, 0.01, 0.03)):
+        size = 0.02 if i == 0 else 0.016
+        ellipsoid(m, (tx, 0.142 - 0.006 * abs(i - 0.6), 0.022), (size, size * 1.15, size), "saci_skin")
     sk.bind("foot")
+
+
+def build_saci_head(m: MeshBuilder) -> None:
+    r, hz = SACI_HEAD_R, SACI_HEAD_CENTER
+    ellipsoid(m, (0, 0, hz), (r, 0.95 * r, 1.15 * r), "saci_skin", segments=SEG_HEAD, rings=RINGS_HEAD)
+    for side in ("L", "R"):
+        x = SIDES[side]
+        # Big friendly eyes; the lids sit a little low and slant down to the nose: sly, not cross.
+        build_eye(m, x * 0.37 * r, hz + 0.08 * r, _saci_face_y, hz, r * 1.14, "saci_skin",
+                  lid_drop=0.05, lid_tilt=-x)
+        build_ear(m, x, (x * 0.98 * r, -0.05 * r, hz), r, "saci_skin", "saci_skin_shade",
+                  size=(0.12, 0.2, 0.26))
+    nose = (0, _saci_face_y(0, -0.15 * r) + 0.12 * r, hz - 0.15 * r)
+    ellipsoid(m, nose, (0.2 * r, 0.2 * r, 0.18 * r), "saci_skin", segments=SEG_LIMB, rings=RINGS_LIMB)
+    for x in (-1.0, 1.0):
+        ellipsoid(m, (x * 0.07 * r, nose[1] + 0.06 * r, nose[2] - 0.13 * r), (0.04 * r, 0.035 * r, 0.025 * r),
+                  "saci_skin_shade")
+    # Wide grin: an open dark mouth, a row of upper teeth and the tip of the tongue.
+    def arc(t: float, lift: float = 0.0, out: float = 0.0) -> tuple:
+        dx, dz = 0.55 * r * t, -0.52 * r + 0.26 * r * t * t + lift
+        return (dx, _saci_face_y(dx, dz) + out, hz + dz)
+    ts = (-1.0, -0.6, -0.25, 0.0, 0.25, 0.6, 1.0)
+    tube(m, [arc(t, out=0.002) for t in ts], [0.03 * r, 0.06 * r, 0.085 * r, 0.095 * r, 0.085 * r, 0.06 * r, 0.03 * r],
+         "eye_dark", segments=SEG_SMALL, steps=1)
+    teeth = (-0.62, -0.3, 0.0, 0.3, 0.62)
+    tube(m, [arc(t, lift=0.045 * r, out=0.018 * r) for t in teeth], [0.025 * r, 0.035 * r, 0.035 * r, 0.035 * r, 0.025 * r],
+         "eye_white", segments=SEG_TINY, steps=1)
+    ellipsoid(m, (0.06 * r, _saci_face_y(0.06 * r, -0.6 * r) + 0.01 * r, hz - 0.58 * r), (0.15 * r, 0.05 * r, 0.06 * r),
+              "saci_tongue")
+    # Big clay pipe in the corner of the mouth: black mouthpiece, stem, bowl with a rim and a
+    # charred inside. The bowl top stays where PipeSmoke (saci.tscn) is attached.
+    corner = Vector((0.45 * r, _saci_face_y(0.45 * r, -0.45 * r), hz - 0.45 * r))
+    bowl = Vector((1.05 * r, corner[1] + 0.45 * r, hz - 0.62 * r))
+    m.limb(corner, corner.lerp(bowl, 0.18), 0.015, "eye_dark", segments=SEG_SMALL)
+    m.limb(corner.lerp(bowl, 0.15), bowl, 0.012, "saci_pipe", radius_end=0.014, segments=SEG_SMALL)
+    m.cylinder((bowl[0], bowl[1], bowl[2] - 0.035), 0.034, 0.072, "saci_pipe", segments=SEG_LIMB,
+               radius_top=0.042)
+    m.cylinder((bowl[0], bowl[1], bowl[2] + 0.033), 0.046, 0.012, "saci_pipe", segments=SEG_LIMB)
+    m.cylinder((bowl[0], bowl[1], bowl[2] + 0.038), 0.034, 0.008, "eye_dark", segments=SEG_LIMB)
+    ellipsoid(m, (bowl[0], bowl[1], bowl[2] - 0.04), (0.03, 0.03, 0.012), "saci_pipe")
+
+
+def build_saci_cap(m: MeshBuilder, sk: SkinnedBuilder) -> None:
+    """Carapuça: a turned-up brim band, then one lofted cone through the cap and cap_tip
+    bones with soft fold rings and a little wobble, and a seam down its side."""
+    m.cylinder((0, -0.02, SACI_CAP_BASE - 0.04), 0.208, 0.07, "saci_cap", segments=SEG_HEAD, radius_top=0.203)
+    ellipsoid(m, (0, -0.02, SACI_CAP_BASE + 0.03), (0.208, 0.208, 0.018), "saci_cap", segments=SEG_HEAD,
+              rings=RINGS_SMALL)
+    sk.bind("cap")
+    base, mid, tip = Vector((0, -0.02, SACI_CAP_BASE)), Vector(SACI_CAP_MID), Vector(SACI_CAP_TIP)
+    points, radii = [], []
+    count = 12
+    for i in range(count + 1):
+        t = i / count
+        if t <= 0.5:
+            u = t / 0.5
+            p = base.lerp(mid, u)
+            w = 0.195 + (0.088 - 0.195) * u
+        else:
+            u = (t - 0.5) / 0.5
+            # The tip curls down behind: a quadratic curve through the mid joint.
+            p = mid.lerp(tip, u) + Vector((0.0, 0.0, 0.05 * math.sin(math.pi * u)))
+            w = 0.088 + (0.012 - 0.088) * u ** 0.8
+        fold = 1.0 + 0.06 * math.sin(7.0 * math.pi * t) * (1.0 - t)
+        p = p + Vector((0.008 * math.sin(5.0 * t + 1.0), 0.0, 0.0))
+        points.append(p)
+        radii.append(w * fold)
+    tube(m, points, radii, "saci_cap", segments=SEG_TORSO, steps=1, cap_start=False)
+    # The cap's path stays in the x = 0 plane (plus a slight wobble), so +X is always across it.
+    seam = [tuple(p + Vector((w + 0.002, 0.0, 0.0))) for p, w in zip(points[1:-1], radii[1:-1])]
+    strap(m, seam, 0.004, "saci_cap")
+    sk.bind_chain(["cap", "cap_tip"], [(mid, rigging.joint_axes([base, mid, tip])[1])], 0.05)
 
 
 SACI_THIGH_LENGTH = SACI_HIP - SACI_KNEE

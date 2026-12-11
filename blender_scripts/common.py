@@ -107,6 +107,9 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "saci_cap": (0.72, 0.035, 0.025),
     "saci_shorts": (0.50, 0.05, 0.035),
     "saci_pipe": (0.40, 0.22, 0.10),
+    # Stage 41: ear hollows and nostrils, the tongue.
+    "saci_skin_shade": (0.065, 0.032, 0.02),
+    "saci_tongue": (0.55, 0.12, 0.12),
     # Stage 16 accessories.
     "cloth_white": (0.86, 0.85, 0.81),
     "brass": (0.60, 0.42, 0.12),
@@ -168,7 +171,7 @@ NORMAL_STRENGTH: dict[str, float] = {
     "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
     "thatch": 3.0, "bark": 3.0, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
     "taipa": 2.5, "masonry": 5.0, "silt": 1.5, "wet_earth": 2.0,
-    "cloth": 0.6, "knit": 1.6, "leather_grain": 0.8, "hair_strands": 1.2,
+    "cloth": 0.6, "knit": 0.5, "leather_grain": 0.8, "hair_strands": 1.2,
 }
 # Colour revealed where a pattern's accent mask is set (fallen plaster, chipped paint...).
 ACCENT_COLOR: dict[str, tuple[float, float, float]] = {

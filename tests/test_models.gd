@@ -270,8 +270,7 @@ func test_character_skin_weights() -> void:
 					elif used == 2:
 						blended += 1
 			check_eq(bad, 0, "%s/%s: vertices with >2 bones or unnormalised weights" % [character, node.name])
-		if character != "saci":  # The Saci's limbs are blended from Stage 41.
-			check(blended > 0, "%s: some vertices blend across a joint" % character)
+		check(blended > 0, "%s: some vertices blend across a joint" % character)
 		root.free()
 
 
