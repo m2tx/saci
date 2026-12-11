@@ -91,3 +91,4 @@ the checklist and an empty `Notes:`) and append it, unchecked, to the index belo
 - [x] [Stage 43 — How each item is held](stage_43_how_each_item_is_held.md)
 - [x] [Stage 44 — Stones lie in the world; the Saci must hold one to throw](stage_44_stones_to_pick_up.md)
 - [x] [Stage 45 — Forest plants, canopies and trunks redrawn](stage_45_forest_plants_redrawn.md)
+- [x] [Stage 46 — Residents close their own open doors](stage_46_residents_close_their_doors.md)
