@@ -1,6 +1,6 @@
 ## The Saci's stone throw (GDD §4.5). Hold `throw_stone` to aim: a dotted arc and a ring
-## on the ground show where the stone will land along the camera's direction (the camera's
-## pitch sets the range); release to throw. Stones are unlimited, with a cooldown, and do
+## on the ground show where the stone will land along the camera's direction (in third person
+## the camera's pitch sets the landing distance linearly); release to throw. Stones are unlimited, with a cooldown, and do
 ## not use the carry slot. Created by SaciController._ready as its child.
 class_name StoneThrower
 extends Node3D
@@ -19,8 +19,11 @@ const AIM_COLOR: Color = Color(1.0, 0.9, 0.55, 0.85)
 
 ## Launch speed (m/s): at 45° the stone flies about 15 m.
 @export var throw_speed: float = 12.0
-## Elevation of the throw (degrees) at the lowest and highest aim.
+## Elevation of the throw (degrees): y is the steepest throw (first person); x is unused.
 @export var elevation_range: Vector2 = Vector2(8.0, 45.0)
+## Third person: horizontal landing distance (m, from the launch point, on ground level with
+## the Saci's feet) at the lowest and highest camera pitch, linear in between.
+@export var distance_range: Vector2 = Vector2(4.0, 15.0)
 ## Real seconds between two throws.
 @export var cooldown: float = 3.0
 
@@ -119,13 +122,29 @@ func get_launch_velocity() -> Vector3:
 	return velocity_for(get_aim_forward(), elevation, throw_speed)
 
 
-## Throw elevation (degrees) for a camera pitch. Third person: looking down steeply throws
-## close, looking towards the horizon throws far. First person: a little above the gaze.
+## Throw elevation (degrees) for a camera pitch. Third person: the pitch picks the landing
+## distance (looking down steeply throws close, towards the horizon far) and the elevation is
+## solved to reach it. First person: a little above the gaze.
 func elevation_for(pitch: float, first_person: bool, third_person_range: Vector2) -> float:
 	if first_person:
 		return clampf(pitch + 12.0, -10.0, elevation_range.y)
-	var t: float = inverse_lerp(third_person_range.x, third_person_range.y, pitch)
-	return lerpf(elevation_range.x, elevation_range.y, clampf(t, 0.0, 1.0))
+	var t: float = clampf(inverse_lerp(third_person_range.x, third_person_range.y, pitch), 0.0, 1.0)
+	var distance: float = lerpf(distance_range.x, distance_range.y, t)
+	var elevation: float = elevation_for_distance(distance, LAUNCH_HEIGHT, throw_speed, _gravity)
+	return clampf(elevation, -10.0, elevation_range.y)
+
+
+## Low-arc elevation (degrees) that lands `distance` m away horizontally on ground `height` m
+## below the launch point. Out of reach: 45° (the farthest throw).
+static func elevation_for_distance(distance: float, height: float, speed: float, gravity: float) -> float:
+	if distance <= 0.0:
+		return 0.0
+	# y(x) = x·tanθ − a·(1 + tan²θ) with a = g·x² / (2v²); solve y = −height for tanθ.
+	var a: float = gravity * distance * distance / (2.0 * speed * speed)
+	var discriminant: float = distance * distance - 4.0 * a * (a - height)
+	if discriminant < 0.0:
+		return 45.0
+	return rad_to_deg(atan((distance - sqrt(discriminant)) / (2.0 * a)))
 
 
 static func velocity_for(forward: Vector3, elevation_degrees: float, speed: float) -> Vector3:

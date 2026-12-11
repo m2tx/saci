@@ -35,8 +35,21 @@ func test_path_prediction_and_range() -> void:
 	var range_45: float = thrower.throw_speed * thrower.throw_speed / gravity
 	check(range_45 > 13.0 and range_45 < 17.0, "about 15 m at most (%.1f m)" % range_45)
 	var third: Vector2 = Vector2(-70.0, -20.0)
-	check_eq(thrower.elevation_for(-70.0, false, third), thrower.elevation_range.x, "looking down: short lob")
-	check_eq(thrower.elevation_for(-20.0, false, third), thrower.elevation_range.y, "looking far: long throw")
+	# Third person: the landing distance on flat ground is linear in the camera pitch.
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var pitches: Array[float] = [-70.0, -45.0, -20.0]
+	var expected: Array[float] = [4.0, 9.5, 15.0]
+	for i: int in pitches.size():
+		var elevation: float = thrower.elevation_for(pitches[i], false, third)
+		var velocity: Vector3 = StoneThrower.velocity_for(Vector3(0, 0, -1), elevation, thrower.throw_speed)
+		var points: PackedVector3Array = StoneThrower.predict_path(Vector3.ZERO, velocity, g, 0.005, 3.0)
+		var landed: float = -1.0
+		for point: Vector3 in points:
+			if point.y <= -StoneThrower.LAUNCH_HEIGHT:
+				landed = -point.z
+				break
+		check(absf(landed - expected[i]) < 0.3,
+				"pitch %.0f° lands %.1f m away (%.2f m)" % [pitches[i], expected[i], landed])
 	check(thrower.elevation_for(0.0, true, third) > 0.0, "first person throws a little above the gaze")
 	check(thrower.elevation_for(80.0, true, third) <= thrower.elevation_range.y, "never steeper than the farthest throw")
 	thrower.free()

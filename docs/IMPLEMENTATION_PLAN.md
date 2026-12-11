@@ -1180,7 +1180,9 @@ Notes:
   feeds `StoneThrower.update_input(held)` each frame (press → `begin_aim`, release → `release`).
 - **`StoneThrower`** (`src/player/stone_thrower.gd`, created by `SaciController._ready`, `saci.stone_thrower`):
   direction = camera yaw (`CameraRig.yaw`), elevation from the camera pitch (`elevation_for`: third
-  person maps pitch -70..-20 to 8..45°; first person = pitch + 12°, clamped -10..45°), `throw_speed`
+  person maps pitch -70..-20 linearly to a flat-ground landing distance `distance_range` 4..15 m and
+  solves the low-arc elevation for it (`elevation_for_distance`; the old pitch → 8..45° mapping
+  saturated: half the camera travel moved the ring ~2 m); first person = pitch + 12°, clamped -10..45°), `throw_speed`
   12 m/s (≈ 15 m at 45°), launch 0.9 m up and 0.25 m ahead. `predict_path` (static, 0.04 s steps, 3 s)
   + `find_landing` (ray per segment, layer 1) → `aim_point`. Visuals are top-level children: `AimDots`
   (MultiMesh, every other path point, max 40) and `AimRing` (torus, flat on the hit normal), unshaded
