@@ -1462,3 +1462,58 @@ Notes:
   breathing noise, `crackle()` short tick runs, `pop()` = `clack`; the crackle loop is 6 s.
 - Checked in a window: lit chamber warm and readable; out = dark; prompts switch.
 - Tests: `tests/test_campfire.gd`; `test_audio` (files load, crackle loops), `test_player` (camera).
+
+
+## Stage 39 — Character definition foundation
+GDD: §5, §8.3. Shared tech for Stages 40–41; the shapes stay as they are (polished-cartoon pass,
+~3.5 heads, mitten hands, every bone, clip, slot, accessory name and joint height kept).
+- [ ] `rigging.SkinnedBuilder.bind_blend(bone, parent, joint, radius)`: newly added vertices
+      within `radius` of `joint` get smoothstep weights split between `parent` and `bone` (the
+      rest 100% `bone`); `bind()` stays. A `tube(m, points, radii, mat, segments)` helper lofts one
+      continuous limb through its joints (shoulder→elbow→wrist, hip→knee→ankle, neck), replacing
+      the sphere + two cylinders per joint.
+- [ ] Resolution constants `SEG_HEAD` (~24×12), `SEG_TORSO` (16), `SEG_LIMB` (10), `SEG_SMALL` (8)
+      at the top of `generate_characters.py`, replacing the literal `segments=`/`rings=` values.
+- [ ] Real UVs on patterned character slots (box projection at `CHARACTER_TILE_METRES` ≈ 0.25;
+      eyes and other flat slots keep one texel) and new subtle patterns in `common.py`: `cloth`
+      (shirt, pants, cloth_white), `knit` (wool cap, shawl), `leather_grain` (shoes, leather),
+      `hair_strands`, `skin` (faint, no normal map). Albedo stays near-white so `_tint` still works.
+- [ ] Optional: `src/world/character_look.gd` adds a soft rim light and per-slot roughness to
+      character materials (villagers via `NpcAppearance._tint`, and the Saci); keep it only if
+      it reads well in the tour shots, otherwise note why it was dropped.
+- [ ] Budgets in `tests/test_models.gd`: body 1400 → 4500, accessory 300 → 900 vertices; new test:
+      no character vertex has more than 2 bone weights and every vertex's weights sum to 1.
+- [ ] `make assets`, `make test`, `make tour`: no joint seams or spiking vertices in walk/run/work,
+      tint still correct per NPC.
+Notes:
+
+## Stage 40 — Villager faces, hands, clothes and hair
+GDD: §5 (cast), §8.3. Every `Body` joint height and `KIND_SHAPE` proportion stays the same.
+- [ ] Face (`build_head`): an eye-white ellipsoid with a round iris/pupil disc and a catchlight, a skin
+      upper eyelid, curved tapered brows, a curved mouth with a lower-lip bulge, a rounder nose with
+      nostril wings, ears with an inner hollow.
+- [ ] Hair: clumped locks along the hairline and a fringe (sideburns on men, longer locks to the nape
+      on women), `hair_strands` texture.
+- [ ] Hands (`build_hand`): mitten with a knuckle bulge, two-part thumb, wrist cuff line; no new bones;
+      `NpcAppearance.grip_for` still holds the axe and the lantern (tour `01e_joaquim_working`).
+- [ ] Clothes: shirt collar, sleeve cuffs, button placket; trouser hems, side pockets, brass belt
+      buckle; flared skirt hem with a ruffle and a waistband; boots with a dark sole and laces. New
+      fixed materials `button`, `sole`.
+- [ ] All 26 accessories keep their names and anchors, move to the segment constants and get trims
+      (stitched hat bands, apron pocket and ties, vest buttons, goggle-lens glints).
+- [ ] Tests pass; tour shots `01b`–`01e`, `02b` regenerated and checked.
+Notes:
+
+## Stage 41 — Saci definition pass
+GDD: §1, §2 pillar 1, §8.4 B. Keep every `SACI_*` height and bone, the `cap`/`cap_tip` bones, the
+pipe bowl position (`PipeSmoke`) and the `CarryBone` offset.
+- [ ] Face: eyes like the villagers' with a cheekier eyelid tilt; a curved smile with teeth and a
+      tongue hint; ears with an inner hollow; smoother nose.
+- [ ] Carapuça: lofted cone with soft fold rings and a slight wobble, a turned-up brim band and a
+      seam line, `knit`/felt texture.
+- [ ] Pipe: bowl with a rim and charred inside, stem with a mouthpiece ring.
+- [ ] Body: arms and the leg as blended `tube`s; shorts with a waistband, drawstring knot and frayed
+      hem; toe bumps on the foot; skin and shorts textured.
+- [ ] `test_saci_foot_stays_on_the_ground` and `test_player` (carry height, first-person hiding,
+      smoke) pass unchanged; tour `01f`, `01g`, `10_carrying_bread` regenerated and checked.
+Notes:
