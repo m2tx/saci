@@ -125,6 +125,16 @@ def fishing_rod(m: MeshBuilder, col: MeshBuilder | None) -> None:
     m.box((tip - 0.02, 0.0, 0.0), (0.015, 0.015, 0.012), "metal")  # hook and sinker
 
 
+# The Saci's throwing stone (GDD §4.5): a fist-sized lumpy pebble resting on its flat side.
+# Its centre is STONE_CENTER_Z up (ThrownStone offsets the model by it); radius ~ ThrownStone.RADIUS.
+STONE_CENTER_Z = 0.045
+
+
+def stone(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """A small irregular stone lying around the forest and outside the houses."""
+    m.blob((0.0, 0.0, STONE_CENTER_Z), 0.06, "stone", scale=(1.15, 1.0, 0.8), roughness=0.18, seed=3.0)
+
+
 def fish_bucket(m: MeshBuilder, col: MeshBuilder | None) -> None:
     """Joselino's wooden bucket with a rope handle and a fish tail sticking out."""
     m.cylinder((0.0, 0.0, 0.0), 0.15, 0.3, "furniture", segments=12, radius_top=0.18)
@@ -520,6 +530,7 @@ PROPS = {
     "errand_basket": (errand_basket, False),
     "fishing_rod": (fishing_rod, False),
     "fish_bucket": (fish_bucket, False),
+    "stone": (stone, False),
     "anvil": (anvil, True),
     "bed": (bed, True),
     "firewood_full": (firewood_full, True),
