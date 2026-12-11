@@ -31,5 +31,5 @@ func test_input_actions_exist() -> void:
 
 func test_portuguese_translation_loaded() -> void:
 	TranslationServer.set_locale("pt_BR")
-	check_eq(TranslationServer.translate(&"GAME_TITLE"), &"Saci: Sabotagem no Vilarejo",
+	check_eq(TranslationServer.translate(&"GAME_TITLE"), &"Saci: Travessuras no Vilarejo",
 		"GAME_TITLE translation")

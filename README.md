@@ -1,6 +1,6 @@
-# Saci: Sabotagem no Vilarejo
+# Saci: Travessuras no Vilarejo
 
-A small stealth/sabotage prototype. You play the Saci, a folk trickster who lives in a
+A small stealth/mischief prototype. You play the Saci, a folk trickster who lives in a
 cave in the woods. If the village keeps cutting trees, the cave is found. Steal the tools
 that keep the village running and keep the villagers from sleeping, so the forest edge
 stays standing.

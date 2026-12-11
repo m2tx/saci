@@ -1,6 +1,6 @@
 # Game Design Document (GDD) — v0.2
 
-**Título Provisório:** *Saci: Sabotagem no Vilarejo*\
+**Título Provisório:** *Saci: Travessuras no Vilarejo*\
 **Gênero:** Furtividade (*Stealth*), Simulação de Rotina (*Immersive Sim Light*) & Travessura Folclórica\
 **Perspectiva:** Híbrida (3ª Pessoa com oclusão arquitetônica / 1ª Pessoa livre)\
 **Estrutura de Mundo:** Mapa Único Contínuo (Floresta + Esconderijo + Vilarejo)\

@@ -1,4 +1,4 @@
-# Implementation Plan — Saci: Sabotagem no Vilarejo
+# Implementation Plan — Saci: Travessuras no Vilarejo
 
 Source of truth: [GDD.md](../GDD.md) (v0.2). When this plan and the GDD disagree, the GDD wins
 for design; this plan wins for engineering decisions listed under "Decisions".
@@ -42,7 +42,7 @@ Prompt template to launch a stage:
 
 ## Stage 0 — Project bootstrap
 GDD: §8.1, §8.2, §8.6
-- [x] Switch `project.godot` to Forward+, set project name "Saci: Sabotagem no Vilarejo".
+- [x] Switch `project.godot` to Forward+, set project name "Saci: Travessuras no Vilarejo".
 - [x] Create folder tree from GDD §8.2 (`blender_scripts/`, `assets/{models,audio,materials,i18n}`,
       `src/{autoload,player,npcs,world,systems,ui}`, `scenes/`, `tests/`).
 - [x] Named collision layers (§8.5) and input map (move, sneak, jump, interact, toggle_camera,

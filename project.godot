@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Saci: Sabotagem no Vilarejo"
+config/name="Saci: Travessuras no Vilarejo"
 run/main_scene="res://src/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
