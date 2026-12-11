@@ -6,6 +6,7 @@ const ONE_SHOTS: Array[String] = [
 	"bird_call_a", "bird_call_b", "bird_call_c", "cricket_call",
 	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
 	"saci_whistle_0", "saci_whistle_1", "saci_whistle_2",
+	"door_creak_0", "door_creak_1", "door_close", "door_force",
 ]
 
 

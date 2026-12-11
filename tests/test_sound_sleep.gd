@@ -289,6 +289,12 @@ func test_game_scene_doors_emitters_and_guard_reach() -> void:
 	check(tavern_door.is_open(), "door open")
 	check_eq(saci.state, SaciController.State.INTERACT, "Saci busy opening")
 	check(guard.alert_mode, "guard post heard the tavern door")
+	check(tavern_door.sound != null and tavern_door.sound.playing, "the door creaks open")
+	check(tavern_door.sound.stream.resource_path in InteractiveDoor.OPEN_SOUNDS, "a creak is playing")
+	check_eq(tavern_door.sound.bus, &"Effects", "door sounds on the Effects bus")
+	check(tavern_door.close(true), "the Saci eases the door shut")
+	check_eq(tavern_door.sound.stream.resource_path, InteractiveDoor.CLOSE_SOUND, "the door thumps shut")
+	check_eq(tavern_door.sound.volume_db, tavern_door.sneak_volume_db, "sneaking is quieter")
 
 	var whistles: Array = []
 	var record: Callable = func(_o: Vector3, _r: float, _i: float, type: StringName) -> void: whistles.append(type)

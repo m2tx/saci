@@ -46,7 +46,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 4.1. Sistema de Som, Portas e Profundidade do Sono
 
-* **Barulho de Abertura:** Forçar ou abrir uma porta emite som em um raio definido. Dentro das casas, só os moradores daquela casa ouvem a porta (as paredes abafam o som para os vizinhos); quem está na rua ouve normalmente.
+* **Barulho de Abertura:** Forçar ou abrir uma porta emite som em um raio definido. A porta range ao abrir (mais baixo e devagar quando o Saci se esgueira), bate ao fechar e chacoalha a tranca quando forçada. Dentro das casas, só os moradores daquela casa ouvem a porta (as paredes abafam o som para os vizinhos); quem está na rua ouve normalmente.
 * **Morador acordado pela porta:** quem acorda com a porta da própria casa se levanta, vai até a porta, olha em volta por alguns minutos e volta para a cama (o descanso perdido não volta). Se avistar o Saci, persegue-o.
 * **Raio Auditivo de Vigilância:** Se a porta estiver próxima a um posto de vigia (ex.: guarita), o guarda ouve até certa distância e entra em **Modo de Alerta**.
 * **Profundidade do Sono:**

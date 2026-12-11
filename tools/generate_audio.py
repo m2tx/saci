@@ -16,6 +16,9 @@ Sounds (22.05 kHz, mono, 16-bit):
   axe_chop           an axe biting into a trunk
   saci_whistle_0..2  the Saci's breathy, eerie whistle (long fall, rise-and-fall, three calls)
   stone_hit_0, _1    a thrown stone: a hard clack, a smaller bounce and a short roll
+  door_creak_0, _1   a wooden door swinging open on dry hinges (stick-slip creak)
+  door_close         a door shutting: a wooden thump and the latch
+  door_force         a shoulder against a locked door: a heavy thud and the rattling latch
 """
 
 from __future__ import annotations
@@ -346,6 +349,84 @@ def stone_hit(rng: random.Random) -> list[float]:
     return out
 
 
+# --- doors ----------------------------------------------------------------------------
+
+
+def creak(rng: random.Random, seconds: float, rate0: float, rate1: float) -> list[float]:
+    """A dry hinge: stick-slip friction is a train of tiny clicks whose rate wanders
+    (`rate0` → `rate1` Hz), ringing the wood's resonances."""
+    n = int(seconds * RATE)
+    pulses = [0.0] * n
+    t = 0.0
+    wander = rng.uniform(0.0, TAU)
+    while True:
+        i = int(t * RATE)
+        if i >= n:
+            break
+        x = i / n
+        rate = rate0 + (rate1 - rate0) * x
+        rate *= 1.0 + 0.25 * math.sin(TAU * 2.3 * t + wander) + rng.uniform(-0.12, 0.12)
+        pulses[i] = rng.uniform(0.6, 1.0) * (1.0 if rng.random() > 0.08 else 0.2)
+        t += 1.0 / max(rate, 15.0)
+    out = [0.0] * n
+    for freq, q, gain in ((rng.uniform(520, 640), 9.0, 1.0), (rng.uniform(1050, 1250), 10.0, 0.7),
+                          (rng.uniform(2100, 2500), 12.0, 0.4), (3400, 8.0, 0.15)):
+        ring = biquad(pulses, "bandpass", freq, q)
+        mix(out, ring, 0, gain)
+    # Uneven pressure: the creak swells and fades as the door moves.
+    swell = [0.55 + 0.45 * math.sin(math.pi * min(i / n * 1.15, 1.0)) ** 0.7 for i in range(n)]
+    rub = biquad(noise(rng, seconds), "bandpass", 900, 1.2)
+    out = [(o + r * 0.04) * w for o, r, w in zip(out, rub, swell)]
+    return apply(out, envelope(n, 0.04, 0.15))
+
+
+def door_creak(rng: random.Random, kind: int) -> list[float]:
+    """0: one long rising creak; 1: a short groan, a catch, then a longer squeal."""
+    if kind == 0:
+        return creak(rng, 0.85, 55, 140)
+    first = creak(rng, 0.3, 45, 70)
+    second = creak(rng, 0.6, 90, 170)
+    return first + silence(0.08) + second
+
+
+def thump(rng: random.Random, pitch: float, seconds: float) -> list[float]:
+    """Wood hitting wood: a dropping low tone and a dull noise burst."""
+    n = int(seconds * RATE)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        f = pitch * (1.0 + 0.6 * math.exp(-i / (0.015 * RATE)))
+        phase += TAU * f / RATE
+        out[i] = math.sin(phase) * math.exp(-i / (0.07 * RATE))
+    knock = biquad(noise(rng, 0.08), "lowpass", 700)
+    mix(out, apply(knock, decay(len(knock), 0.02)), 0, 1.2)
+    return out
+
+
+def latch(rng: random.Random) -> list[float]:
+    """The iron latch dropping into its catch."""
+    return clack(rng, rng.uniform(2300, 2800))
+
+
+def door_close(rng: random.Random) -> list[float]:
+    out = silence(0.5)
+    mix(out, creak(rng, 0.18, 60, 40), 0, 0.35)
+    mix(out, thump(rng, 95, 0.4), int(0.14 * RATE))
+    mix(out, latch(rng), int(0.19 * RATE), 0.45)
+    return out
+
+
+def door_force(rng: random.Random) -> list[float]:
+    out = silence(0.8)
+    mix(out, thump(rng, 70, 0.5), 0, 1.0)
+    # The latch and the planks rattle in the frame.
+    for k in range(5):
+        at = int((0.03 + 0.045 * k + rng.uniform(0.0, 0.015)) * RATE)
+        mix(out, latch(rng), at, 0.5 * (0.75 ** k))
+    mix(out, thump(rng, 120, 0.25), int(0.09 * RATE), 0.3)
+    return out
+
+
 # --- loops ----------------------------------------------------------------------------
 
 
@@ -397,6 +478,10 @@ def main() -> None:
         write_wav(f"saci_whistle_{kind}", normalize(saci_whistle(random.Random(601 + kind), kind), 0.85))
     for i in range(2):
         write_wav(f"stone_hit_{i}", normalize(stone_hit(random.Random(701 + i))))
+    for kind in range(2):
+        write_wav(f"door_creak_{kind}", normalize(door_creak(random.Random(801 + kind), kind), 0.8))
+    write_wav("door_close", normalize(door_close(random.Random(811))))
+    write_wav("door_force", normalize(door_force(random.Random(812))))
 
 
 if __name__ == "__main__":

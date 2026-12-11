@@ -5,7 +5,8 @@
 ## transform: an AnimatableBody3D ignores transforms inherited from a moving parent, so a
 ## rotating parent node would leave the collider (and the mesh) across the doorway. Opening emits `door_open` noise; sneaking cuts the radius
 ## by 40 % and makes the interaction longer. A locked door can be forced: every attempt
-## is loud (`door_force`) and the lock gives after `force_attempts`.
+## is loud (`door_force`) and the lock gives after `force_attempts`. Each action is also
+## heard by the player (`sound`): a creak opening, a thump closing, a rattle when forced.
 ## Origin = bottom centre of the doorway, local -Z = outward (like the building markers).
 ## Generated per door into the building wrappers by tools/build_main_world.gd.
 class_name InteractiveDoor
@@ -16,6 +17,10 @@ enum State { CLOSED, OPEN, LOCKED }
 signal state_changed(state: State)
 
 const PANEL_THICKNESS: float = 0.06
+const EFFECTS_BUS: StringName = &"Effects"
+const OPEN_SOUNDS: Array[String] = ["res://assets/audio/door_creak_0.wav", "res://assets/audio/door_creak_1.wav"]
+const CLOSE_SOUND: String = "res://assets/audio/door_close.wav"
+const FORCE_SOUND: String = "res://assets/audio/door_force.wav"
 const PANEL_COLOR: Color = Color(0.42, 0.27, 0.14)
 
 @export var state: State = State.CLOSED
@@ -34,12 +39,17 @@ const PANEL_COLOR: Color = Color(0.42, 0.27, 0.14)
 ## ...and takes longer.
 @export var open_duration: float = 0.5
 @export var sneak_duration_factor: float = 2.0
+## Sneaking eases the door: the creak is quieter (dB) and slower (pitch scale).
+@export var sneak_volume_db: float = -9.0
+@export var sneak_pitch_scale: float = 0.8
 
 var panel: AnimatableBody3D
 ## Current swing around the hinge; 0 = closed. Tweened by open()/close().
 var angle_degrees: float = 0.0:
 	set = _apply_angle
 var force_count: int = 0
+## Plays the creak / thump / rattle at the middle of the doorway (Effects bus).
+var sound: AudioStreamPlayer3D
 ## Id of the Building this door belongs to (empty outside a building, e.g. in tests):
 ## its noises are heard inside only by the people of that building (GDD §4.1).
 var building_id: StringName = &""
@@ -100,6 +110,7 @@ func open(sneaking: bool = false, side: float = -1.0) -> bool:
 		return false
 	_set_state(State.OPEN)
 	_emit_noise(get_noise_radius(sneaking), noise_intensity, &"door_open")
+	play_sound(OPEN_SOUNDS.pick_random(), sneaking)
 	_swing(open_angle_degrees * (1.0 if side > 0.0 else -1.0), get_duration(sneaking))
 	return true
 
@@ -110,6 +121,7 @@ func close(sneaking: bool = false) -> bool:
 	_set_state(State.CLOSED)
 	var factor: float = (1.0 - sneak_radius_reduction) if sneaking else 1.0
 	_emit_noise(close_noise_radius * factor, close_noise_intensity, &"door_close")
+	play_sound(CLOSE_SOUND, sneaking)
 	_swing(0.0, get_duration(sneaking))
 	return true
 
@@ -134,11 +146,22 @@ func force() -> bool:
 		return false
 	force_count += 1
 	_emit_noise(force_noise_radius, force_noise_intensity, &"door_force")
+	play_sound(FORCE_SOUND, false)
 	if force_count >= force_attempts:
 		force_count = 0
 		_set_state(State.CLOSED)
 		return true
 	return false
+
+
+## Plays `path` (quieter and slower when sneaking); silent outside the tree (tests).
+func play_sound(path: String, sneaking: bool) -> void:
+	if sound == null or not sound.is_inside_tree():
+		return
+	sound.stream = load(path) as AudioStream
+	sound.volume_db = sneak_volume_db if sneaking else 0.0
+	sound.pitch_scale = (sneak_pitch_scale if sneaking else 1.0) * randf_range(0.95, 1.05)
+	sound.play()
 
 
 func _set_state(value: State) -> void:
@@ -203,6 +226,14 @@ func _is_sneaking(player: Node) -> bool:
 
 
 func _build() -> void:
+	if sound == null:
+		sound = AudioStreamPlayer3D.new()
+		sound.name = "DoorSound"
+		sound.bus = EFFECTS_BUS
+		sound.unit_size = 6.0
+		sound.max_distance = 35.0
+		sound.position = Vector3(0.0, height * 0.5, 0.0)
+		add_child(sound)
 	if get_node_or_null(^"CollisionShape3D") == null:
 		var area_shape: CollisionShape3D = CollisionShape3D.new()
 		area_shape.name = "CollisionShape3D"
