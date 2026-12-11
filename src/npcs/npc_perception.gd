@@ -22,7 +22,8 @@ const PLAYER_CHEST: float = 0.6
 @export var fov_degrees: float = 110.0
 ## Vision distance multiplier against a sneaking Saci.
 @export_range(0.0, 1.0) var sneak_factor: float = 0.6
-## Vision distance multiplier while the village is on alert (security level ≥ HEIGHTENED).
+## Vision distance multiplier while the village is on alert (security level ≥ HEIGHTENED)
+## and this NPC has been warned of it (see `warn`).
 @export var alert_factor: float = 1.25
 ## Continuous sight needed before the Saci is noticed (real seconds).
 @export var notice_seconds: float = 0.5
@@ -38,6 +39,11 @@ const PLAYER_CHEST: float = 0.6
 ]
 
 var enabled: bool = true
+## Heard that things are vanishing: noticed it, was told while chatting, or is Bia.
+## Cleared when the village calms back to NORMAL.
+var warned: bool = false
+## Guards are always warned (the brain sets it).
+var always_warned: bool = false
 var seeing_player: bool = false
 var last_seen_position: Vector3 = Vector3.ZERO
 var _seen_time: float = 0.0
@@ -48,6 +54,18 @@ var item_filter: Callable = func(_item: StealableItem) -> bool: return false
 
 func _init() -> void:
 	add_to_group(LISTENER_GROUP)
+
+
+func _ready() -> void:
+	EventBus.alert_level_changed.connect(_on_alert_level_changed)
+
+
+func warn() -> void:
+	warned = true
+
+
+func is_warned() -> bool:
+	return warned or always_warned
 
 
 func _physics_process(delta: float) -> void:
@@ -70,7 +88,7 @@ func _physics_process(delta: float) -> void:
 
 func get_view_distance(sneaking: bool) -> float:
 	var distance: float = view_distance_for(TimeManager.phase, sneaking)
-	if WorldState.security_alert_level >= WorldState.AlertLevel.HEIGHTENED:
+	if WorldState.security_alert_level >= WorldState.AlertLevel.HEIGHTENED and is_warned():
 		distance *= alert_factor
 	# Rain hides the Saci a little (GDD §6.11).
 	return distance * WeatherManager.get_view_factor()
@@ -147,3 +165,8 @@ func has_line_of_sight(point: Vector3) -> bool:
 func hear_noise(noise: NoiseEvent) -> void:
 	if enabled and noise.source_type in suspicious_sounds and noise.perceived > hearing_threshold:
 		noise_heard.emit(noise)
+
+
+func _on_alert_level_changed(level: int, _previous: int) -> void:
+	if level == WorldState.AlertLevel.NORMAL:
+		warned = false

@@ -142,10 +142,13 @@ func test_relevance_raises_alert_level_and_guards_time_out() -> void:
 	check_eq(SecuritySystem.relevance_of(&"lumberjack_axe"), 7, "axe relevance from ItemData")
 	check_eq(SecuritySystem.relevance_of(&"no_such_item"), 1, "unknown items weigh 1")
 	EventBus.item_stolen.emit(&"bread")
-	EventBus.item_stolen.emit(&"fruit_crate")
-	check_eq(security.attention, 3.0, "bread + crate = 3")
+	check_eq(security.attention, 0.0, "nothing until someone notices")
+	EventBus.item_missing_noticed.emit(&"bread", &"bento")
+	EventBus.item_missing_noticed.emit(&"bread", &"bia")
+	EventBus.item_missing_noticed.emit(&"fruit_crate", &"joaquim")
+	check_eq(security.attention, 3.0, "bread + crate = 3 (each item counted once)")
 	check_eq(WorldState.security_alert_level, WorldState.AlertLevel.NORMAL, "trivial items: normal")
-	EventBus.item_stolen.emit(&"guard_lantern")
+	EventBus.item_missing_noticed.emit(&"guard_lantern", &"tiago")
 	check_eq(WorldState.security_alert_level, WorldState.AlertLevel.HEIGHTENED, "the lantern: heightened")
 	check(not security.has_capital_guards(), "no guards yet")
 	EventBus.rumor_spread.emit(&"guard_lantern", &"bia")
@@ -154,7 +157,7 @@ func test_relevance_raises_alert_level_and_guards_time_out() -> void:
 	check_eq(arrived.size(), 1, "capital_guards_arrived")
 	check_eq(security.guard_hours_left, security.guard_duration_hours, "for a limited period")
 
-	EventBus.item_stolen.emit(&"lumberjack_axe")
+	EventBus.item_missing_noticed.emit(&"lumberjack_axe", &"bento")
 	check_eq(arrived.size(), 1, "no second call while they are here")
 	var before: float = security.attention
 	TimeManager.advance_minutes((security.guard_duration_hours - 1.0) * 60.0)
@@ -176,6 +179,11 @@ func test_relevance_raises_alert_level_and_guards_time_out() -> void:
 		"catching and folk signs add attention")
 	security.reset()
 	check_eq(security.attention, 0.0, "reset")
+	EventBus.item_missing_noticed.emit(&"bread", &"bento")
+	EventBus.item_returned.emit(&"bread", &"tiago", &"bento")
+	EventBus.item_missing_noticed.emit(&"bread", &"bento")
+	check_eq(security.attention, 2.0, "a returned item counts again when it vanishes again")
+	security.reset()
 
 	EventBus.capital_guards_arrived.disconnect(on_arrived)
 	EventBus.capital_guards_left.disconnect(on_left)
@@ -183,13 +191,55 @@ func test_relevance_raises_alert_level_and_guards_time_out() -> void:
 	_restore()
 
 
-func test_alert_extends_villagers_sight() -> void:
+func test_alert_extends_warned_villagers_sight() -> void:
 	WorldState.reset()
-	var perception: NpcPerception = NpcPerception.new()
+	var perception: NpcPerception = _add(NpcPerception.new())
+	var guard: NpcPerception = _add(NpcPerception.new())
+	guard.always_warned = true
 	var calm: float = perception.get_view_distance(false)
 	WorldState.security_alert_level = WorldState.AlertLevel.HEIGHTENED
-	check(perception.get_view_distance(false) > calm, "heightened alert: villagers see farther")
+	check_eq(perception.get_view_distance(false), calm, "not warned: sees as before")
+	check(guard.get_view_distance(false) > calm, "guards are always warned")
+	perception.warn()
+	check(perception.get_view_distance(false) > calm, "warned: sees farther")
+	WorldState.security_alert_level = WorldState.AlertLevel.NORMAL
+	check(not perception.warned, "warnings fade when the village calms down")
+	check(guard.is_warned(), "guards stay warned")
+	WorldState.security_alert_level = WorldState.AlertLevel.HEIGHTENED
+	check_eq(perception.get_view_distance(false), calm, "a new scare needs a new warning")
 	perception.free()
+	guard.free()
+	WorldState.reset()
+
+
+func test_word_of_mouth_warns_the_chat_circle() -> void:
+	WorldState.reset()
+	var root: Node3D = _add(Node3D.new())
+	var talkers: Array[Npc] = []
+	for profile_id: String in ["clara", "bia", "bento"]:
+		var npc: Npc = (load("res://src/npcs/npc.tscn") as PackedScene).instantiate()
+		npc.profile = load("res://assets/data/npcs/%s.tres" % profile_id)
+		root.add_child(npc)
+		npc.brain.started = true
+		npc.brain.state = NPCBrain.State.IDLE
+		var decision: RoutineDecision = RoutineDecision.new()
+		decision.action = RoutineBlock.Action.SOCIALIZE
+		npc.brain.decision = decision
+		talkers.append(npc)
+	talkers[0].global_position = Vector3(0, 0, 0)
+	talkers[1].global_position = Vector3(2, 0, 0)
+	talkers[2].global_position = Vector3(30, 0, 0)
+	check(not talkers[1].perception.is_warned(), "nobody warned yet")
+	talkers[0].brain.notice_missing(&"bread")
+	check(talkers[0].perception.is_warned(), "noticing the loss warns the owner")
+	talkers[0].brain.share_warning()
+	check(talkers[1].perception.is_warned(), "the chat partner hears about it")
+	check(not talkers[2].perception.is_warned(), "too far from the chat: not warned")
+	talkers[2].brain.decision.action = RoutineBlock.Action.WORK
+	talkers[2].global_position = Vector3(1, 0, 1)
+	talkers[0].brain.share_warning()
+	check(not talkers[2].perception.is_warned(), "working nearby, not chatting: not warned")
+	root.free()
 	WorldState.reset()
 
 
@@ -204,7 +254,9 @@ func test_rumors_and_folk_signs() -> void:
 
 	var spreader: RumorSpreader = _add(RumorSpreader.new())
 	EventBus.item_stolen.emit(&"bread")
-	EventBus.item_stolen.emit(&"bread")
+	check(spreader.pending.is_empty(), "nobody noticed yet")
+	EventBus.item_missing_noticed.emit(&"bread", &"bento")
+	EventBus.item_missing_noticed.emit(&"bread", &"bento")
 	check_eq(spreader.pending, [&"bread"] as Array[StringName], "one rumor per item")
 	check(not spreader.is_socializing(), "not socialising without an NPC")
 	TimeManager.advance_minutes(10.0)
@@ -219,7 +271,7 @@ func test_rumors_and_folk_signs() -> void:
 	TimeManager.advance_minutes(1.0)
 	check(signs.is_empty(), "a door is no folk sign")
 	EventBus.npc_woke_up.emit(&"bento", &"whistle")
-	EventBus.item_stolen.emit(&"fruit_scale")
+	EventBus.item_missing_noticed.emit(&"fruit_scale", &"joaquim")
 	TimeManager.advance_minutes(1.0)
 	check_eq(signs, [FolkSignWatcher.SIGN_NIGHT_WHISTLE], "the Saci's whistle in the night")
 	TimeManager.advance_minutes(60.0)
@@ -285,7 +337,8 @@ func test_game_scene_economy_and_security() -> void:
 	var rumors: Array = []
 	var on_rumor: Callable = func(item_id: StringName, npc_id: StringName) -> void: rumors.append([item_id, npc_id])
 	EventBus.rumor_spread.connect(on_rumor)
-	EventBus.item_stolen.emit(&"fruit_crate")
+	EventBus.item_missing_noticed.emit(&"fruit_crate", &"joaquim")
+	check(bia.perception.is_warned(), "learning the rumor warns Bia")
 	TimeManager.skip_to_hour(10.0)
 	check(rumors.is_empty(), "no rumor on the way")
 	bia.global_position = bia.floor_point(bia.brain.get_target_node().global_position)

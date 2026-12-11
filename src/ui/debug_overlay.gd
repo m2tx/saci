@@ -109,8 +109,9 @@ static func npc_line(npc: Npc) -> String:
 	elif sleep != null and sleep.resting:
 		sleep_text = "resting (woken)"
 	var blocked: String = "  BLOCKED" if brain != null and brain.is_work_blocked() else ""
-	return "%-16s %-11s %-34s %s  rest %.1f%s" % [npc.npc_id, state_name, target, sleep_text,
-		sleep.rest_quality if sleep != null else 1.0, blocked]
+	var warned: String = "  WARNED" if npc.perception != null and npc.perception.is_warned() else ""
+	return "%-16s %-11s %-34s %s  rest %.1f%s%s" % [npc.npc_id, state_name, target, sleep_text,
+		sleep.rest_quality if sleep != null else 1.0, blocked, warned]
 
 
 func _find_security() -> SecuritySystem:

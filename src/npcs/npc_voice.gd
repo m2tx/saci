@@ -77,16 +77,7 @@ static func mode_for(socializing: bool, asleep: bool, has_neighbour: bool,
 
 ## True when another socializing villager stands within chat_distance.
 func has_neighbour() -> bool:
-	if npc == null or not npc.is_inside_tree():
-		return false
-	for node: Node in npc.get_tree().get_nodes_in_group(Npc.GROUP):
-		var other: Npc = node as Npc
-		if other == null or other == npc or other.sleep.asleep or other.brain == null:
-			continue
-		if other.brain.is_socializing() \
-				and other.global_position.distance_to(npc.global_position) <= chat_distance:
-			return true
-	return false
+	return npc != null and not npc.socializing_neighbours(chat_distance).is_empty()
 
 
 func current_mode() -> Mode:

@@ -141,6 +141,20 @@ func get_clearing() -> VillageClearing:
 	return _clearing
 
 
+## Other awake villagers chatting (socializing) within `radius` of this one.
+func socializing_neighbours(radius: float) -> Array[Npc]:
+	var found: Array[Npc] = []
+	if not is_inside_tree():
+		return found
+	for node: Node in get_tree().get_nodes_in_group(GROUP):
+		var other: Npc = node as Npc
+		if other == null or other == self or other.sleep.asleep or other.brain == null:
+			continue
+		if other.brain.is_socializing() and other.global_position.distance_to(global_position) <= radius:
+			found.append(other)
+	return found
+
+
 func is_in_forest() -> bool:
 	var clearing: VillageClearing = get_clearing()
 	return clearing != null and clearing.is_in_forest(global_position)

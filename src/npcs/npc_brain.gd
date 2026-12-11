@@ -25,6 +25,8 @@ const ROUTINE_STATES: Array[State] = [State.SLEEP, State.WALK_TO, State.WORK, St
 const TOOL_ACTIONS: Array[RoutineBlock.Action] = [RoutineBlock.Action.CUT_WOOD, RoutineBlock.Action.FISH]
 ## Centre of the village search for a lost item (GDD §4.3).
 const WANDER_CENTER_MARKER: StringName = &"PlazaMarker"
+## Chat circle radius when the NPC has no voice (matches NpcVoice.chat_distance).
+const DEFAULT_CHAT_DISTANCE: float = 4.0
 
 ## Tiago: investigates what the guard post hears and keeps it listening while awake.
 @export var responds_to_guard_alerts: bool = false
@@ -137,6 +139,7 @@ func setup(owner_npc: Npc) -> void:
 	npc.perception.noise_heard.connect(_on_noise_heard)
 	npc.perception.item_spotted.connect(_on_item_spotted)
 	npc.perception.item_filter = cares_about
+	npc.perception.always_warned = is_guard()
 	if responds_to_guard_alerts:
 		EventBus.guard_alerted.connect(_on_guard_alerted)
 	EventBus.item_replaced.connect(_on_item_back)
@@ -320,6 +323,8 @@ func _on_time_advanced(game_minutes: float) -> void:
 	if not started or npc == null:
 		return
 	_state_minutes += game_minutes
+	if is_socializing():
+		share_warning()
 	match state:
 		State.WORK:
 			if decision != null and decision.action == RoutineBlock.Action.CUT_WOOD and _arrived:
@@ -449,11 +454,21 @@ func chase(player: Node3D) -> void:
 	npc.navigate_to(player.global_position, true)
 
 
-## Reports a missing item once (event feed, GDD §4.3).
+## A warned villager chatting warns everyone in its chat circle (word of mouth).
+func share_warning() -> void:
+	if not npc.perception.is_warned():
+		return
+	var radius: float = npc.voice.chat_distance if npc.voice != null else DEFAULT_CHAT_DISTANCE
+	for other: Npc in npc.socializing_neighbours(radius):
+		other.perception.warn()
+
+
+## Reports a missing item once (event feed, GDD §4.3); noticing it warns this NPC.
 func notice_missing(item_id: StringName) -> void:
 	if item_id in _noticed_missing:
 		return
 	_noticed_missing.append(item_id)
+	npc.perception.warn()
 	EventBus.item_missing_noticed.emit(item_id, npc.npc_id)
 
 

@@ -1,4 +1,5 @@
-## Dona Zulmira reads the Saci's signs (GDD §5): vanished objects and villagers woken by
+## Dona Zulmira reads the Saci's signs (GDD §5): vanished objects (once someone notices
+## one is missing) and villagers woken by
 ## its whistle in the night. While she is awake she recognises at most one sign every
 ## `min_hours_between` game hours; each one is a flavour message (FOLK_SIGN_* keys) and a
 ## small rise of the security attention (SecuritySystem). Child of Zulmira's Npc node.
@@ -27,7 +28,7 @@ var last_noticed_minutes: float = -INF
 
 
 func _ready() -> void:
-	EventBus.item_stolen.connect(_on_item_stolen)
+	EventBus.item_missing_noticed.connect(_on_item_missing_noticed)
 	EventBus.npc_woke_up.connect(_on_npc_woke_up)
 	TimeManager.time_advanced.connect(_on_time_advanced)
 
@@ -65,7 +66,7 @@ func _npc_id() -> StringName:
 	return value if value is StringName else &""
 
 
-func _on_item_stolen(_item_id: StringName) -> void:
+func _on_item_missing_noticed(_item_id: StringName, _npc_id: StringName) -> void:
 	observe(SIGN_VANISHED_OBJECT)
 
 

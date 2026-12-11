@@ -1,8 +1,9 @@
 ## Security escalation (GDD §4.3, §8.4 A). The village's `attention` grows with the
-## relevance of every item that goes missing (ItemData.relevance), Bia's rumors, Dona
+## relevance of every item a villager notices is missing (ItemData.relevance, once per
+## disappearance; not when the Saci picks it up), Bia's rumors, Dona
 ## Zulmira's folk signs and the Saci being caught, and slowly decays. It sets
 ## WorldState.security_alert_level:
-##   attention ≥ heightened_threshold      → HEIGHTENED (villagers see farther)
+##   attention ≥ heightened_threshold      → HEIGHTENED (warned villagers see farther)
 ##   attention ≥ capital_guards_threshold  → CAPITAL_GUARDS: `guard_count` Capital Guards
 ##     patrol the village for `guard_duration_hours`, then leave; attention drops back
 ##     to heightened_threshold and keeps decaying.
@@ -30,12 +31,17 @@ var attention: float = 0.0
 ## Game hours the Capital Guards stay; 0 when they are not here.
 var guard_hours_left: float = 0.0
 var guards: Array[Node3D] = []
+## Missing items whose relevance was already added (until they come back).
+var _counted: Array[StringName] = []
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
 	TimeManager.time_advanced.connect(advance)
-	EventBus.item_stolen.connect(_on_item_stolen)
+	EventBus.item_missing_noticed.connect(_on_item_missing_noticed)
+	EventBus.item_replaced.connect(_on_item_back)
+	EventBus.item_returned.connect(func(item_id: StringName, _by: StringName, _owner: StringName) -> void:
+		_on_item_back(item_id))
 	EventBus.rumor_spread.connect(_on_rumor_spread)
 	EventBus.folk_sign_noticed.connect(_on_folk_sign_noticed)
 	EventBus.player_caught.connect(_on_player_caught)
@@ -106,6 +112,7 @@ func dismiss_capital_guards() -> void:
 func reset() -> void:
 	if has_capital_guards():
 		dismiss_capital_guards()
+	_counted.clear()
 	_set_attention(0.0)
 	_update_level()
 
@@ -147,8 +154,15 @@ func _spawn_guards() -> void:
 		guards.append(guard)
 
 
-func _on_item_stolen(item_id: StringName) -> void:
+func _on_item_missing_noticed(item_id: StringName, _npc_id: StringName) -> void:
+	if item_id in _counted:
+		return
+	_counted.append(item_id)
 	add_attention(relevance_of(item_id))
+
+
+func _on_item_back(item_id: StringName) -> void:
+	_counted.erase(item_id)
 
 
 func _on_rumor_spread(item_id: StringName, _npc_id: StringName) -> void:
