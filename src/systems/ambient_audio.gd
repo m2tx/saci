@@ -1,9 +1,9 @@
-## Ambient sound (GDD §3): the forest and the village are two looping beds that blend by
-## how deep the listener (the Saci) is in the forest (VillageClearing.forest_depth), with
-## day and night variants following the clock and birds hushed by rain. The forest is
-## birds only by day and crickets only by night, and once in a while a single bird or
-## cricket calls from the trees around the listener. Purely cosmetic: it
-## never emits noises that NPCs hear.
+## Ambient sound (GDD §3): one forest bed, birds only by day and crickets only by night
+## (crossfading with the clock, birds hushed by rain). The village has no bed of its own:
+## it hears the same forest, quieter, as the listener (the Saci) is farther from the trees
+## (VillageClearing.forest_depth). Once in a while a single bird or cricket calls from the
+## trees around a listener in the forest. Purely cosmetic: it never emits noises that NPCs
+## hear.
 class_name AmbientAudio
 extends Node3D
 
@@ -11,8 +11,6 @@ const BUS: StringName = &"Ambient"
 const LOOPS: Dictionary = {
 	&"forest_day": "res://assets/audio/forest_day_loop.wav",
 	&"forest_night": "res://assets/audio/forest_night_loop.wav",
-	&"village_day": "res://assets/audio/village_day_loop.wav",
-	&"village_night": "res://assets/audio/village_night_loop.wav",
 }
 const DAY_CALLS: Array[String] = [
 	"res://assets/audio/bird_call_a.wav", "res://assets/audio/bird_call_b.wav",
@@ -21,10 +19,12 @@ const DAY_CALLS: Array[String] = [
 const NIGHT_CALL: String = "res://assets/audio/cricket_call.wav"
 
 @export var volume_db: float = -6.0
-## Forest depth (m, VillageClearing) where the forest bed starts / is full.
+## Forest depth (m, VillageClearing) where the forest bed starts rising / is full.
 @export var forest_fade: Vector2 = Vector2(-14.0, 16.0)
-## Forest depth where the village bed starts fading / is gone.
-@export var village_fade: Vector2 = Vector2(-6.0, 24.0)
+## Share of the forest bed heard in the village, away from the trees (≈ -10 dB).
+@export_range(0.0, 1.0) var village_share: float = 0.3
+## Animal calls only where the forest amount (0..1, before village_share) is above this.
+@export_range(0.0, 1.0) var call_min_forest: float = 0.5
 ## How fast (per second) the mix follows its target.
 @export var follow_speed: float = 1.5
 ## Real seconds between animal calls (random in range) and their distance from the listener.
@@ -59,16 +59,18 @@ func _ready() -> void:
 
 ## Mix weights (0..1) for a forest depth, an hour of the day and the weather.
 func target_weights(depth: float, hour: float, raining: bool) -> Dictionary:
-	var forest: float = smoothstep(forest_fade.x, forest_fade.y, depth)
-	var village: float = 1.0 - smoothstep(village_fade.x, village_fade.y, depth)
+	var forest: float = lerpf(village_share, 1.0, forest_amount(depth))
 	var night: float = night_amount(hour)
 	var birds: float = rain_bird_share if raining else 1.0
 	return {
 		&"forest_day": forest * (1.0 - night) * birds,
 		&"forest_night": forest * night,
-		&"village_day": village * (1.0 - night),
-		&"village_night": village * night,
 	}
+
+
+## How deep in the forest a depth is: 0 in the village, 1 among the trees.
+func forest_amount(depth: float) -> float:
+	return smoothstep(forest_fade.x, forest_fade.y, depth)
 
 
 ## 0 by day, 1 by night, with an hour's crossfade at dusk (18–19 h) and dawn (5–6 h).
@@ -118,9 +120,8 @@ func _process(delta: float) -> void:
 
 ## A bird (day) or cricket (night) call from the trees around the listener (forest only).
 func _play_animal_call() -> void:
-	var forest: float = weights[&"forest_day"] + weights[&"forest_night"]
 	var listener: Node3D = get_listener()
-	if listener == null or forest < 0.3:
+	if listener == null or forest_amount(_listener_depth()) < call_min_forest:
 		return
 	var night: float = night_amount(TimeManager.get_hour_float())
 	var path: String

@@ -7,10 +7,8 @@ WAV `smpl` chunk with their loop points (Godot's importer detects it) and wrap t
 events around the end, so they repeat without a seam.
 
 Sounds (22.05 kHz, mono, 16-bit):
-  forest_day_loop    sparse birds (chirps, trills, whistles) over a faint wind
-  forest_night_loop  a few crickets over a faint wind
-  village_day_loop   distant crowd murmur, hammer clanks, chickens, a rooster, a dog
-  village_night_loop sparse crickets, a faint tavern murmur, a far dog
+  forest_day_loop    sparse birds (chirps, trills, whistles) over a very faint wind
+  forest_night_loop  a few crickets over a very faint wind
   bird_call_a/b/c    day one-shots for the forest
   cricket_call       night one-shot for the forest
   babble_0..3        gibberish speech (0, 1 low voices; 2, 3 high voices)
@@ -209,46 +207,6 @@ def wind(rng: random.Random, seconds: float, cutoff: float = 380.0) -> list[floa
             for i, s in enumerate(raw[:n])]
 
 
-def rooster(rng: random.Random) -> list[float]:
-    out: list[float] = []
-    harmonics = (1.0, 0.7, 0.5, 0.35, 0.2, 0.12)
-    for f0, f1, dur in ((520, 700, 0.14), (700, 760, 0.14), (760, 780, 0.2), (780, 560, 0.6)):
-        note = tone(glide(f0, f1), dur, harmonics, 0.02, 9.0)
-        out += apply(note, envelope(len(note), 0.02, 0.05))
-    return biquad(out, "bandpass", 1300, 0.8)
-
-
-def dog_bark(rng: random.Random) -> list[float]:
-    out: list[float] = []
-    for _ in range(rng.randint(1, 3)):
-        f0 = rng.uniform(300, 380)
-        body = tone(glide(f0, f0 * 0.7), 0.14, (1.0, 0.8, 0.6, 0.4, 0.2))
-        rough = biquad(noise(rng, 0.14), "bandpass", 900, 1.2)
-        bark = [a + 0.5 * b for a, b in zip(body, rough)]
-        out += apply(bark, decay(len(bark), 0.06)) + silence(rng.uniform(0.18, 0.3))
-    return biquad(out, "bandpass", 800, 0.7)
-
-
-def cluck(rng: random.Random) -> list[float]:
-    out: list[float] = []
-    for _ in range(rng.randint(3, 5)):
-        note = tone(glide(650, 900), 0.05, (1.0, 0.5, 0.3))
-        out += apply(note, bell(len(note))) + silence(rng.uniform(0.08, 0.2))
-    return out
-
-
-def clank(rng: random.Random) -> list[float]:
-    """Hammer on iron: inharmonic partials that ring out."""
-    n = int(0.5 * RATE)
-    partials = ((1250, 1.0, 0.12), (2930, 0.6, 0.08), (4310, 0.4, 0.05), (5600, 0.2, 0.03))
-    out = [0.0] * n
-    for f, amp, tau in partials:
-        f *= rng.uniform(0.98, 1.02)
-        for i in range(n):
-            out[i] += amp * math.sin(TAU * f * i / RATE) * math.exp(-i / (tau * RATE))
-    return out
-
-
 # --- people ---------------------------------------------------------------------------
 
 VOWELS = {  # F1, F2, F3 (Hz)
@@ -397,7 +355,7 @@ def scatter(rng: random.Random, buf: list[float], make, count: int, gain: tuple[
 
 
 def forest_day(rng: random.Random) -> list[float]:
-    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.5 for x in wind(r, s)])
+    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.15 for x in wind(r, s)])
     scatter(rng, buf, chirp, 14, (0.08, 0.25))
     scatter(rng, buf, trill, 3, (0.06, 0.18))
     scatter(rng, buf, whistle, 2, (0.12, 0.25))
@@ -405,7 +363,7 @@ def forest_day(rng: random.Random) -> list[float]:
 
 
 def forest_night(rng: random.Random) -> list[float]:
-    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.25 for x in wind(r, s, 300)])
+    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.08 for x in wind(r, s, 300)])
     for _ in range(3):  # crickets, each at its own pitch and pace, with rests
         carrier = rng.uniform(4200, 5200)
         gain = rng.uniform(0.04, 0.09)
@@ -419,47 +377,9 @@ def forest_night(rng: random.Random) -> list[float]:
     return normalize(buf, 0.55)
 
 
-def murmur(rng: random.Random, seconds: float, voices: int) -> list[float]:
-    """A distant crowd: overlapping babbles, muffled."""
-    buf = [0.0] * int(seconds * RATE)
-    for _ in range(voices):
-        f0 = rng.choice((105, 120, 135, 200, 220, 240)) * rng.uniform(0.95, 1.05)
-        mix(buf, babble(rng, f0, rng.randint(6, 12)), rng.randrange(len(buf)), rng.uniform(0.3, 0.7), wrap=True)
-    return biquad(biquad(buf, "lowpass", 1400), "highpass", 150)
-
-
-def village_day(rng: random.Random) -> list[float]:
-    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.25 for x in wind(r, s)])
-    mix(buf, murmur(rng, LOOP_SECONDS, 22), 0, 0.5)
-    for _ in range(3):  # the smithy: a few blows at a time
-        start = rng.randrange(int(LOOP_SECONDS * RATE))
-        for k in range(rng.randint(2, 4)):
-            mix(buf, biquad(clank(rng), "lowpass", 3500), start + int(k * 0.55 * RATE), 0.12, wrap=True)
-    scatter(rng, buf, cluck, 4, (0.08, 0.14))
-    mix(buf, rooster(rng), int(rng.uniform(2, 15) * RATE), 0.12, wrap=True)
-    scatter(rng, buf, dog_bark, 2, (0.08, 0.13))
-    return normalize(buf, 0.75)
-
-
-def village_night(rng: random.Random) -> list[float]:
-    buf = seamless_bed(rng, LOOP_SECONDS, lambda r, s: [x * 0.2 for x in wind(r, s, 300)])
-    for _ in range(3):
-        carrier = rng.uniform(4300, 5000)
-        period = rng.uniform(0.8, 1.4)
-        t = rng.uniform(0, period)
-        while t < LOOP_SECONDS:
-            mix(buf, cricket_chirp(rng, carrier), int(t * RATE), 0.05, wrap=True)
-            t += period * rng.uniform(0.95, 1.05)
-    mix(buf, murmur(rng, LOOP_SECONDS, 6), 0, 0.15)
-    mix(buf, biquad(dog_bark(rng), "lowpass", 900), int(rng.uniform(3, 16) * RATE), 0.06, wrap=True)
-    return normalize(buf, 0.55)
-
-
 def main() -> None:
     write_wav("forest_day_loop", forest_day(random.Random(101)), loop=True)
     write_wav("forest_night_loop", forest_night(random.Random(102)), loop=True)
-    write_wav("village_day_loop", village_day(random.Random(103)), loop=True)
-    write_wav("village_night_loop", village_night(random.Random(104)), loop=True)
 
     rng = random.Random(201)
     write_wav("bird_call_a", normalize(whistle(rng) + silence(0.2) + whistle(rng)))

@@ -35,7 +35,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
     * *Interior (Casas e Lojas):* Ao entrar, o telhado é ocultado e exibem-se **apenas as paredes Norte e Sul** (mantendo leitura espacial clara sem bloquear a visão).
     * *Interior (Caverna):* Ao entrar, o topo da caverna é removido para revelar o interior e os itens armazenados.
   * **1ª Pessoa:** Renderização arquitetônica completa e normal (paredes e tetos preservados), útil para inspeção, imersão e espiar ambientes.
-* **Som Ambiente:** a mata soa a pássaros, cigarras e outros bichos de dia e a grilos, sapos e coruja à noite; ao sair da mata esses sons dão lugar ao vilarejo (conversas ao longe, marteladas da ferraria, galinhas, galo, cachorro), que fica quase silencioso de madrugada. Moradores acordados e calmos que estejam perto de outro conversam baixinho; quem dorme ronca, mais alto no sono profundo. Esses sons são só ambientação: os moradores não os "ouvem".
+* **Som Ambiente:** discreto. A mata soa só a pássaros de dia e só a grilos à noite, esparsos, sobre um vento bem baixo. O vilarejo não tem som ambiente próprio: ouve-se a mesma mata, mais baixa por estar longe. Moradores só conversam quando se encontram para conversar (praça, taverna); quem procura um item perdido resmunga de vez em quando; quem dorme ronca, mais alto no sono profundo. Esses sons são só ambientação: os moradores não os "ouvem".
 * **Janelas e Portas:**
   * Janelas permitem observar o interior antes de entrar (posição dos moradores, estado de sono, localização de itens).
   * Portas precisam ser abertas manualmente e geram **propagação sonora**.

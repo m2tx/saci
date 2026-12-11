@@ -1,7 +1,7 @@
 ## Stage 24: synthesized sounds, the forest/village ambient mix and the villagers' voices.
 extends "res://tests/test_case.gd"
 
-const LOOPS: Array[String] = ["forest_day_loop", "forest_night_loop", "village_day_loop", "village_night_loop"]
+const LOOPS: Array[String] = ["forest_day_loop", "forest_night_loop"]
 const ONE_SHOTS: Array[String] = [
 	"bird_call_a", "bird_call_b", "bird_call_c", "cricket_call",
 	"babble_0", "babble_1", "babble_2", "babble_3", "snore_0", "snore_1", "axe_chop",
@@ -28,14 +28,14 @@ func test_sounds_load() -> void:
 
 func test_ambient_mix_follows_forest_depth_and_time() -> void:
 	var ambient: AmbientAudio = AmbientAudio.new()
+	check_eq(ambient.target_weights(0.0, 12.0, false).keys().size(), 2, "only the forest beds")
 	var plaza: Dictionary = ambient.target_weights(-40.0, 12.0, false)
-	check(is_equal_approx(plaza[&"village_day"], 1.0), "plaza by day: village")
-	check(is_zero_approx(plaza[&"forest_day"]), "no forest on the plaza")
+	check(is_equal_approx(plaza[&"forest_day"], ambient.village_share), "plaza: the far forest, quieter")
 	var edge: Dictionary = ambient.target_weights(0.0, 12.0, false)
-	check(edge[&"forest_day"] > 0.2 and edge[&"village_day"] > 0.2, "both at the forest edge")
+	check(edge[&"forest_day"] > plaza[&"forest_day"], "louder at the forest edge")
 	var deep: Dictionary = ambient.target_weights(40.0, 12.0, false)
 	check(is_equal_approx(deep[&"forest_day"], 1.0), "deep forest: birds")
-	check(is_zero_approx(deep[&"village_day"]), "village gone deep in the forest")
+	check(edge[&"forest_day"] < deep[&"forest_day"], "loudest deep in the forest")
 	var night: Dictionary = ambient.target_weights(40.0, 23.0, false)
 	check(is_equal_approx(night[&"forest_night"], 1.0) and is_zero_approx(night[&"forest_day"]), "night forest")
 	var rain: Dictionary = ambient.target_weights(40.0, 12.0, true)
