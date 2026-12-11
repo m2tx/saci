@@ -51,6 +51,7 @@ var _held: Dictionary = {}
 func apply(profile: NpcProfile, owner_npc: Npc = null) -> void:
 	npc = owner_npc
 	if model != null:
+		_clear_tint()
 		model.free()
 	var path: String = BODY_SCENES.get(profile.body, BODY_SCENES[&"male"])
 	model = (load(path) as PackedScene).instantiate() as Node3D
@@ -194,6 +195,23 @@ func update_clip() -> void:
 				animator.play(&"alert", 0.3)
 			_:
 				animator.play(&"idle", 0.3)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_clear_tint()
+
+
+## Drops the tinted override materials before the meshes go away: freeing a MeshInstance3D
+## that still has overrides while its (shared, cached) mesh lives on makes the headless
+## renderer print "Parameter "material" is null" errors.
+func _clear_tint() -> void:
+	if model == null or not is_instance_valid(model):
+		return
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance: MeshInstance3D = node
+		for surface: int in mesh_instance.get_surface_override_material_count():
+			mesh_instance.set_surface_override_material(surface, null)
 
 
 ## One material per slot for this villager, tinted from the profile; fixed materials
