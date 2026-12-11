@@ -111,6 +111,15 @@ func test_throw_gesture() -> void:
 	var characters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/characters/characters.json"))
 	check(&"throw" in characters.saci.clips or "throw" in characters.saci.clips, "the Saci model has a throw clip")
 	check(not ("throw" in characters.saci.looping), "throw plays once")
+	var idle: SaciController.State = SaciController.State.IDLE
+	var walk: SaciController.State = SaciController.State.WALK
+	check_eq(SaciAnimator.choose_clip(idle, 0.0, 0.0, false, false, true), &"throw_aim", "cocked while aiming")
+	check_eq(SaciAnimator.choose_clip(walk, 2.0, 0.0, false, false, true), &"throw_aim_hop", "hops cocked while aiming")
+	check_eq(SaciAnimator.choose_clip(walk, 2.0, 0.0, true, false, true), &"carry_hop", "a carried item keeps both hands")
+	check_eq(SaciAnimator.choose_clip(SaciController.State.JUMP, 0.0, -2.0, false, false, true), &"fall", "airborne wins over the aim")
+	for clip: String in ["throw_aim", "throw_aim_hop"]:
+		check(clip in characters.saci.clips, "the Saci model has %s" % clip)
+		check(clip in characters.saci.looping, "%s loops" % clip)
 
 
 func test_villagers_walk_to_the_stone_and_go_back() -> void:

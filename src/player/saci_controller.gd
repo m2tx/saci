@@ -37,7 +37,7 @@ const WHISTLE_SOUNDS: Array[String] = [
 @export var whistle_cooldown: float = 1.6
 @export var whistle_duration: float = 0.3
 ## Seconds the throw gesture shows (movement is not locked).
-@export var throw_duration: float = 0.4
+@export var throw_duration: float = 0.5
 ## How far ahead (m) a dropped item lands.
 @export var drop_distance: float = 0.5
 ## Movement is locked this long after an interaction.
@@ -128,9 +128,12 @@ func simulate(delta: float, input_dir: Vector2, sneaking: bool, jump_pressed: bo
 	if camera_rig.is_first_person():
 		# The camera is in the head: the body always faces where the player looks.
 		visual.rotation.y = camera_rig.yaw.rotation.y
-	elif direction.length_squared() > 0.0001:
-		var target_yaw: float = atan2(-direction.x, -direction.z)
-		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
+	else:
+		# While aiming a stone the body turns to the target, so the throw goes where it faces.
+		var facing: Vector3 = stone_thrower.get_aim_forward() if stone_thrower.aiming else direction
+		if facing.length_squared() > 0.0001:
+			var target_yaw: float = atan2(-facing.x, -facing.z)
+			visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
 	_update_noise(delta, sneaking)
 	_update_state(sneaking)
 

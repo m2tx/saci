@@ -1,11 +1,13 @@
 ## Plays the Saci model's clips (Stage 15) from the SaciController's state, speed and
 ## carry slot: he hops on his one leg, crouches when sneaking, holds the carried item in
-## both hands, and plays one-shot jump / land / interact / throw clips.
+## both hands, holds the stone cocked behind his head while aiming, and plays one-shot
+## jump / land / interact / throw clips.
 class_name SaciAnimator
 extends Node
 
 const LOOPING: Array[StringName] = [
 	&"idle", &"hop", &"sneak_idle", &"sneak_hop", &"fall", &"carry_idle", &"carry_hop",
+	&"throw_aim", &"throw_aim_hop",
 ]
 ## Below this horizontal speed (m/s) the Saci stands still.
 const MOVING_SPEED: float = 0.1
@@ -40,9 +42,10 @@ func get_current_clip() -> StringName:
 	return animator.current if animator != null else &""
 
 
-## Clip for a controller state; `landing` is true just after touching down.
+## Clip for a controller state; `landing` is true just after touching down; `aiming` while the
+## throw button is held (on the ground and not carrying, the arm stays cocked to throw).
 static func choose_clip(state: SaciController.State, horizontal_speed: float, vertical_speed: float,
-		carrying: bool, landing: bool) -> StringName:
+		carrying: bool, landing: bool, aiming: bool = false) -> StringName:
 	var moving: bool = horizontal_speed > MOVING_SPEED
 	match state:
 		SaciController.State.INTERACT:
@@ -51,6 +54,9 @@ static func choose_clip(state: SaciController.State, horizontal_speed: float, ve
 			return &"throw"
 		SaciController.State.JUMP:
 			return &"jump" if vertical_speed > RISING_SPEED else &"fall"
+	if aiming and not carrying:
+		return &"throw_aim_hop" if moving else &"throw_aim"
+	match state:
 		SaciController.State.SNEAK:
 			if carrying:
 				return &"carry_hop" if moving else &"carry_idle"
@@ -76,7 +82,8 @@ func update(delta: float) -> void:
 	var state: SaciController.State = saci.state
 	var speed: float = Vector2(saci.velocity.x, saci.velocity.z).length()
 	var carrying: bool = saci.carry != null and saci.carry.is_carrying()
-	var clip: StringName = choose_clip(state, speed, saci.velocity.y, carrying, _land_timer > 0.0)
+	var aiming: bool = saci.stone_thrower != null and saci.stone_thrower.aiming
+	var clip: StringName = choose_clip(state, speed, saci.velocity.y, carrying, _land_timer > 0.0, aiming)
 	var entered: bool = state != _last_state
 	_last_state = state
 	match clip:
@@ -86,8 +93,10 @@ func update(delta: float) -> void:
 		&"land":
 			if animator.current != &"land":
 				animator.restart(clip, 0.06)
-		&"hop", &"carry_hop":
+		&"hop", &"carry_hop", &"throw_aim_hop":
 			animator.play(clip, 0.12, clampf(speed / hop_clip_speed, 0.6, 1.8))
+		&"throw_aim":
+			animator.play(clip, 0.12)
 		&"sneak_hop":
 			animator.play(clip, 0.15, clampf(speed / sneak_clip_speed, 0.5, 1.5))
 		&"fall":
