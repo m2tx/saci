@@ -101,7 +101,9 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 4.5. Pedras para Distrair
 
-* **Arremesso:** o Saci tem pedras à vontade (não ocupam a mão do item carregado). Segurando o botão de arremesso aparece uma trajetória pontilhada e um anel no chão mostrando onde a pedra vai cair, na direção da câmera; quanto mais a câmera olha para o horizonte, mais longe (até uns 15 m). Ao soltar, ele arremessa. Entre um arremesso e outro há uns 3 s de espera.
+* **Pedras pelo mundo:** as pedras não são infinitas. Há pedras soltas pela mata (na borda e no caminho da caverna) e do lado de fora das casas. O Saci pega uma com a tecla de interagir (E) e a leva na mão direita, a do arremesso, ocupando a mão como qualquer item: carregando outra coisa ele não pega pedra, e com a pedra na mão não pega outro item. Pedra não é roubo: ninguém sente falta, ninguém a devolve e ela não vai para o esconderijo da caverna. Largar (G) só a deixa no chão.
+* **De novo à mão:** a pedra arremessada fica onde parou e pode ser pega de novo. Um lugar de onde o Saci tirou a pedra ganha outra depois de um dia, se não houver pedra ali perto.
+* **Arremesso:** só com uma pedra na mão. Segurando o botão de arremesso aparece uma trajetória pontilhada e um anel no chão mostrando onde a pedra vai cair, na direção da câmera; quanto mais a câmera olha para o horizonte, mais longe (até uns 15 m). Ao soltar, ele arremessa. Entre um arremesso e outro há uns 3 s de espera.
 * **Onde a pedra cai:** ela estala no chão e faz um barulho que se ouve a uns 14 m dali, não onde o Saci está.
 * **Reação dos moradores:** quem está acordado e ouve vai direto até o local investigar, olha em volta por um tempo (uns 20 min de jogo) e, se não avistar o Saci, volta à rotina. Quem avista o Saci no caminho passa a persegui-lo. Quem dorme leve perto dali pode acordar.
 
