@@ -36,7 +36,7 @@ const CHARACTER_HEIGHTS: Dictionary = {
 ## Vertex budget: imported vertices (after normal and UV splits) of a body mesh and of any
 ## one accessory. Stage 16 kept bodies at 1400; Stage 39 raised the definition (smoother
 ## shapes, blended joints, textured cloth).
-const BODY_VERTEX_BUDGET: int = 4500
+const BODY_VERTEX_BUDGET: int = 5500
 const ACCESSORY_VERTEX_BUDGET: int = 900
 ## Cartoon proportions: the head is at least this share of the body height (~3.5 heads).
 const MIN_HEAD_SHARE: float = 0.25

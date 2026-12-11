@@ -399,28 +399,104 @@ def build_head(b: Body, m: MeshBuilder) -> None:
     r, hz = b.head_r, b.head_center
     ellipsoid(m, (0, 0, hz), tuple(k * r for k in HEAD_SCALE), "skin", segments=SEG_HEAD,
               rings=RINGS_HEAD)
-    # Big caricature eyes, brows, nose, ears and a small mouth.
     for side in ("L", "R"):
         x = SIDES[side]
-        ex, ez = x * 0.36 * r, hz + 0.06 * r
-        fy = b.head_front(ex, ez - hz)
-        m.sphere((ex, fy - 0.03 * r, ez), 0.22 * r, "eye_white", scale=(0.9, 0.55, 1.1), subdivisions=2)
-        m.box((ex, fy + 0.085 * r, ez - 0.01 * r), (0.15 * r, 0.04 * r, 0.2 * r), "eye_dark")
-        by = b.head_front(ex, 0.38 * r)
-        m.box((ex, by + 0.02 * r, hz + 0.38 * r), (0.36 * r, 0.08 * r, 0.08 * r), "hair")
-        ellipsoid(m, (x * 0.98 * r, -0.05 * r, hz), (0.12 * r, 0.18 * r, 0.24 * r), "skin")
+        build_eye(m, x * 0.36 * r, hz + 0.06 * r, b.head_front, hz, r, "skin")
+        # Arched brow, thick in the middle and tapering to the outer end.
+        brow = []
+        for dx, dz in ((0.17, 0.34), (0.36, 0.41), (0.55, 0.36)):
+            brow.append((x * dx * r, b.head_front(x * dx * r, dz * r) + 0.035 * r, hz + dz * r))
+        tube(m, brow, [0.045 * r, 0.06 * r, 0.03 * r], "hair", segments=SEG_TINY, steps=2)
+        build_ear(m, x, (x * 0.98 * r, -0.05 * r, hz), r, "skin", "skin_shade")
+    build_nose(m, b, r, hz)
+    # Small smile: a curved, tapered line with a soft lower lip under it.
+    mouth = []
+    for t in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        dx, dz = 0.17 * r * t, -0.52 * r + 0.035 * r * t * t
+        mouth.append((dx, b.head_front(dx, dz) + 0.012 * r, hz + dz))
+    tube(m, mouth, [0.018 * r, 0.03 * r, 0.035 * r, 0.03 * r, 0.018 * r], "eye_dark",
+         segments=SEG_TINY, steps=1)
+    ellipsoid(m, (0, b.head_front(0.0, -0.62 * r) - 0.01 * r, hz - 0.62 * r),
+              (0.15 * r, 0.06 * r, 0.06 * r), "skin")
+    build_hair(b, m)
+
+
+def build_eye(m: MeshBuilder, ex: float, ez: float, face_y, hz: float, r: float, lid: str,
+              lid_drop: float = 0.0, lid_tilt: float = 0.0) -> None:
+    """Eye white, round iris with pupil, a catchlight and a skin upper lid over the top.
+    `face_y(dx, dz)` is the face surface; `lid_drop` lowers the lid (sleepier, cheekier),
+    `lid_tilt` lowers its outer side (sign = which way)."""
+    fy = face_y(ex, ez - hz)
+    white = (ex, fy - 0.03 * r, ez)
+    m.sphere(white, 0.22 * r, "eye_white", scale=(0.9, 0.55, 1.1), subdivisions=2)
+    front = white[1] + 0.121 * r
+    ellipsoid(m, (ex, front - 0.012 * r, ez - 0.01 * r), (0.11 * r, 0.03 * r, 0.135 * r), "eye_dark",
+              segments=SEG_LIMB, rings=RINGS_SMALL)
+    ellipsoid(m, (ex - 0.04 * r, front + 0.02 * r, ez + 0.05 * r), (0.032 * r,) * 3, "eye_white",
+              segments=SEG_TINY, rings=2)
+    lid_z = ez + (0.08 - lid_drop) * r
+    ellipsoid(m, (ex, white[1] + 0.004 * r, lid_z), (0.215 * r, 0.14 * r, 0.25 * r - (lid_z - ez)),
+              lid, segments=SEG_LIMB, rings=RINGS_SMALL, dome=True)
+    if lid_tilt:
+        # Outer corner pulled down: a little wedge of lid over the outer top of the eye.
+        ellipsoid(m, (ex + lid_tilt * 0.09 * r, white[1] + 0.006 * r, lid_z - 0.02 * r),
+                  (0.12 * r, 0.13 * r, 0.07 * r), lid)
+
+
+def build_ear(m: MeshBuilder, x: float, centre, r: float, mat: str, hollow: str,
+              size=(0.12, 0.18, 0.24)) -> None:
+    """Ear: an outer rim with a darker hollow facing outwards."""
+    cx, cy, cz = centre
+    ellipsoid(m, centre, tuple(k * r for k in size), mat)
+    ellipsoid(m, (cx + x * 0.05 * r, cy + 0.01 * r, cz), (0.08 * r, size[1] * 0.62 * r, size[2] * 0.66 * r),
+              hollow)
+
+
+def build_nose(m: MeshBuilder, b: Body, r: float, hz: float) -> None:
     nose_r, nose_scale = b.nose
     ny = b.head_front(0.0, -0.12 * r)
-    ellipsoid(m, (0, ny + 0.4 * nose_r, hz - 0.12 * r),
-              tuple(nose_r * k for k in nose_scale), "skin")
-    my = b.head_front(0.0, -0.52 * r)
-    m.box((0, my, hz - 0.52 * r), (0.34 * r, 0.05 * r, 0.06 * r), "eye_dark")
-    # Hair: a cap over the top and back; women also wear it down to the nape.
-    ellipsoid(m, (0, -0.2 * r, hz + 0.45 * r), (1.04 * r, 1.0 * r, 0.8 * r), "hair",
-              segments=SEG_HEAD, rings=RINGS_TORSO)
+    centre = (0, ny + 0.4 * nose_r, hz - 0.12 * r)
+    ellipsoid(m, centre, tuple(nose_r * k for k in nose_scale), "skin", segments=SEG_LIMB,
+              rings=RINGS_LIMB)
+    for x in (-1.0, 1.0):
+        wing = (x * 0.62 * nose_r * nose_scale[0], centre[1] - 0.25 * nose_r, centre[2] - 0.35 * nose_r)
+        ellipsoid(m, wing, (0.42 * nose_r, 0.42 * nose_r, 0.38 * nose_r), "skin")
+        ellipsoid(m, (x * 0.3 * nose_r, centre[1] - 0.1 * nose_r, centre[2] - 0.62 * nose_r * nose_scale[2]),
+                  (0.16 * nose_r, 0.14 * nose_r, 0.1 * nose_r), "skin_shade")
+
+
+# Hair locks are small and soft: fewer segments keep the body inside its vertex budget.
+LOCK = {"segments": SEG_TINY, "rings": 3}
+
+
+def build_hair(b: Body, m: MeshBuilder) -> None:
+    """A cap over the top and back, clumped locks round its lower edge and a fringe; men
+    have sideburns, women wear it down to the nape."""
+    r, hz = b.head_r, b.head_center
+    cap_c, cap_r = (0, -0.2 * r, hz + 0.45 * r), (1.04 * r, 1.0 * r, 0.8 * r)
+    ellipsoid(m, cap_c, cap_r, "hair", segments=SEG_HEAD, rings=RINGS_TORSO)
+    # Locks hang from the cap's rim, round the back from ear to ear.
+    count = 9
+    for i in range(count):
+        a = math.radians(205 + 130 * i / (count - 1))  # angle round the head, back = 270°
+        x, y = math.cos(a) * 0.98 * r, -0.2 * r + math.sin(a) * 0.95 * r
+        drop = 0.05 * r * (i % 2)
+        ellipsoid(m, (x, y, hz + 0.05 * r - drop), (0.2 * r, 0.17 * r, 0.3 * r), "hair", **LOCK)
+    # Fringe: soft locks along the front hairline, above the brows.
+    for i, dx in enumerate((-0.45, -0.15, 0.15, 0.45)):
+        dz = 0.72 - 0.04 * (i % 2)
+        y = b.head_front(dx * r, dz * r) - 0.03 * r
+        ellipsoid(m, (dx * r, y, hz + dz * r), (0.2 * r, 0.09 * r, 0.13 * r), "hair", **LOCK)
     if b.female:
         ellipsoid(m, (0, -0.45 * r, hz - 0.3 * r), (1.02 * r, 0.62 * r, 0.95 * r), "hair",
                   segments=SEG_TORSO, rings=RINGS_TORSO)
+        for i in range(7):
+            a = math.radians(215 + 110 * i / 6)
+            x, y = math.cos(a) * 0.9 * r, -0.45 * r + math.sin(a) * 0.55 * r
+            ellipsoid(m, (x, y, hz - (1.1 + 0.08 * (i % 2)) * r), (0.2 * r, 0.16 * r, 0.3 * r), "hair", **LOCK)
+    else:
+        for x in (-1.0, 1.0):
+            ellipsoid(m, (x * 0.92 * r, 0.14 * r, hz + 0.08 * r), (0.09 * r, 0.11 * r, 0.3 * r), "hair", **LOCK)
 
 
 def bind_torso(b: Body, sk: SkinnedBuilder) -> None:
@@ -438,13 +514,25 @@ def build_villager_body(b: Body, sk: SkinnedBuilder) -> None:
     neck_ring = (b.neck_base + 0.02, 0.075, 0.065, 0.0)
     if b.female:
         loft(m, b.lower + [(pt + 0.02, waist[1] + 0.01, waist[2] + 0.01, waist[3])], "pants")
+        # A soft ruffle round the hem.
+        z0, rx, ry, cy = b.lower[0]
+        ruffle(m, z0 - 0.04, z0 + 0.012, rx + 0.012, ry + 0.012, cy, "pants")
         loft(m, b.torso + [neck_ring], "shirt")
     else:
         rings = b.lower + b.torso + [neck_ring]
         loft(m, rings, ["pants" if z1 <= pt + 1e-6 else "shirt"
                         for (z0, *_), (z1, *_) in zip(rings, rings[1:])])
+        # Side pockets: a slanted seam on each hip.
+        for x in (-1.0, 1.0):
+            rx = b.ring_at(pt - 0.03)[0]
+            seam = [(x * f * rx, b.front_y(z, x * f * rx) + 0.003, z)
+                    for f, z in ((0.5, pt - 0.03), (0.7, pt - 0.08), (0.86, pt - 0.12))]
+            strap(m, seam, 0.006, "pants")
     loft(m, [(pt - 0.02, waist[1] + 0.012, waist[2] + 0.012, waist[3]),
              (pt + 0.025, waist[1] + 0.012, waist[2] + 0.012, waist[3])], "accent")
+    if not b.female:
+        m.box((0, waist[3] + waist[2] + 0.02, pt + 0.002), (0.05, 0.014, 0.042), "brass")
+    build_shirt_details(b, m)
     bind_torso(b, sk)
 
     tube(m, [(0, 0, b.neck_base - 0.02), (0, 0.005, b.neck_base + 0.03), (0, 0.01, b.head_base + 0.04)],
@@ -462,6 +550,13 @@ def build_villager_body(b: Body, sk: SkinnedBuilder) -> None:
         m.sphere(shoulder, b.arm_r + 0.014, "shirt", subdivisions=2)
         sk.bind("chest")
         tube(m, [shoulder, elbow, wrist], [b.arm_r, b.arm_r * 0.89, b.arm_r * 0.78], ["shirt", sleeve])
+        # Sleeve cuff: above the elbow on short sleeves, at the wrist on long ones.
+        if b.female:
+            cuff = (Vector(elbow).lerp(Vector(wrist), 0.86), Vector(wrist), b.arm_r * 0.78 + 0.008)
+        else:
+            cuff = (Vector(shoulder).lerp(Vector(elbow), 0.8), Vector(shoulder).lerp(Vector(elbow), 0.97),
+                    b.arm_r * 0.9 + 0.008)
+        m.limb(cuff[0], cuff[1], cuff[2], "shirt", segments=SEG_LIMB)
         sk.bind_chain(*b.arm_chain(side))
         build_hand(b, m, side, "skin")
         sk.bind(f"hand.{side}")
@@ -475,25 +570,75 @@ def build_villager_body(b: Body, sk: SkinnedBuilder) -> None:
             tube(m, [top, knee, ankle], [b.leg_r * 0.86, b.leg_r * 0.84, b.leg_r * 0.72], shin)
         else:
             tube(m, [hip, knee, ankle], [b.leg_r, b.leg_r * 0.87, b.leg_r * 0.72], "pants")
+            # Trouser hem just above the boot.
+            m.limb((ankle[0], 0.0, ankle[2] + 0.03), (ankle[0], 0.0, ankle[2] + 0.06),
+                   b.leg_r * 0.72 + 0.012, "pants", segments=SEG_LIMB)
         sk.bind_chain(*b.leg_chain(side))
-        boot = (0.075, 0.15, 0.065) if not b.female else (0.062, 0.125, 0.056)
-        k = 1.12 if b.stout else 1.0
-        ellipsoid(m, (ankle[0], 0.045, boot[2] - 0.004), (boot[0] * k, boot[1] * k, boot[2]),
-                  "shoes", segments=SEG_LIMB, rings=RINGS_LIMB)
-        m.limb((ankle[0], -0.01, 0.03), (ankle[0], 0.0, ankle[2] + 0.03), b.leg_r * 0.8, "shoes",
-               segments=SEG_LIMB)
+        build_boot(b, m, ankle)
         sk.bind(f"foot.{side}")
 
 
+def ruffle(m: MeshBuilder, z0: float, z1: float, rx: float, ry: float, cy: float, mat: str,
+           waves: int = 14, amp: float = 0.06) -> None:
+    """Closed band whose radius waves round the body: a ruffled hem."""
+    segments = waves * 3
+    verts, faces = [], []
+    for z in (z0, z1):
+        for k in range(segments):
+            a = 2.0 * math.pi * k / segments
+            w = 1.0 + amp * math.sin(waves * a) * (1.0 if z == z0 else 0.4)
+            verts.append((rx * w * math.cos(a), cy + ry * w * math.sin(a), z))
+    for k in range(segments):
+        faces.append((k, (k + 1) % segments, segments + (k + 1) % segments, segments + k))
+    faces.append(tuple(reversed(range(segments))))
+    faces.append(tuple(range(segments, 2 * segments)))
+    m.polyhedron(verts, faces, mat)
+
+
+def build_shirt_details(b: Body, m: MeshBuilder) -> None:
+    """Collar with points at the front and a button placket down the chest."""
+    nb = b.neck_base
+    loft(m, [(nb - 0.005, 0.088, 0.078, 0.0), (nb + 0.04, 0.094, 0.084, 0.004)], "shirt")
+    for x in (-1.0, 1.0):
+        ribbon(m, [(b.front_y(nb + 0.005, x * 0.04) + 0.008, nb + 0.03),
+                   (b.front_y(nb - 0.05, x * 0.045) + 0.01, nb - 0.05)], [0.032, 0.006], 0.008, "shirt",
+               x=x * 0.04)
+    top = nb - 0.09
+    for i in range(3):
+        z = top - i * (top - b.chest_base + 0.02) / 2.0
+        m.cylinder((0, b.front_y(z) - 0.002, z), 0.012, 0.012, "button", segments=SEG_SMALL, axis="y")
+
+
+def build_boot(b: Body, m: MeshBuilder, ankle) -> None:
+    """Rounded boot with a dark sole sticking out a little, laces across the instep."""
+    boot = (0.075, 0.15, 0.065) if not b.female else (0.062, 0.125, 0.056)
+    k = 1.12 if b.stout else 1.0
+    bx, by, bz = boot[0] * k, boot[1] * k, boot[2]
+    cz = bz - 0.004
+    ellipsoid(m, (ankle[0], 0.045, cz), (bx, by, bz), "shoes", segments=SEG_LIMB, rings=RINGS_LIMB)
+    m.limb((ankle[0], -0.01, 0.03), (ankle[0], 0.0, ankle[2] + 0.03), b.leg_r * 0.8, "shoes",
+           segments=SEG_LIMB)
+    ellipsoid(m, (ankle[0], 0.045, 0.01), (bx * 1.06, by * 1.04, 0.017), "sole", segments=SEG_LIMB,
+              rings=RINGS_SMALL)
+    for y in (0.05, 0.08, 0.11):
+        top = cz + bz * math.sqrt(max(0.0, 1.0 - ((y * k - 0.045) / by) ** 2)) + 0.002
+        strap(m, [(ankle[0] - 0.022, y * k, top - 0.006), (ankle[0], y * k + 0.006, top),
+                  (ankle[0] + 0.022, y * k, top - 0.006)], 0.004, "sole")
+
+
 def build_hand(b: Body, m: MeshBuilder, side: str, mat: str, grow: float = 1.0) -> None:
-    """Mitten hand with a thumb pointing forward."""
+    """Mitten hand: knuckle bulge across the back, a two-part thumb pointing forward."""
     x = SIDES[side]
     hr = b.hand_r * grow
     cx, cy, cz = b.hand_center(side)
     ellipsoid(m, (cx, cy, cz), (0.72 * hr, 0.92 * hr, 1.0 * hr), mat, segments=SEG_LIMB,
               rings=RINGS_LIMB)
-    ellipsoid(m, (cx - x * 0.35 * hr, cy + 0.72 * hr, cz + 0.25 * hr), (0.3 * hr, 0.38 * hr, 0.42 * hr),
-              mat)
+    ellipsoid(m, (cx + x * 0.2 * hr, cy, cz - 0.12 * hr), (0.58 * hr, 0.86 * hr, 0.34 * hr), mat,
+              segments=SEG_LIMB, rings=RINGS_SMALL)
+    base = (cx - x * 0.35 * hr, cy + 0.62 * hr, cz + 0.28 * hr)
+    tip = (cx - x * 0.4 * hr, cy + 0.92 * hr, cz + 0.02 * hr)
+    ellipsoid(m, base, (0.3 * hr, 0.34 * hr, 0.36 * hr), mat)
+    ellipsoid(m, tip, (0.24 * hr, 0.26 * hr, 0.28 * hr), mat)
 
 
 # --- accessories --------------------------------------------------------------------------
@@ -509,6 +654,12 @@ def acc_straw_hat(b: Body, sk: SkinnedBuilder) -> None:
                radius_top=0.92 * r)
     m.cylinder((0, -0.12 * r, hz + 0.62 * r), 1.14 * r, 0.17 * r, "leather", segments=SEG_TORSO,
                radius_top=1.1 * r)
+    # Band knot with two short tails on the left side.
+    knot = (-1.13 * r, -0.12 * r, hz + 0.7 * r)
+    ellipsoid(m, knot, (0.06 * r, 0.12 * r, 0.1 * r), "leather")
+    for dy in (-0.1, 0.1):
+        m.limb(knot, (knot[0] - 0.02 * r, knot[1] + dy * r, knot[2] - 0.22 * r), 0.05 * r, "leather",
+               radius_end=0.03 * r, segments=SEG_TINY)
     sk.bind("head")
 
 
@@ -606,6 +757,8 @@ def acc_goggles(b: Body, sk: SkinnedBuilder) -> None:
         m.cylinder((x * 0.4 * r, y, hz + 0.6 * r), 0.26 * r, 0.26 * r, "brass", segments=SEG_LIMB, axis="y")
         m.cylinder((x * 0.4 * r, y + 0.1 * r, hz + 0.6 * r), 0.19 * r, 0.18 * r, "eye_dark",
                    segments=SEG_LIMB, axis="y")
+        m.sphere((x * 0.4 * r - 0.07 * r, y + 0.28 * r, hz + 0.67 * r), 0.045 * r, "eye_white",
+                 subdivisions=1)
     sk.bind("head")
 
 
@@ -668,7 +821,7 @@ def acc_beads(b: Body, sk: SkinnedBuilder) -> None:
         z = nb + 0.005 - 0.16 * (1.0 - t * t)
         y = b.front_y(z, x) + 0.016
         mat = "beads_red" if i % 2 == 0 else "cloth_white"
-        sk.mesh.box((x, y, z), (0.03, 0.03, 0.03), mat)
+        sk.mesh.sphere((x, y, z), 0.016, mat, subdivisions=1)
     bind_torso(b, sk)
 
 
@@ -696,7 +849,7 @@ def acc_vest(b: Body, sk: SkinnedBuilder) -> None:
     loft(sk.mesh, [ring for ring in grow if b.chest_base - 1e-6 <= ring[0] < top]
          + [(top, rx + 0.018, ry + 0.018, cy)], "accent", cap_top=False, cap_bottom=False)
     for z in (b.pelvis_top + 0.05, b.chest_base + 0.0, b.chest_base + 0.09):
-        sk.mesh.box((0, b.front_y(z) + 0.022, z), (0.022, 0.012, 0.022), "brass")
+        sk.mesh.cylinder((0, b.front_y(z) + 0.016, z), 0.012, 0.01, "brass", segments=SEG_SMALL, axis="y")
     bind_torso(b, sk)
 
 
@@ -822,6 +975,17 @@ def _apron(b: Body, sk: SkinnedBuilder, mat: str, bottom: float, bib_top: float,
     loft(sk.mesh, [(pt + 0.0, rx + 0.016, ry + 0.016, cy), (pt + 0.035, rx + 0.016, ry + 0.016, cy)],
          mat, cap_top=False, cap_bottom=False)
     panel(pt + 0.03, bottom, 0.12 + w, wide + w, 3)
+    # Patch pocket on the skirt of the apron.
+    zp = pt - 0.07
+    ribbon(sk.mesh, [(b.front_y(z) + lift + 0.01, z) for z in (zp, zp - 0.04, zp - 0.08)],
+           0.05 + w * 0.3, 0.008, mat)
+    # Ties: a bow at the small of the back, two tails hanging.
+    by = b.back_y(pt + 0.015) - 0.02
+    ellipsoid(sk.mesh, (0, by, pt + 0.015), (0.02, 0.018, 0.02), mat)
+    for x in (-1.0, 1.0):
+        ellipsoid(sk.mesh, (x * 0.035, by - 0.004, pt + 0.02), (0.03, 0.012, 0.02), mat)
+        strap(sk.mesh, [(x * 0.01, by, pt + 0.005), (x * 0.025, by - 0.006, pt - 0.08),
+                        (x * 0.035, by - 0.004, pt - 0.15)], 0.007, mat)
     bind_torso(b, sk)
 
 

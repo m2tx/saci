@@ -97,6 +97,7 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "shoes": (0.92, 0.92, 0.92),
     "accent": (0.92, 0.92, 0.92),
     "accent_knit": (0.92, 0.92, 0.92),  # Stage 39: knitted accent (wool cap), tinted as `accent`
+    "skin_shade": (0.92, 0.92, 0.92),  # Stage 40: ear hollows, nostrils; tinted darker than skin
     "eye_dark": (0.02, 0.015, 0.01),
     "apron_white": (0.82, 0.80, 0.74),
     "leather": (0.24, 0.13, 0.06),
@@ -110,6 +111,9 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "cloth_white": (0.86, 0.85, 0.81),
     "brass": (0.60, 0.42, 0.12),
     "beads_red": (0.62, 0.04, 0.03),
+    # Stage 40 clothing details.
+    "button": (0.30, 0.20, 0.11),
+    "sole": (0.07, 0.05, 0.04),
     # Stage 18 village props.
     "sack": (0.42, 0.33, 0.20),
     "water": (0.10, 0.22, 0.28),
@@ -151,7 +155,8 @@ MATERIAL_PATTERN: dict[str, str] = {
 # share `leather` keep their textures. Character patterns average a brightness of 1, so the
 # Godot tint (albedo_color × texture) keeps its colour.
 CHARACTER_PATTERN: dict[str, str] = {
-    "skin": "skin", "saci_skin": "skin",
+    # Skin stays plain (one texel): its faint mottling did not pay for the UV-seam vertex
+    # splits over the head, hands and limbs (Stage 40).
     "hair": "hair_strands",
     "shirt": "cloth", "pants": "cloth", "accent": "cloth", "cloth_white": "cloth",
     "apron_white": "cloth", "saci_shorts": "cloth",
