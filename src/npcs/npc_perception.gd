@@ -42,7 +42,7 @@ var seeing_player: bool = false
 var last_seen_position: Vector3 = Vector3.ZERO
 var _seen_time: float = 0.0
 var _item_scan: float = 0.0
-## Which dropped items this NPC notices (the brain sets it: guards all, others their own).
+## Which dropped items this NPC notices (the brain sets it: any not already claimed).
 var item_filter: Callable = func(_item: StealableItem) -> bool: return false
 
 

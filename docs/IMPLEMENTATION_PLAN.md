@@ -1345,3 +1345,20 @@ Notes:
   so they read over the dimmed game.
 - Windowed check: pause over the game, back to the menu, Novo Jogo starts a fresh unpaused run.
 - Tests: `tests/test_pause_menu.gd`; `pause` added to `test_input.gd` GAMEPLAY_ACTIONS.
+
+## Stage 35 — Everyone returns hidden items
+GDD: §4.3
+- [x] Any NPC (villager or guard) who sees a dropped item carries it to its owner.
+- [x] An owner who finds its own item carries it back to its place instead of it reappearing there.
+- [x] GDD and tests.
+Notes:
+- `NPCBrain.cares_about()` now accepts any dropped item not claimed by another NPC (was: guards all,
+  villagers their own); `is_free_for` still keeps it to one fetcher. Feed lines unchanged
+  (`MSG_ITEM_RETURNED` already names whoever returned it).
+- Owner path: on pickup, `_carry_to_place()` looks up the item's anchor
+  (`ItemSpawner.anchor_marker_of` → `MarkerLookup.find(spawner, …)`, searched from the spawner's
+  scene root), sets `_return_place` and walks there; the next `arrived` calls `_hand_over()`. No
+  anchor marker found → handed over at once (old behaviour). Chase still drops it
+  (`_drop_carried`), and `return_timeout_minutes` still counts a stuck walk as delivered.
+- Tests (`test_hidden_items.gd`): Joaquim now cares; `test_owner_carries_its_item_back_to_its_place`
+  (`_spawner(anchor_marker)` adds the marker), `test_villager_carries_the_item_to_its_owner`.

@@ -86,7 +86,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
   O dono percebe o sumiço quando chega a um ponto da rotina no mesmo prédio do item. A relevância alimenta a escalada de segurança, e Bia espalha o boato.
 * **Esconder em qualquer lugar:** o item carregado não precisa ir para a caverna: o Saci pode largá-lo onde estiver (atrás de uma casa, no mato, embaixo de uma árvore). Para o vilarejo ele continua sumido, e o Saci pode pegá-lo de novo depois sem contar como um novo roubo.
-* **Devolução:** um guarda (Vigia Tiago ou Guarda da Capital) que avista um item largado (a uns 6 m de dia, 3 m à noite) vai buscá-lo e o leva na mão até o dono, onde quer que ele esteja; entregue, o item volta ao seu lugar. O próprio dono que avista o seu item também o pega de volta. Se o guarda avistar o Saci no caminho, larga o item ali para persegui-lo. Os donos levam na mão as ferramentas que estão usando (ex.: o machado do lenhador).
+* **Devolução:** qualquer personagem (morador ou guarda) que avista um item largado (a uns 6 m de dia, 3 m à noite) vai buscá-lo e o leva na mão até o dono, onde quer que ele esteja; entregue, o item volta ao seu lugar. O próprio dono que avista o seu item o pega e o leva de volta ao seu lugar. Se quem carrega o item avistar o Saci no caminho, larga o item ali para persegui-lo. Os donos levam na mão as ferramentas que estão usando (ex.: o machado do lenhador).
 * **Marca sutil:** um pequeno brilho em forma de estrela pisca por um instante a cada poucos segundos sobre o item, e só aparece quando o Saci está a uns 7 m dele.
 
 ### 4.4. Fuga pela Mata

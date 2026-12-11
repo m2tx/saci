@@ -5,7 +5,7 @@
 ## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
 ## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
 ## (walks to the noise), CHASE (saw the Saci), RETURN_ITEM (takes an item the Saci hid back
-## to its owner: guards for anyone's, villagers their own). When an interruption ends, the current
+## to its owner, or, for its own owner, back to its place). When an interruption ends, the current
 ## block is planned again. At night villagers will not follow the Saci or a noise into the
 ## forest beyond their profile's `night_forest_reach`: they stop at its edge and look.
 class_name NPCBrain
@@ -112,6 +112,8 @@ var _held_item: StringName = &""
 var _return_target: StealableItem
 var _carried_item: ItemData
 var _return_owner: Npc
+## The owner is walking its own item back to its place (the item's anchor marker).
+var _return_place: bool = false
 var _return_retarget: float = 0.0
 var _return_minutes: float = 0.0
 ## SEARCH_ITEM for an item nobody can replace: walking the village (no smithy).
@@ -561,11 +563,9 @@ func _alert_at(origin: Vector3) -> void:
 # --- hidden items (GDD §4.3) ----------------------------------------------------------
 
 
-## Dropped items this NPC takes back: guards any, villagers only their own.
+## Dropped items this NPC takes back: anyone's, unless another NPC is already fetching it.
 func cares_about(stealable: StealableItem) -> bool:
-	if stealable == null or stealable.item == null or not stealable.is_free_for(npc):
-		return false
-	return is_guard() or stealable.item.owner_npc_id == npc.npc_id
+	return stealable != null and stealable.item != null and stealable.is_free_for(npc)
 
 
 func is_returning_item() -> bool:
@@ -595,6 +595,7 @@ func fetch_item(stealable: StealableItem) -> void:
 	_return_target = stealable
 	_carried_item = null
 	_return_owner = null
+	_return_place = false
 	_return_minutes = 0.0
 	_set_state(State.RETURN_ITEM)
 	_arrived = false
@@ -603,7 +604,9 @@ func fetch_item(stealable: StealableItem) -> void:
 
 func _on_return_arrived() -> void:
 	if _carried_item != null:
-		return  # _update_return hands it over when the owner is close
+		if _return_place:
+			_hand_over()  # the owner put it back at its place
+		return  # otherwise _update_return hands it over when the owner is close
 	if not is_instance_valid(_return_target) or _return_target.is_queued_for_deletion():
 		# The Saci took it again first.
 		_return_target = null
@@ -615,7 +618,8 @@ func _on_return_arrived() -> void:
 	npc.appearance.hold_item(_carried_item)
 	_return_owner = find_npc(_carried_item.owner_npc_id)
 	if _return_owner == null or _return_owner == npc:
-		_hand_over()
+		_return_owner = null
+		_carry_to_place()
 		return
 	_return_retarget = 0.0
 	_update_return(0.0)
@@ -633,12 +637,28 @@ func _update_return(delta: float) -> void:
 		npc.navigate_to(_return_owner.global_position)
 
 
+## The owner found its own item: walks it to its anchor marker (handed over at once if the
+## item has no known place).
+func _carry_to_place() -> void:
+	var spawner: ItemSpawner = _item_spawner()
+	var place: Node3D = null
+	if spawner != null:
+		place = MarkerLookup.find(spawner, spawner.anchor_marker_of(_carried_item.id))
+	if place == null:
+		_hand_over()
+		return
+	_return_place = true
+	_arrived = false
+	npc.navigate_to(place.global_position)
+
+
 ## Gives the carried item back: it is no longer missing and reappears at its place.
 func _hand_over() -> void:
 	var item: ItemData = _carried_item
 	var owner_id: StringName = item.owner_npc_id
 	_carried_item = null
 	_return_owner = null
+	_return_place = false
 	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
 	WorldState.return_item(item.id, npc.npc_id, owner_id)
 	resume_routine()
@@ -658,6 +678,7 @@ func _drop_carried() -> void:
 	var item: ItemData = _carried_item
 	_carried_item = null
 	_return_owner = null
+	_return_place = false
 	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
 	var spawner: ItemSpawner = _item_spawner()
 	if spawner != null:
