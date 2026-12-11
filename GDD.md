@@ -30,7 +30,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 * **Mapa Único:** Transição contínua entre a caverna, a mata fechada, a borda da floresta e as ruas/casas/lojas do vilarejo, sem telas de carregamento.
 * **Paisagem & Limites do Mapa:** O vilarejo fica numa clareira cercada de floresta por todos os lados, com um lago a sudoeste (não dá para entrar na água). Quanto mais perto do fim do mapa, mais fechada a mata, até virar uma barreira intransponível; ao longe, montanhas cobertas de floresta fecham o horizonte. Ninguém alcança a borda do mapa.
 * **Sistema de Câmera & Visibilidade Interna:**
-  * **3ª Pessoa (Padrão):**
+  * **3ª Pessoa (Padrão):** câmera próxima, logo atrás do Saci (cerca de 2,5 m), olhando levemente de cima (inclinação ajustável entre 10° e 60° para baixo).
     * *Exterior:* Telhados das construções e o topo da caverna são exibidos normalmente.
     * *Interior (Casas e Lojas):* Ao entrar, o telhado é ocultado e exibem-se **apenas as paredes Norte e Sul** (mantendo leitura espacial clara sem bloquear a visão).
     * *Interior (Caverna):* Ao entrar, o topo da caverna é removido para revelar o interior e os itens armazenados.
@@ -129,6 +129,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 * **Estrutura:** Uma montanha rochosa bem maior que a caverna, sem aparência de construção; a entrada estreita fica num paredão em recuo, ligada à mata. A câmara do Saci fica dentro da montanha: ao entrar em 3ª pessoa a montanha inteira (o "topo") é removida da visão, mantendo a sombra; paredes/rochas internas irregulares.
 * **Conteúdo:** Área central/cantos para **depositar os itens levados** (1 por vez), espaço de repouso/fumaça do Saci, pontos de observação de saída.
+* **Fogueira:** no centro da câmara, cercada de pedras. Começa acesa; o Saci a apaga ou acende de novo com a tecla de interagir (E). É só ambientação (luz quente que tremula, chamas e estalos): ninguém a vê nem a ouve de fora, a chuva não a alcança e o vigia nunca vem acendê-la. Fica do jeito que o Saci deixou.
 
 ### 6.2. Estoque de Lenha (Telheiro do Lenhador)
 
@@ -278,7 +279,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
   * Referência única `held_item: ItemData = null` anexada a um `Marker3D` no modelo do Saci.
   * Bloqueia coleta de novos itens enquanto `held_item != null`. Ao entrar na `CaveDropZone`, deposita o item e registra em `WorldState.stolen_items`.
 * **Alternância de Câmera (`CameraRig`):**
-  * Transição suave (`Tween` de 0.25s) entre `ThirdPersonCamera` (isométrica/orbital elevada com `SpringArm3D`) e `FirstPersonCamera` (na altura dos olhos do Saci, permitindo olhar através de `WindowArea` sem entrar na construção).
+  * Transição suave (`Tween` de 0.25s) entre `ThirdPersonCamera` (orbital próxima com `SpringArm3D`: 2,5 m, -30°, faixa de -60° a -10°) e `FirstPersonCamera` (na altura dos olhos do Saci, permitindo olhar através de `WindowArea` sem entrar na construção).
 
 #### C. Sistema de Som, Portas & Profundidade do Sono
 
