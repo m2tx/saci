@@ -10,3 +10,6 @@ display_name_key = "ITEM_FRUIT_CRATE"
 relevance = 2
 owner_npc_id = &"joaquim"
 model = ExtResource("1_2d132")
+hold = 0
+grip_point = Vector3(0, 0, 0)
+grip_rotation_degrees = Vector3(0, 0, 0)

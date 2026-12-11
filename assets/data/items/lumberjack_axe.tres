@@ -10,3 +10,6 @@ display_name_key = "ITEM_LUMBERJACK_AXE"
 relevance = 7
 owner_npc_id = &"bento"
 model = ExtResource("1_unma6")
+hold = 1
+grip_point = Vector3(0, 0.5, 0)
+grip_rotation_degrees = Vector3(0, 90, 110)

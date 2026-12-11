@@ -5,6 +5,7 @@ const SACI_SCENE: String = "res://src/player/saci.tscn"
 const GAME_SCENE: String = "res://scenes/game.tscn"
 const AXE: String = "res://assets/data/items/lumberjack_axe.tres"
 const BREAD: String = "res://assets/data/items/bread.tres"
+const CRATE: String = "res://assets/data/items/fruit_crate.tres"
 const ONLY_SHADOWS: int = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 const SHADOWS_ON: int = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -188,14 +189,14 @@ func test_saci_animator_picks_clips() -> void:
 	saci.velocity = Vector3(saci.sneak_speed, 0.0, 0.0)
 	animator.update(0.016)
 	check_eq(animator.get_current_clip(), &"sneak_hop", "the model sneaks")
-	saci.carry.pick_up(load(BREAD))
+	saci.carry.pick_up(load(CRATE))
 	saci.state = SaciController.State.IDLE
 	saci.velocity = Vector3.ZERO
 	animator.update(0.016)
 	check_eq(animator.get_current_clip(), &"carry_idle", "the model holds the item")
 	var anchor: Node3D = saci.carry.anchor
 	check(anchor.get_parent() is BoneAttachment3D, "carry anchor rides the chest bone")
-	check_eq(saci.carry.held_visual.get_parent(), anchor, "the bread is in the Saci's hands")
+	check_eq(saci.carry.held_visual.get_parent(), anchor, "the crate is in the Saci's hands")
 	var local: Vector3 = saci.global_transform.affine_inverse() * anchor.global_position
 	# Stage 16 Saci: short torso, the hands meet about 0.6 m up in the carry pose.
 	check(local.y > 0.45 and local.y < 0.85 and local.z < -0.15, "item held in front of the chest (%s)" % local)

@@ -11,3 +11,6 @@ relevance = 3
 owner_npc_id = &"joselino"
 model = ExtResource("1_model")
 replaceable = false
+hold = 1
+grip_point = Vector3(-0.87, 0, 0)
+grip_rotation_degrees = Vector3(-30, 0, -90)

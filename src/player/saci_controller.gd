@@ -246,7 +246,7 @@ func _create_whistle_voice() -> void:
 
 
 ## In first person the camera is inside the head: keep only the body's shadow and hide the
-## pipe smoke. The carried item (under the carry anchor) stays visible in the hands.
+## pipe smoke. The carried item (under a carry anchor) stays visible in the hands.
 func _on_camera_mode_changed(first_person: bool) -> void:
 	pipe_smoke.visible = not first_person
 	for mesh: MeshInstance3D in get_body_meshes():
@@ -257,9 +257,13 @@ func _on_camera_mode_changed(first_person: bool) -> void:
 ## The Saci's own meshes (the model under Visual), without the carried item.
 func get_body_meshes() -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
-	var anchor: Node = carry.anchor if carry != null else null
+	var anchors: Array[Node] = []
+	if carry != null:
+		for anchor: Node in [carry.anchor, carry.hand_anchor]:
+			if anchor != null:
+				anchors.append(anchor)
 	for node: Node in visual.find_children("*", "MeshInstance3D", true, false):
-		if anchor == null or not anchor.is_ancestor_of(node):
+		if not anchors.any(func(anchor: Node) -> bool: return anchor.is_ancestor_of(node)):
 			result.append(node as MeshInstance3D)
 	return result
 

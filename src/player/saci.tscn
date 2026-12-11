@@ -66,6 +66,11 @@ bone_name = "chest"
 [node name="CarryAnchor" type="Marker3D" parent="Visual/Model/Armature/Skeleton3D/CarryBone"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, -0.27)
 
+[node name="HandBone" type="BoneAttachment3D" parent="Visual/Model/Armature/Skeleton3D"]
+bone_name = "hand.R"
+
+[node name="HandAnchor" type="Marker3D" parent="Visual/Model/Armature/Skeleton3D/HandBone"]
+
 [node name="HeadBone" type="BoneAttachment3D" parent="Visual/Model/Armature/Skeleton3D"]
 bone_name = "head"
 
@@ -76,9 +81,10 @@ lifetime = 1.6
 process_material = SubResource("ParticleProcessMaterial_smoke")
 draw_pass_1 = SubResource("SphereMesh_smoke")
 
-[node name="CarryComponent" type="Node" parent="." node_paths=PackedStringArray("anchor")]
+[node name="CarryComponent" type="Node" parent="." node_paths=PackedStringArray("anchor", "hand_anchor")]
 script = ExtResource("2_carry")
 anchor = NodePath("../Visual/Model/Armature/Skeleton3D/CarryBone/CarryAnchor")
+hand_anchor = NodePath("../Visual/Model/Armature/Skeleton3D/HandBone/HandAnchor")
 
 [node name="Animator" type="Node" parent="."]
 script = ExtResource("5_animator")

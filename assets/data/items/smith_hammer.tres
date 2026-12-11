@@ -10,3 +10,6 @@ display_name_key = "ITEM_SMITH_HAMMER"
 relevance = 6
 owner_npc_id = &"otto"
 model = ExtResource("1_model")
+hold = 1
+grip_point = Vector3(-0.15, 0.03, 0)
+grip_rotation_degrees = Vector3(-65, 180, 90)

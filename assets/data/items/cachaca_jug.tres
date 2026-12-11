@@ -10,3 +10,6 @@ display_name_key = "ITEM_CACHACA_JUG"
 relevance = 3
 owner_npc_id = &"ze"
 model = ExtResource("1_model")
+hold = 1
+grip_point = Vector3(0.125, 0.23, 0)
+grip_rotation_degrees = Vector3(0, -90, 180)

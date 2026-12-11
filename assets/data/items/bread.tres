@@ -9,3 +9,6 @@ id = &"bread"
 display_name_key = "ITEM_BREAD"
 owner_npc_id = &"clara"
 model = ExtResource("1_x7411")
+hold = 2
+grip_point = Vector3(0, 0.07, 0)
+grip_rotation_degrees = Vector3(0, 90, 180)

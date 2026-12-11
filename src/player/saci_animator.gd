@@ -1,6 +1,6 @@
 ## Plays the Saci model's clips (Stage 15) from the SaciController's state, speed and
-## carry slot: he hops on his one leg, crouches when sneaking, holds the carried item in
-## both hands, holds the stone cocked behind his head while aiming, and plays one-shot
+## carry slot: he hops on his one leg, crouches when sneaking, hugs a two-handed item (crate,
+## scale) with both arms (one-hand items just swing in his right hand), holds the stone cocked behind his head while aiming, and plays one-shot
 ## jump / land / interact / throw clips.
 class_name SaciAnimator
 extends Node
@@ -42,8 +42,9 @@ func get_current_clip() -> StringName:
 	return animator.current if animator != null else &""
 
 
-## Clip for a controller state; `landing` is true just after touching down; `aiming` while the
-## throw button is held (on the ground and not carrying, the arm stays cocked to throw).
+## Clip for a controller state; `carrying` means a two-handed item (one-hand items use the
+## free clips); `landing` is true just after touching down; `aiming` while the throw button is
+## held (on the ground and not carrying, the arm stays cocked to throw).
 static func choose_clip(state: SaciController.State, horizontal_speed: float, vertical_speed: float,
 		carrying: bool, landing: bool, aiming: bool = false) -> StringName:
 	var moving: bool = horizontal_speed > MOVING_SPEED
@@ -81,7 +82,7 @@ func update(delta: float) -> void:
 
 	var state: SaciController.State = saci.state
 	var speed: float = Vector2(saci.velocity.x, saci.velocity.z).length()
-	var carrying: bool = saci.carry != null and saci.carry.is_carrying()
+	var carrying: bool = saci.carry != null and saci.carry.holds_with_both_hands()
 	var aiming: bool = saci.stone_thrower != null and saci.stone_thrower.aiming
 	var clip: StringName = choose_clip(state, speed, saci.velocity.y, carrying, _land_timer > 0.0, aiming)
 	var entered: bool = state != _last_state
