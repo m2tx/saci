@@ -46,7 +46,8 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 ### 4.1. Sistema de Som, Portas e Profundidade do Sono
 
-* **Barulho de Abertura:** Forçar ou abrir uma porta emite som em um raio definido.
+* **Barulho de Abertura:** Forçar ou abrir uma porta emite som em um raio definido. Dentro das casas, só os moradores daquela casa ouvem a porta (as paredes abafam o som para os vizinhos); quem está na rua ouve normalmente.
+* **Morador acordado pela porta:** quem acorda com a porta da própria casa se levanta, vai até a porta, olha em volta por alguns minutos e volta para a cama (o descanso perdido não volta). Se avistar o Saci, persegue-o.
 * **Raio Auditivo de Vigilância:** Se a porta estiver próxima a um posto de vigia (ex.: guarita), o guarda ouve até certa distância e entra em **Modo de Alerta**.
 * **Profundidade do Sono:**
   * A profundidade do sono de cada NPC depende da **sua rotina** e de **há quanto tempo começou a dormir**.
@@ -68,6 +69,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 * Itens possuem **níveis distintos de relevância** para o vilarejo (ex.: frutas/objetos pessoais vs. ferramentas essenciais/itens comunitários).
 * O sumiço de itens relevantes pode acionar o envio de **Guardas da Capital**, reforçando a vigilância e aumentando a dificuldade no vilarejo por um período temporário.
+* **Alerta máximo (Guardas da Capital presentes):** um dos guardas vai à mata durante o dia (7h–18h) vasculhar à procura de itens escondidos, andando de um ponto a outro e parando para olhar; o que ele avista é devolvido ao dono. Ele não chega perto da caverna, e o que está guardado lá continua seguro. À noite ele volta para a vila. O outro guarda e o Vigia Tiago (nas rondas dele) mudam a rota e passam a rondar ao redor das casas, por trás e pelos lados.
 * **Itens roubáveis (um por morador):**
 
   | Item | Dono | Onde fica | Relevância | Efeito do sumiço |
@@ -282,7 +284,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
 
 * **Portas (`InteractiveDoor`):**
   * Estados: `CLOSED`, `OPEN`, `LOCKED`.
-  * Ao abrir, chama `EventBus.noise_emitted.emit(global_position, door_noise_radius, noise_intensity, &"door_open")`.
+  * Ao abrir, chama `EventBus.building_noise_emitted.emit(global_position, door_noise_radius, noise_intensity, &"door_open", building_id)`: dentro de prédios, só quem está no mesmo prédio ouve.
   * Abrir em modo `SNEAK` reduz `door_noise_radius` em 40% e aumenta o tempo de interação.
 * **Propagação Sonora (`SoundSystem`):**
   * Calcula distância euclidiana entre `origin` e todos os nós no grupo `"sound_listeners"`.
