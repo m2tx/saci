@@ -5,7 +5,7 @@
 ## SEARCH_ITEM on arrival. Blocks are resolved by RoutineDecision (conditions, missing
 ## items, bad nights). Interruptions: ALERT (woken up, or heard something), INVESTIGATE
 ## (walks to the noise), CHASE (saw the Saci), RETURN_ITEM (takes an item the Saci hid back
-## to its owner, or, for its own owner, back to its place). When an interruption ends, the current
+## to its owner, who then carries it to its place). When an interruption ends, the current
 ## block is planned again. At night villagers will not follow the Saci or a noise into the
 ## forest beyond their profile's `night_forest_reach`: they stop at its edge and look.
 class_name NPCBrain
@@ -114,6 +114,8 @@ var _carried_item: ItemData
 var _return_owner: Npc
 ## The owner is walking its own item back to its place (the item's anchor marker).
 var _return_place: bool = false
+## Who found the item being returned (credited in item_returned).
+var _returned_by: StringName = &""
 var _return_retarget: float = 0.0
 var _return_minutes: float = 0.0
 ## SEARCH_ITEM for an item nobody can replace: walking the village (no smithy).
@@ -596,10 +598,33 @@ func fetch_item(stealable: StealableItem) -> void:
 	_carried_item = null
 	_return_owner = null
 	_return_place = false
+	_returned_by = npc.npc_id
 	_return_minutes = 0.0
 	_set_state(State.RETURN_ITEM)
 	_arrived = false
 	npc.navigate_to(stealable.global_position)
+
+
+## Another NPC hands this owner its item (found by `by_npc_id`): it takes it in hand and
+## carries it to its place. False when it can't (asleep, chasing, already carrying one).
+func receive_item(item: ItemData, by_npc_id: StringName) -> bool:
+	if npc.sleep.asleep or state in [State.CHASE, State.SLEEP, State.RETURN_ITEM]:
+		return false
+	_leave_bed()
+	_finish_block()
+	_has_investigate_point = false
+	_searching_for_player = false
+	_return_target = null
+	_carried_item = item
+	_return_owner = null
+	_return_place = false
+	_returned_by = by_npc_id
+	_return_minutes = 0.0
+	_set_state(State.RETURN_ITEM)
+	npc.stop()
+	npc.appearance.hold_item(item)
+	_carry_to_place()
+	return true
 
 
 func _on_return_arrived() -> void:
@@ -629,7 +654,7 @@ func _update_return(delta: float) -> void:
 	if _carried_item == null or not is_instance_valid(_return_owner):
 		return
 	if _flat_distance(npc.global_position, _return_owner.global_position) <= hand_over_distance:
-		_hand_over()
+		_give_to_owner()
 		return
 	_return_retarget -= delta
 	if _return_retarget <= 0.0:
@@ -652,6 +677,20 @@ func _carry_to_place() -> void:
 	npc.navigate_to(place.global_position)
 
 
+## Next to the owner: puts the item in its hands, or returns it at once when the owner
+## can't take it now.
+func _give_to_owner() -> void:
+	var owner_npc: Npc = _return_owner
+	var item: ItemData = _carried_item
+	_carried_item = null
+	_return_owner = null
+	_return_place = false
+	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
+	if not owner_npc.brain.receive_item(item, _returned_by):
+		WorldState.return_item(item.id, _returned_by, item.owner_npc_id)
+	resume_routine()
+
+
 ## Gives the carried item back: it is no longer missing and reappears at its place.
 func _hand_over() -> void:
 	var item: ItemData = _carried_item
@@ -660,7 +699,7 @@ func _hand_over() -> void:
 	_return_owner = null
 	_return_place = false
 	npc.appearance.release_hand(NpcAppearance.RIGHT_HAND)
-	WorldState.return_item(item.id, npc.npc_id, owner_id)
+	WorldState.return_item(item.id, _returned_by if not _returned_by.is_empty() else npc.npc_id, owner_id)
 	resume_routine()
 
 

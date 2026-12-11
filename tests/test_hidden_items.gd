@@ -1,5 +1,5 @@
 ## Stage 31 / 35: the Saci hides items anywhere; anyone who sees one carries it back to its
-## owner, and an owner who sees its own item carries it back to its place.
+## owner, and the owner (given it or finding it) carries it back to its place.
 extends "res://tests/test_case.gd"
 
 const SACI_SCENE: String = "res://src/player/saci.tscn"
@@ -122,7 +122,7 @@ func test_guard_carries_the_item_to_its_owner() -> void:
 	TimeManager.reset()
 	TimeManager.paused = true
 	TimeManager.skip_to_hour(10.0)
-	var spawner: ItemSpawner = _spawner()
+	var spawner: ItemSpawner = _spawner(&"farm_spot_eggs_test")
 	var tiago: Npc = _npc("tiago", Vector3(20, 0, 0))
 	var tadeu: Npc = _npc("tadeu", Vector3(0, 0, 20))
 	var hidden: StealableItem = _hide_eggs(spawner, Vector3(22, 0, 0))
@@ -143,11 +143,19 @@ func test_guard_carries_the_item_to_its_owner() -> void:
 	check(returns.is_empty(), "Tadeu is still far away")
 	tiago.global_position = tadeu.global_position + Vector3(1.0, 0, 0)
 	tiago.brain._update_return(0.1)
-	EventBus.item_returned.disconnect(record)
-	check_eq(returns, [[&"egg_basket", &"tiago", &"tadeu"]], "handed back to Tadeu")
-	check(not WorldState.is_item_missing(&"egg_basket"), "not missing any more")
 	check(tiago.brain.is_in_routine(), "back to his rounds")
 	check(not tiago.appearance.is_holding(), "hands empty")
+	check(tadeu.appearance.is_holding(), "Tadeu has the eggs in hand")
+	check_eq(tadeu.brain.get_carried_item(), load(EGGS), "Tadeu carries them")
+	check_eq(tadeu.brain.state, NPCBrain.State.RETURN_ITEM, "Tadeu takes them home")
+	check(returns.is_empty(), "not at their place yet")
+	check(WorldState.is_item_missing(&"egg_basket"), "still missing on the way")
+	tadeu.brain._on_arrived()
+	EventBus.item_returned.disconnect(record)
+	check_eq(returns, [[&"egg_basket", &"tiago", &"tadeu"]], "Tiago credited once they are back")
+	check(not WorldState.is_item_missing(&"egg_basket"), "not missing any more")
+	check(tadeu.brain.is_in_routine(), "Tadeu back to his day")
+	check(not tadeu.appearance.is_holding(), "Tadeu's hands empty")
 	await wait_frames(2)
 	var back: StealableItem = spawner.find_item(&"egg_basket")
 	check(back != null and not back.dropped, "the eggs are back at their place")
@@ -246,7 +254,32 @@ func test_villager_carries_the_item_to_its_owner() -> void:
 	EventBus.item_returned.disconnect(record)
 	check_eq(returns, [[&"egg_basket", &"joaquim", &"tadeu"]], "handed back to Tadeu")
 	check(joaquim.brain.is_in_routine(), "back to his day")
+	check(not tadeu.appearance.is_holding(), "no place known: back at once")
 	joaquim.queue_free()
+	tadeu.queue_free()
+	spawner.queue_free()
+	await wait_frames(1)
+	TimeManager.reset()
+	WorldState.reset()
+
+
+func test_sleeping_owner_gets_it_back_at_once() -> void:
+	await wait_frames(1)
+	TimeManager.reset()
+	TimeManager.paused = true
+	TimeManager.skip_to_hour(10.0)
+	var spawner: ItemSpawner = _spawner(&"farm_spot_eggs_test")
+	var tiago: Npc = _npc("tiago", Vector3(20, 0, 0))
+	var tadeu: Npc = _npc("tadeu", Vector3(0, 0, 20))
+	var hidden: StealableItem = _hide_eggs(spawner, Vector3(22, 0, 0))
+	tadeu.brain.state = NPCBrain.State.SLEEP
+	tiago.brain._on_item_spotted(hidden)
+	tiago.brain._on_arrived()
+	tiago.global_position = tadeu.global_position + Vector3(1.0, 0, 0)
+	tiago.brain._update_return(0.1)
+	check(not WorldState.is_item_missing(&"egg_basket"), "back at their place")
+	check(not tadeu.appearance.is_holding(), "Tadeu sleeps on")
+	tiago.queue_free()
 	tadeu.queue_free()
 	spawner.queue_free()
 	await wait_frames(1)
