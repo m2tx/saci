@@ -6,7 +6,7 @@ that keep the village running and keep the villagers from sleeping, so the fores
 stays standing.
 
 - Design: [GDD.md](GDD.md) (Portuguese)
-- Staged implementation plan and notes: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
+- Staged implementation plan and notes: [docs/implementation_plan/](docs/implementation_plan/README.md)
 
 Game text is in Brazilian Portuguese (pt-BR); code and docs are in English.
 

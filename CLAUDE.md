@@ -3,8 +3,9 @@
 Godot 4.7.2 (GDScript only, Forward+, Jolt) + Blender 5.3.1 headless. Ubuntu Linux.
 
 - Design source of truth: [GDD.md](GDD.md).
-- Staged work and checklist: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
-  Before working on any stage, read that file's "How to run a stage" protocol and the GDD
+- Staged work and checklist: [docs/implementation_plan/](docs/implementation_plan/README.md).
+  One file per stage; the folder README has the "How to run a stage" protocol, rules and the stage
+  index. Before working on any stage, read that protocol and the GDD
   sections the stage lists. Work on one stage only, then tick its checklist and fill its Notes.
 
 ## Rules
