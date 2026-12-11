@@ -215,6 +215,10 @@ func _clear_tint() -> void:
 			mesh_instance.set_surface_override_material(surface, null)
 
 
+## How much darker than the skin the ear hollows and nostrils are (`skin_shade`, Stage 40).
+const SKIN_SHADE_DARKEN: float = 0.3
+
+
 ## One material per slot for this villager, tinted from the profile; fixed materials
 ## (eyes, straw, leather, metal) keep their texture colour.
 func _tint(profile: NpcProfile) -> void:
@@ -222,6 +226,7 @@ func _tint(profile: NpcProfile) -> void:
 		"skin": profile.skin_color, "hair": profile.hair_color, "shirt": profile.color,
 		"pants": profile.pants_color, "shoes": profile.shoes_color, "accent": profile.accent_color,
 		"accent_knit": profile.accent_color,
+		"skin_shade": profile.skin_color.darkened(SKIN_SHADE_DARKEN),
 	}
 	var tinted: Dictionary = {}
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
