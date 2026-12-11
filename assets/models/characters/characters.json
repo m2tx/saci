@@ -110,7 +110,9 @@
       "alert",
       "tired",
       "fish",
-      "irritated"
+      "irritated",
+      "carry_idle",
+      "carry_walk"
     ],
     "height": 1.601,
     "slots": [
@@ -179,7 +181,9 @@
       "alert",
       "tired",
       "fish",
-      "irritated"
+      "irritated",
+      "carry_idle",
+      "carry_walk"
     ],
     "height": 1.559,
     "slots": [
@@ -248,7 +252,9 @@
       "alert",
       "tired",
       "fish",
-      "irritated"
+      "irritated",
+      "carry_idle",
+      "carry_walk"
     ],
     "height": 1.676,
     "slots": [
@@ -317,7 +323,9 @@
       "alert",
       "tired",
       "fish",
-      "irritated"
+      "irritated",
+      "carry_idle",
+      "carry_walk"
     ],
     "height": 1.626,
     "slots": [

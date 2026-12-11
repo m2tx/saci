@@ -8,7 +8,8 @@ Exports to assets/models/characters/:
         mitten hands, boots) bound to a humanoid skeleton (BONES), with recolourable
         material slots (SLOTS: near-white textures that Godot tints per NPC) and every
         signature accessory `acc_<name>` (ACCESSORIES: separate skinned meshes, shown or
-        hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert, tired (one-shot).
+        hidden per NPC). Clips (VILLAGER_CLIPS): idle, walk, run, sleep, work, alert, tired (one-shot),
+        fish, irritated (one-shot), carry_idle and carry_walk (a two-handed load).
     saci.glb
         The one-legged Saci: big friendly head, floppy red cap (carapuça; `cap`, `cap_tip` bones so
         its tip sways), big clay pipe, red shorts. Fixed material slots (SACI_SLOTS). Clips
@@ -49,7 +50,8 @@ BONES = [
     "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R",
 ]
 SLOTS = ["skin", "hair", "shirt", "pants", "shoes", "accent"]
-VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert", "tired", "fish", "irritated"]
+VILLAGER_CLIPS = ["idle", "walk", "run", "sleep", "work", "alert", "tired", "fish", "irritated",
+                  "carry_idle", "carry_walk"]
 BODY_KINDS = ["male", "male_stout", "female", "female_stout"]
 # Every body carries every accessory, so any profile can wear any of them.
 ACCESSORIES = [
@@ -1117,6 +1119,32 @@ def irritated_pose(t: float) -> dict:
     return pose
 
 
+def _carry_arms(pose: dict, lift: float = 0.0) -> None:
+    """Both forearms forward under a load hugged in front of the belly (a crate, the scale):
+    NpcAppearance.CHEST_CARRY_OFFSETS puts the item on the hands of this pose."""
+    for side in ("L", "R"):
+        out = -SIDES[side]
+        pose[f"upper_arm.{side}"] = (34.0 + lift, -out * 9.0, 0.0)
+        pose[f"forearm.{side}"] = (62.0, 0.0, 0.0)
+
+
+def carry_idle_pose(t: float) -> dict:
+    pose = idle_pose(t)
+    pose["spine"] = (2.0, 0.0, 0.0)  # leans back a little against the weight
+    _carry_arms(pose, 1.0 * wave(t))
+    return pose
+
+
+def carry_walk_pose(t: float) -> dict:
+    """The walk with the arms locked under the load and less twist in the chest."""
+    pose = walk_pose(t)
+    s = wave(t)
+    pose["chest"] = (0.0, 0.0, -3.0 * s)
+    pose["spine"] = (1.0, 0.0, 0.0)
+    _carry_arms(pose, 2.0 * wave(t, 2, 0.25))
+    return pose
+
+
 # (clip, frames at 24 fps, pose, samples). Short legs: walk and run cycles are quicker than a
 # realistic body's (NpcAppearance.walk_clip_speed / run_clip_speed match their stride).
 VILLAGER_CLIP_SPECS = [
@@ -1129,6 +1157,8 @@ VILLAGER_CLIP_SPECS = [
     ("tired", 48, tired_pose, 12),
     ("fish", 96, fish_pose, 16),
     ("irritated", 48, irritated_pose, 16),
+    ("carry_idle", 72, carry_idle_pose, 8),
+    ("carry_walk", 18, carry_walk_pose, 8),
 ]
 # Clips that play once (and hold their last pose) instead of cycling.
 VILLAGER_ONE_SHOT = {"tired", "irritated"}
