@@ -69,6 +69,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 
 func _ready() -> void:
 	add_to_group(PLAYER_GROUP)
+	CharacterLook.polish(visual)
 	_create_whistle_voice()
 	stone_thrower = StoneThrower.new()
 	stone_thrower.setup(self)

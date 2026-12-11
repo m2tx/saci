@@ -58,6 +58,7 @@ func apply(profile: NpcProfile, owner_npc: Npc = null) -> void:
 	model.name = &"Model"
 	add_child(model)
 	_tint(profile)
+	CharacterLook.polish(model)
 	for accessory: Node in get_accessories():
 		(accessory as Node3D).visible = profile.accessories.has(String(accessory.name))
 	animator = CharacterAnimator.new(CharacterAnimator.find_player(model), CLIPS)
@@ -220,6 +221,7 @@ func _tint(profile: NpcProfile) -> void:
 	var colors: Dictionary = {
 		"skin": profile.skin_color, "hair": profile.hair_color, "shirt": profile.color,
 		"pants": profile.pants_color, "shoes": profile.shoes_color, "accent": profile.accent_color,
+		"accent_knit": profile.accent_color,
 	}
 	var tinted: Dictionary = {}
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
