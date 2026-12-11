@@ -35,6 +35,7 @@ ITEM_EGG_BASKET,Cesto de ovos
 ITEM_CACHACA_JUG,Moringa de cachaça
 ITEM_ERRAND_BASKET,Cesta de recados
 ITEM_FISHING_ROD,Vara de pesca
+ITEM_STONE,Pedra
 PROMPT_PICK_UP,Pegar %s
 PROMPT_PEEK,Espiar pela janela
 PROMPT_OPEN_DOOR,Abrir porta
@@ -53,9 +54,10 @@ HUD_ALERT,Alerta: %s
 HUD_CARRYING,Carregando: %s
 HUD_HANDS_EMPTY,Mãos vazias
 HUD_DROP_HINT,[%s] Largar aqui
+HUD_THROW_HINT,[%s] Jogar
 HUD_SNEAKING,Furtivo
 HUD_PROMPT,[%s] %s
-HUD_HINTS,[%s] Assobiar   [%s] Jogar pedra   [%s] Andar furtivo   [%s] Trocar câmera
+HUD_HINTS,[%s] Assobiar   [%s] Andar furtivo   [%s] Trocar câmera
 ALERT_NORMAL,Normal
 ALERT_HEIGHTENED,Vigilância aumentada
 ALERT_CAPITAL_GUARDS,Guardas da Capital

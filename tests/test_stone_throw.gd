@@ -1,4 +1,4 @@
-## Stage 30: the Saci throws stones; where one lands it clacks and draws awake villagers,
+## Stage 30: the Saci throws stones (Stage 44: one he holds); where one lands it clacks and draws awake villagers,
 ## who look around and return to their routine when they do not find the Saci.
 extends "res://tests/test_case.gd"
 
@@ -67,6 +67,7 @@ func test_stone_lands_with_a_noise_where_it_falls() -> void:
 	await wait_frames(2)
 	var thrower: StoneThrower = saci.stone_thrower
 	check(thrower != null, "the Saci has a stone thrower")
+	saci.carry.pick_up(ItemData.load_by_id(&"stone"))
 	check(thrower.begin_aim(), "aims")
 	await _tree().physics_frame
 	thrower.refresh_aim()

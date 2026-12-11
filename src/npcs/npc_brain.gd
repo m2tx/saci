@@ -643,7 +643,8 @@ func _alert_at(origin: Vector3) -> void:
 
 ## Dropped items this NPC takes back: anyone's, unless another NPC is already fetching it.
 func cares_about(stealable: StealableItem) -> bool:
-	return stealable != null and stealable.item != null and stealable.is_free_for(npc)
+	return stealable != null and stealable.item != null and stealable.item.theft \
+		and stealable.is_free_for(npc)
 
 
 func is_returning_item() -> bool:

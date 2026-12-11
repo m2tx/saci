@@ -17,6 +17,11 @@ enum Hold { TWO_HANDS, HANDLE, PALM }
 ## Mestre Otto can forge a new one when it goes missing. Not so for Joselino's rod: he
 ## searches the village for it until someone gives it back (GDD §4.3).
 @export var replaceable: bool = true
+## Taking it is a theft (GDD §4.3): the owner misses it, security escalates and it can be
+## stashed in the cave. Stones (Stage 44) are not: nobody owns them and nobody looks for them.
+@export var theft: bool = true
+## The Saci can throw it (GDD §4.5): aiming needs one in hand.
+@export var throwable: bool = false
 @export var hold: Hold = Hold.PALM
 ## The point of the model the hand closes on (handle end, basket handle, jug loop); for
 ## two-handed items the point that rests on the hands (bottom centre). Model space.

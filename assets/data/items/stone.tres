@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/props/stone.glb" id="1_model"]
+[ext_resource type="Script" path="res://src/world/item_data.gd" id="2_script"]
+
+[resource]
+script = ExtResource("2_script")
+id = &"stone"
+display_name_key = "ITEM_STONE"
+model = ExtResource("1_model")
+replaceable = false
+theft = false
+throwable = true
+hold = 2
+grip_point = Vector3(0, 0.045, 0)
+grip_rotation_degrees = Vector3(0, 0, 0)

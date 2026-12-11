@@ -204,7 +204,8 @@ func whistle() -> bool:
 
 
 ## Hides the carried item on the ground just in front (GDD §4.3): it stays missing, and
-## guards or its owner who see it take it back. False with empty hands.
+## guards or its owner who see it take it back (a stone is simply laid down). False with
+## empty hands.
 func drop_item() -> bool:
 	if carry == null or not carry.is_carrying():
 		return false
@@ -212,12 +213,15 @@ func drop_item() -> bool:
 	var point: Vector3 = _floor_below(global_position + forward * drop_distance)
 	var item: ItemData = carry.drop()
 	var spawner: ItemSpawner = get_tree().get_first_node_in_group(ItemSpawner.GROUP) as ItemSpawner
-	if spawner != null:
+	var stones: StoneSpots = StoneSpots.find_in(get_tree())
+	if not item.theft and stones != null:
+		stones.spawn_loose(point, visual.rotation.y)  # a stone is just laid down
+	elif spawner != null:
 		spawner.spawn_dropped(item, point, visual.rotation.y)
 	else:
 		var stealable: StealableItem = StealableItem.new()
 		stealable.item = item
-		stealable.dropped = true
+		stealable.dropped = item.theft
 		get_parent().add_child(stealable)
 		stealable.global_position = point
 	_interact_timer = maxf(_interact_timer, interact_duration)

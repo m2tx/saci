@@ -16,7 +16,7 @@ const STATIC_PROPS: Array[String] = [
 ]
 const STEALABLE_PROPS: Array[String] = [
 	"axe", "bread", "fruit_crate", "scale", "lantern",
-	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket", "fishing_rod",
+	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket", "fishing_rod", "stone",
 ]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
 const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern", "fish_bucket"]

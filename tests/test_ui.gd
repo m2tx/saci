@@ -84,6 +84,8 @@ func test_every_used_key_exists() -> void:
 			used[match_result.get_string(1)] = path
 	for item_path: String in _files("res://assets/data/items", ["tres"]):
 		var item: ItemData = load(item_path) as ItemData
+		if not item.theft:
+			continue  # nobody misses a stone
 		used[UiText.MISSING_MESSAGE_PREFIX + String(item.id).to_upper()] = item_path
 	check(used.size() > 40, "found the keys used in code and data (%d)" % used.size())
 	for key: String in used:
@@ -269,6 +271,13 @@ func test_game_scene_hud_and_debug_overlay() -> void:
 	check(saci.try_interact(), "picks the axe up")
 	hud.refresh()
 	check_eq(hud.carry_label.text, "Carregando: Machado do lenhador   [G] Largar aqui", "carried item and the drop key")
+	# Stage 44: a stone in hand shows the throw key; throwing is no longer a general hint.
+	saci.carry.drop()
+	saci.carry.pick_up(ItemData.load_by_id(&"stone"))
+	hud.refresh()
+	check_eq(hud.carry_label.text, "Carregando: Pedra   [R] Jogar   [G] Largar aqui", "stone: throw and drop keys")
+	check(not hud.hints_label.text.contains("Jogar"), "no throw hint with nothing to throw (%s)" % hud.hints_label.text)
+	saci.carry.drop()
 
 	# Own noises flash the ring; far noises do not.
 	hud.noise_ring.strength = 0.0

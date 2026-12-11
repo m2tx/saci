@@ -370,6 +370,35 @@ func _step_sabotage() -> void:
 		(game.get_node(^"Systems/SecuritySystem") as SecuritySystem).attention, WorldState.security_alert_level])
 	await _shot("11_cave_stash")
 
+	# Stage 44: a stone by the fruit stand, picked up, aimed (cocked in the right hand), thrown,
+	# and lying where it came to rest.
+	var stones: StoneSpots = game.get_node(^"Stones")
+	_check(stones.get_stones().size() >= 25, "stones lie around (%d)" % stones.get_stones().size())
+	await _place(stones.spots[6] + Vector3(0.0, 0.1, 0.5))
+	var thrower: StoneThrower = saci.stone_thrower
+	_check(not thrower.begin_aim(), "no aiming with empty hands")
+	var stone_target: Interactable = saci.get_interaction_target()
+	_check(stone_target != null and saci.try_interact() and saci.carry.holds_throwable(), "stone picked up")
+	await _frames(20)
+	var thrown_stones: Array = []
+	thrower.stone_thrown.connect(func(stone: ThrownStone) -> void: thrown_stones.append(stone))
+	saci.input_enabled = true  # the controller reads the button every frame
+	Input.action_press(&"throw_stone")
+	await _frames(20)
+	_check(thrower.aiming, "aims with the stone")
+	await _shot("12_stone_aim")
+	Input.action_release(&"throw_stone")
+	await _frames(2)
+	saci.input_enabled = false
+	var thrown: ThrownStone = thrown_stones[0] if thrown_stones.size() == 1 else null
+	_check(thrown != null and not saci.carry.is_carrying(), "stone thrown, hand empty")
+	var before: int = stones.get_stones().size()
+	for i: int in 300:
+		await get_tree().physics_frame
+		if not is_instance_valid(thrown):
+			break
+	_check(stones.get_stones().size() == before + 1, "the thrown stone lies where it stopped")
+
 
 # --- helpers ---------------------------------------------------------------------------
 

@@ -13,6 +13,9 @@ const ITEM_GROUP: StringName = &"stealable_items"
 ## Offset in the marker's local space.
 @export var anchor_offset: Vector3 = Vector3.ZERO
 
+## Twinkle when the Saci comes near (off for stones: there are too many of them).
+@export var show_glint: bool = true
+
 ## The Saci dropped it here (no anchor): NPCs may spot it.
 var dropped: bool = false
 ## The NPC on its way to take it back (one at a time).
@@ -37,7 +40,7 @@ func _ready() -> void:
 	if item != null and item.model != null and visual == null:
 		visual = item.model.instantiate()
 		add_child(visual)
-	if item != null and glint == null:
+	if item != null and glint == null and show_glint:
 		glint = ItemGlint.new()
 		glint.name = "Glint"
 		add_child(glint)

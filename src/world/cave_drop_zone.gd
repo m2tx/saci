@@ -38,8 +38,8 @@ func _ready() -> void:
 
 
 func try_deposit(carry: CarryComponent) -> bool:
-	if carry == null or not carry.is_carrying():
-		return false
+	if carry == null or not carry.is_carrying() or not carry.held_item.theft:
+		return false  # nothing to stash (a stone is no loot)
 	var item: ItemData = carry.deposit()
 	_display(item)
 	item_stored.emit(item)

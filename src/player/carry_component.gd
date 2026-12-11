@@ -54,8 +54,8 @@ func pick_up(item: ItemData, visual: Node3D = null) -> bool:
 			target.add_child(visual)
 			visual.transform = ItemGrip.transform_for(item)
 	held_visual = visual
-	# Taking back an item it hid earlier is not a new theft.
-	if not WorldState.is_item_missing(item.id):
+	# Taking back an item it hid earlier is not a new theft; a stone is never one.
+	if item.theft and not WorldState.is_item_missing(item.id):
 		EventBus.item_stolen.emit(item.id)
 	item_picked_up.emit(item)
 	return true
@@ -76,6 +76,16 @@ func drop() -> ItemData:
 	if item != null:
 		item_dropped.emit(item)
 	return item
+
+
+## Takes the held item out of the hands with no signal (a stone leaving the hand in a throw).
+func take_out() -> ItemData:
+	return _release()
+
+
+## True while holding something the Saci can throw (a stone).
+func holds_throwable() -> bool:
+	return held_item != null and held_item.throwable
 
 
 func _release() -> ItemData:

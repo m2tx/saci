@@ -1,7 +1,8 @@
 ## The Saci's stone throw (GDD §4.5). Hold `throw_stone` to aim: a dotted arc and a ring
 ## on the ground show where the stone will land along the camera's direction (in third person
-## the camera's pitch sets the landing distance linearly); release to throw. Stones are unlimited, with a cooldown, and do
-## not use the carry slot. Created by SaciController._ready as its child.
+## the camera's pitch sets the landing distance linearly); release to throw. The Saci must
+## hold a stone (picked up like any item, in the right hand: Stage 44); the throw takes it out of
+## the hand. A cooldown separates throws. Created by SaciController._ready as its child.
 class_name StoneThrower
 extends Node3D
 
@@ -46,12 +47,19 @@ func setup(owner_saci: SaciController) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown_timer = maxf(_cooldown_timer - delta, 0.0)
+	if aiming and not has_stone():
+		cancel_aim()  # the stone left the hand (laid down, stashed...)
 	if aiming:
 		refresh_aim()
 
 
 func is_ready() -> bool:
 	return _cooldown_timer <= 0.0
+
+
+## True while the Saci holds something to throw.
+func has_stone() -> bool:
+	return saci != null and saci.carry != null and saci.carry.holds_throwable()
 
 
 ## Called every physics frame with whether the throw input is held: press starts the aim,
@@ -64,7 +72,7 @@ func update_input(held: bool) -> void:
 
 
 func begin_aim() -> bool:
-	if not is_ready():
+	if not is_ready() or not has_stone():
 		return false
 	aiming = true
 	refresh_aim()
@@ -84,11 +92,12 @@ func release() -> ThrownStone:
 	return throw_now()
 
 
-## Throws at once along the camera's aim (tests and the release).
+## Throws the held stone at once along the camera's aim (tests and the release).
 func throw_now() -> ThrownStone:
-	if not is_ready() or saci == null or not saci.is_inside_tree():
+	if not is_ready() or saci == null or not saci.is_inside_tree() or not has_stone():
 		return null
 	_cooldown_timer = cooldown
+	saci.carry.take_out()
 	var stone: ThrownStone = ThrownStone.new()
 	stone.name = "ThrownStone"
 	saci.get_parent().add_child(stone)
