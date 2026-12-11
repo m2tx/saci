@@ -19,7 +19,19 @@ const STEALABLE_PROPS: Array[String] = [
 	"smith_hammer", "herb_basket", "egg_basket", "cachaca_jug", "errand_basket", "fishing_rod", "stone",
 ]
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
-const DECOR_PROPS: Array[String] = ["bush_a", "bush_b", "fern", "fish_bucket"]
+const DECOR_PROPS: Array[String] = [
+	"bush_a", "bush_b", "fern", "plant_taioba", "plant_banana", "grass_tuft", "fish_bucket",
+]
+## Stage 45: forest plants are drawn thousands of times in the thicket MultiMeshes, so their
+## imported triangle counts stay bounded.
+const FOREST_TREES: Array[String] = [
+	"tree_broadleaf", "tree_ipe", "tree_ipe_pink", "tree_araucaria", "tree_embauba", "tree_palm",
+]
+const UNDERGROWTH: Array[String] = [
+	"bush_a", "bush_b", "fern", "plant_taioba", "plant_banana", "grass_tuft",
+]
+const TREE_TRIANGLE_BUDGET: int = 3000
+const UNDERGROWTH_TRIANGLE_BUDGET: int = 1000
 ## Landscape models (Stage 12): only the lake collides.
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
@@ -94,6 +106,7 @@ func test_materials_are_textured() -> void:
 	var models: Array[String] = [
 		"res://assets/models/buildings/bakery.glb", "res://assets/models/buildings/cave.glb",
 		"res://assets/models/props/tree_broadleaf.glb", "res://assets/models/props/bush_a.glb",
+		"res://assets/models/props/fern.glb", "res://assets/models/props/plant_taioba.glb",
 	]
 	for path: String in models:
 		var root: Node = _instantiate(path)
@@ -222,6 +235,24 @@ func test_character_models() -> void:
 		var height: float = info["height"]
 		var limits: Vector2 = CHARACTER_HEIGHTS[character]
 		check(height > limits.x and height < limits.y, "%s: height %.2f m" % [character, height])
+		root.free()
+
+
+## Stage 45: forest trees and undergrowth stay within their triangle budgets.
+func test_forest_plant_budget() -> void:
+	for prop: String in FOREST_TREES + UNDERGROWTH:
+		var root: Node = _instantiate("res://assets/models/props/%s.glb" % prop)
+		if root == null:
+			continue
+		var mesh: Mesh = (root.find_child(prop, true, false) as MeshInstance3D).mesh
+		var triangles: int = 0
+		for surface: int in mesh.get_surface_count():
+			var arrays: Array = mesh.surface_get_arrays(surface)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			triangles += (indices.size() if not indices.is_empty() \
+				else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		var budget: int = TREE_TRIANGLE_BUDGET if prop in FOREST_TREES else UNDERGROWTH_TRIANGLE_BUDGET
+		check(triangles <= budget, "%s: %d triangles (budget %d)" % [prop, triangles, budget])
 		root.free()
 
 

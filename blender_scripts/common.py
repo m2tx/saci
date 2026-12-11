@@ -57,6 +57,19 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "bark": (0.22, 0.14, 0.08),
     "bark_light": (0.62, 0.58, 0.50),
     "bark_palm": (0.45, 0.36, 0.26),
+    # Stage 45: forest trees and undergrowth.
+    "tree_bark": (0.20, 0.13, 0.08),
+    "moss": (0.14, 0.28, 0.05),
+    "leaves_shade": (0.05, 0.16, 0.05),
+    "leaves_sun": (0.45, 0.66, 0.20),
+    "leaves_ipe_dark": (0.72, 0.45, 0.03),
+    "leaves_ipe_pink_dark": (0.62, 0.22, 0.38),
+    "needles": (0.05, 0.17, 0.06),
+    "leaves_broad": (0.04, 0.24, 0.06),
+    "banana_leaf": (0.28, 0.50, 0.10),
+    "banana_stem": (0.33, 0.40, 0.17),
+    "grass_tuft": (0.30, 0.48, 0.12),
+    "flower_white": (0.92, 0.90, 0.82),
     "firewood": (0.55, 0.35, 0.18),
     "straw": (0.85, 0.75, 0.40),
     "fence": (0.50, 0.35, 0.20),
@@ -140,6 +153,10 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves": "leaves", "leaves_dark": "leaves", "leaves_light": "leaves",
     "leaves_ipe": "leaves", "leaves_ipe_pink": "leaves", "leaves_silver": "leaves",
     "herbs": "leaves",
+    "tree_bark": "bark_ridged", "banana_stem": "bark",
+    "moss": "leaves", "leaves_shade": "leaves", "leaves_sun": "leaves",
+    "leaves_ipe_dark": "leaves", "leaves_ipe_pink_dark": "leaves", "needles": "leaves",
+    "leaves_broad": "leaves", "banana_leaf": "leaves", "grass_tuft": "leaves",
     "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster", "sack": "plaster",
     "canvas": "plaster",
     "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",
@@ -169,7 +186,7 @@ CHARACTER_PATTERN: dict[str, str] = {
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
     "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
-    "thatch": 3.0, "bark": 3.0, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
+    "thatch": 3.0, "bark": 3.0, "bark_ridged": 4.5, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
     "taipa": 2.5, "masonry": 5.0, "silt": 1.5, "wet_earth": 2.0,
     "cloth": 0.6, "knit": 0.5, "leather_grain": 0.8, "hair_strands": 1.2,
 }
@@ -181,6 +198,7 @@ ACCENT_COLOR: dict[str, tuple[float, float, float]] = {
     "tiles_moss": (0.12, 0.22, 0.06),  # moss
     "silt": (0.07, 0.10, 0.04),  # algae film on the lake bed
     "wet_earth": (0.36, 0.30, 0.20),  # dry, paler crust above the waterline
+    "bark_ridged": (0.30, 0.33, 0.22),  # grey-green lichen on tree bark
 }
 TEXTURE_SIZE = 512
 # World size covered by one texture tile (box-projected UVs, see MeshBuilder.to_object).
@@ -310,6 +328,13 @@ def _pattern(kind: str, rng: np.random.Generator, n: int):
         streaks = _fbm(rng, n, 24, 2, 3)
         bright = 0.6 + 0.6 * streaks * (0.7 + 0.3 * fine)
         return bright, None, None
+    if kind == "bark_ridged":
+        # Tree bark (Stage 45): deep vertical furrows between rounded ridges, lichen patches.
+        furrows = _fbm(rng, n, 12, 2, 3)
+        ridges = np.sqrt(np.clip(np.abs(furrows - 0.5) * 5.0, 0.0, 1.0))
+        bright = (0.45 + 0.7 * ridges) * (0.8 + 0.35 * fine)
+        lichen = np.clip((_fbm(rng, n, 4, 4) - 0.6) * 3.0, 0.0, 0.5) * ridges
+        return bright, None, lichen
     if kind == "leaves":
         blotch = _fbm(rng, n, 6, 6)
         speck = _tile_noise(rng, n, 48, 48)
@@ -512,9 +537,14 @@ class MeshBuilder:
         lo, hi = Vector(lo), Vector(hi)
         self.box((lo + hi) / 2.0, hi - lo, mat)
 
+    def _smooth(self, faces, smooth: bool) -> None:
+        if smooth:
+            for face in faces:
+                face.smooth = True
+
     def cylinder(self, base, radius: float, height: float, mat: str,
                  segments: int = 10, radius_top: float | None = None,
-                 axis: str = "z") -> None:
+                 axis: str = "z", smooth: bool = False) -> None:
         """Cylinder (or cone) standing on `base` along the given axis."""
         top = radius if radius_top is None else radius_top
         rotation = {
@@ -527,14 +557,19 @@ class MeshBuilder:
         result = bmesh.ops.create_cone(
             self.bm, cap_ends=True, cap_tris=False, segments=segments,
             radius1=radius, radius2=top, depth=height, matrix=matrix)
-        self._assign(_faces_of(result["verts"]), mat)
+        faces = _faces_of(result["verts"])
+        self._assign(faces, mat)
+        if smooth:  # side faces only: the caps stay flat
+            self._smooth([f for f in faces if len(f.verts) == 4], True)
 
     def sphere(self, center, radius: float, mat: str, scale=(1.0, 1.0, 1.0),
-               subdivisions: int = 1) -> None:
+               subdivisions: int = 1, smooth: bool = False) -> None:
         matrix = Matrix.LocRotScale(Vector(center), None, Vector(scale))
         result = bmesh.ops.create_icosphere(
             self.bm, subdivisions=subdivisions, radius=radius, matrix=matrix)
-        self._assign(_faces_of(result["verts"]), mat)
+        faces = _faces_of(result["verts"])
+        self._assign(faces, mat)
+        self._smooth(faces, smooth)
 
     def blob(self, center, radius: float, mat: str, scale=(1.0, 1.0, 1.0),
              roughness: float = 0.25, seed: float = 0.0, subdivisions: int = 2) -> None:
@@ -575,8 +610,119 @@ class MeshBuilder:
         faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)]
         self.polyhedron(verts, faces, mat)
 
-    def polyhedron(self, verts, faces, mat: str | list[str]) -> None:
-        """Faces over shared vertices; `mat` is one material, or one per face."""
+    def branch(self, points, radii, mat: str, segments: int = 8, wobble: float = 0.0,
+               seed: float = 0.0) -> None:
+        """One smooth continuous tube through `points` with a radius per point: curved
+        trunks, branches and roots without gaps or lumps at the joints. Rings follow the
+        curve (parallel transport); `wobble` roughens their radius with noise. Both ends
+        are capped (flat)."""
+        pts = [Vector(p) for p in points]
+        last = len(pts) - 1
+        tangents = [(pts[min(i + 1, last)] - pts[max(i - 1, 0)]).normalized()
+                    for i in range(len(pts))]
+        normal = tangents[0].orthogonal().normalized()
+        offset = Vector((seed * 7.31, seed * 3.17, seed * 5.53))
+        rings = []
+        for i, (p, t) in enumerate(zip(pts, tangents)):
+            if i:
+                normal = tangents[i - 1].rotation_difference(t) @ normal
+                normal = (normal - t * normal.dot(t)).normalized()
+            binormal = t.cross(normal)
+            ring = []
+            for s in range(segments):
+                a = s * math.tau / segments
+                d = normal * math.cos(a) + binormal * math.sin(a)
+                r = radii[i]
+                if wobble:
+                    r *= 1.0 + wobble * noise.noise(d * 1.7 + p * 1.3 + offset)
+                ring.append(self.bm.verts.new(p + d * r))
+            rings.append(ring)
+        sides = []
+        for r0, r1 in zip(rings, rings[1:]):
+            for s in range(segments):
+                k = (s + 1) % segments
+                sides.append(self.bm.faces.new((r0[s], r0[k], r1[k], r1[s])))
+        caps = [self.bm.faces.new(list(reversed(rings[0]))), self.bm.faces.new(rings[-1])]
+        self._assign(sides + caps, mat)
+        self._smooth(sides, True)
+
+    def leaf_clump(self, center, radius: float, tones=("leaves_dark", "leaves", "leaves_light"),
+                   scale=(1.0, 1.0, 1.0), seed: float = 0.0, subdivisions: int = 3,
+                   roughness: float = 0.3) -> None:
+        """Smooth, lumpy foliage mass. Faces take the shade, mid or sun tone of `tones`
+        by their height on the (undisplaced) sphere, in wavy bands, so every clump reads
+        lit from above."""
+        matrix = Matrix.Diagonal(Vector(scale)).to_4x4()
+        result = bmesh.ops.create_icosphere(
+            self.bm, subdivisions=subdivisions, radius=radius, matrix=matrix)
+        offset = Vector((seed * 7.31, seed * 3.17, seed * 5.53))
+        height = {}
+        for v in result["verts"]:
+            height[v] = v.co.z / (radius * scale[2]) + 0.15 * noise.noise(v.co * (2.0 / radius) - offset)
+            big = noise.noise(v.co * (1.4 / radius) + offset)
+            small = noise.noise(v.co * (4.0 / radius) + offset * 1.7)
+            v.co = v.co * (1.0 + roughness * big + 0.07 * small) + Vector(center)
+        shade, mid, sun = tones
+        for face in _faces_of(result["verts"]):
+            z = sum(height[v] for v in face.verts) / len(face.verts)
+            self._assign([face], sun if z > 0.4 else shade if z < -0.3 else mid)
+            face.smooth = True
+
+    def leaf(self, base, yaw: float, pitch: float, length: float, width: float, mat: str,
+             droop: float = 0.3, fold: float = 0.3, steps: int = 3, shape: str = "lance") -> None:
+        """Single leaf (rendered double-sided) with a folded midrib and a pointed tip.
+        `pitch` lifts its start direction; `droop` (fraction of the length) bends it down.
+        `shape`: "lance" (narrow base, widest past the middle), "heart" (wide base) or
+        "blade" (grass: widest at the base, straight taper)."""
+        forward = Vector((math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch),
+                          math.sin(pitch)))
+        side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+        up = forward.cross(side).normalized()
+        base = Vector(base)
+        sag = Vector((0.0, 0.0, -droop * length))
+        verts = []
+        for i in range(steps):
+            t = i / steps
+            if shape == "heart":
+                w = math.sin(math.pi * (0.3 + 0.7 * t))
+            elif shape == "blade":
+                w = 1.0 - t
+            else:
+                w = math.sin(math.pi * (0.12 + 0.88 * t))
+            w *= width * 0.5
+            p = base + forward * length * t + sag * t * t
+            verts += [p - side * w + up * fold * w, p, p + side * w + up * fold * w]
+        verts.append(base + forward * length + sag)
+        tip = len(verts) - 1
+        faces = []
+        for i in range(steps - 1):
+            a, b = 3 * i, 3 * (i + 1)
+            faces += [(a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1)]
+        a = 3 * (steps - 1)
+        faces += [(a, a + 1, tip), (a + 1, a + 2, tip)]
+        self._smooth(self.polyhedron(verts, faces, mat), True)
+
+    def pinnate(self, base, yaw: float, length: float, mat: str, rise: float = 0.5,
+                droop: float = 1.0, pairs: int = 7, leaflet_length: float = 0.3,
+                leaflet_width: float = 0.08, leaflet_steps: int = 1,
+                leaflet_angle: float = 0.9, rachis_width: float = 0.03) -> None:
+        """Frond of paired leaflets along an arching midrib (ferns, palms): a thin
+        `frond` strip with `pairs` leaflets each side, shorter towards both ends."""
+        self.frond(base, yaw, length, rachis_width, mat, rise=rise, droop=droop, steps=5)
+        forward = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+        for k in range(pairs):
+            t = (k + 1) / (pairs + 1)
+            p = Vector(base) + forward * length * t + Vector((0.0, 0.0, rise * t - droop * t * t))
+            slope = math.atan2(rise - 2.0 * droop * t, length)
+            size = math.sin(math.pi * (0.2 + 0.75 * t))
+            for sign in (-1.0, 1.0):
+                self.leaf(p, yaw + sign * leaflet_angle, slope * 0.6 - 0.25,
+                          leaflet_length * size, leaflet_width * (0.6 + 0.4 * size), mat,
+                          droop=0.25, fold=0.2, steps=leaflet_steps)
+
+    def polyhedron(self, verts, faces, mat: str | list[str]) -> list:
+        """Faces over shared vertices; `mat` is one material, or one per face. Returns
+        the new faces."""
         bm_verts = [self.bm.verts.new(v) for v in verts]
         new_faces = [self.bm.faces.new([bm_verts[i] for i in f]) for f in faces]
         if isinstance(mat, str):
@@ -584,6 +730,7 @@ class MeshBuilder:
         else:
             for face, face_mat in zip(new_faces, mat, strict=True):
                 self._assign([face], face_mat)
+        return new_faces
 
     def to_object(self, name: str) -> bpy.types.Object:
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
