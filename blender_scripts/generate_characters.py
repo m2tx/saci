@@ -29,7 +29,7 @@ import math
 import sys
 from pathlib import Path
 
-from mathutils import Vector
+from mathutils import Euler, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -1165,7 +1165,7 @@ SACI_BONES = [
 ]
 SACI_SLOTS = ["saci_skin", "saci_cap", "saci_shorts", "saci_pipe"]
 SACI_CLIPS = ["idle", "hop", "sneak_idle", "sneak_hop", "jump", "fall", "land", "interact",
-              "carry_idle", "carry_hop", "throw"]
+              "carry_idle", "carry_hop", "throw", "throw_aim", "throw_aim_hop"]
 # Joints (metres). The single leg stands under the middle of the body; the big head is
 # about 40% of the height. Shoulder to chest base stays 0.12 m so the carry pose's hands
 # still meet at the CarryAnchor (saci.tscn).
@@ -1463,27 +1463,140 @@ def saci_interact_pose(t: float) -> dict:
     return pose
 
 
-def saci_throw_pose(t: float) -> dict:
-    """Overarm throw with the right hand: wind back (first third), whip forward over the
-    shoulder, then settle. The chest turns with the arm."""
-    if t < 0.35:
-        k = math.sin(0.5 * math.pi * t / 0.35)  # 0 -> 1: wound up
-        arm, twist, lean = -70.0 * k, -18.0 * k, 4.0 * k
-    elif t < 0.6:
-        k = (t - 0.35) / 0.25  # the whip
-        k = k * k * (3.0 - 2.0 * k)
-        arm, twist, lean = -70.0 + 190.0 * k, -18.0 + 34.0 * k, 4.0 - 16.0 * k
-    else:
-        k = (t - 0.6) / 0.4
-        k = k * k * (3.0 - 2.0 * k)
-        arm, twist, lean = 120.0 - 116.0 * k, 16.0 - 16.0 * k, -12.0 + 12.0 * k
-    pose = {"spine": (lean, 0.0, 0.0), "chest": (0.0, 0.0, twist), "head": (-lean * 0.5, 0.0, -twist * 0.5),
-            "cap_tip": (-lean * 1.5, 0.0, 0.0)}
-    _saci_leg(pose, 7.0 + 0.5 * abs(lean), -14.0 - abs(lean))
+def _smooth(x: float) -> float:
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def _to_quat(degrees: tuple) -> Quaternion:
+    return Euler([math.radians(a) for a in degrees], "XYZ").to_quaternion()
+
+
+def _to_degrees(q: Quaternion) -> tuple:
+    return tuple(math.degrees(a) for a in q.to_euler("XYZ"))
+
+
+def _blend_poses(a: dict, b: dict, k: float) -> dict:
+    """Per-bone blend of two pose dicts (missing bones are the rest pose): rotations take the
+    shortest path (quaternion slerp), so a limb swings the way it would, not the Euler way."""
+    zero = (0.0, 0.0, 0.0)
+    result = {}
+    for bone in set(a) | set(b):
+        p, q = a.get(bone, zero), b.get(bone, zero)
+        if bone == ROOT_OFFSET:
+            result[bone] = tuple(x + (y - x) * k for x, y in zip(p, q))
+        else:
+            result[bone] = _to_degrees(_to_quat(p).slerp(_to_quat(q), k))
+    return result
+
+
+def _saci_arm_towards(side: str, elbow_dir: tuple, wrist_dir: tuple) -> dict:
+    """Upper arm and forearm rotations that point the upper arm along `elbow_dir` and the forearm
+    along `wrist_dir` (directions in the chest's frame: +X right, +Y forward, +Z up)."""
+    shoulder, elbow, wrist, _hand = (Vector(p) for p in saci_arm(side))
+    upper = (elbow - shoulder).normalized().rotation_difference(Vector(elbow_dir).normalized())
+    # A child's rotation applies after its parent's: forearm = upper @ local.
+    fore_world = (wrist - elbow).normalized().rotation_difference(Vector(wrist_dir).normalized())
+    return {f"upper_arm.{side}": _to_degrees(upper),
+            f"forearm.{side}": _to_degrees(upper.inverted() @ fore_world)}
+
+
+# The throw's key poses (upper body only; the leg is set per phase). Cocked: the elbow out to the
+# side a little above the shoulder and the forearm up and back (the big head leaves no room for a
+# straight-up arm), so the hand with the stone is high behind the head; the left arm points at
+# the target, the chest is turned so the right shoulder is back and the weight is back; the head
+# turns against the chest to keep looking ahead.
+SACI_THROW_COCKED = {
+    "spine": (8.0, 0.0, 0.0), "chest": (0.0, 0.0, -28.0), "head": (-6.0, 0.0, 22.0),
+    "cap_tip": (-16.0, 0.0, 6.0),
+    **_saci_arm_towards("R", (0.95, -0.1, 0.5), (0.3, -0.4, 0.9)),
+    "upper_arm.L": (70.0, -15.0, 0.0), "forearm.L": (15.0, 0.0, 0.0),
+}
+# Mid-whip: the chest has turned square, the elbow comes forward at shoulder height and the hand
+# is at its highest, above the shoulder: the stone comes over the top.
+SACI_THROW_OVER = {
+    "spine": (-4.0, 0.0, 0.0), "chest": (0.0, 0.0, 4.0), "head": (2.0, 0.0, -4.0),
+    "cap_tip": (6.0, 0.0, 0.0),
+    **_saci_arm_towards("R", (0.7, 0.55, 0.45), (-0.05, 0.35, 0.95)),
+    "upper_arm.L": (20.0, -18.0, 0.0), "forearm.L": (25.0, 0.0, 0.0),
+}
+# Release: the chest has turned through, the body leans into the throw and the arm is straight,
+# reaching forward and up; the left arm pulls down and back.
+SACI_THROW_RELEASE = {
+    "spine": (-18.0, 0.0, 0.0), "chest": (0.0, 0.0, 30.0), "head": (10.0, 0.0, -22.0),
+    "cap_tip": (26.0, 0.0, -8.0),
+    **_saci_arm_towards("R", (0.1, 0.9, 0.45), (0.0, 0.95, 0.25)),
+    "upper_arm.L": (-30.0, -22.0, 0.0), "forearm.L": (30.0, 0.0, 0.0),
+}
+# Follow-through: the arm keeps going down and across the body.
+SACI_THROW_FOLLOW = {
+    "spine": (-22.0, 0.0, 0.0), "chest": (0.0, 0.0, 36.0), "head": (14.0, 0.0, -26.0),
+    "cap_tip": (18.0, 0.0, -4.0),
+    **_saci_arm_towards("R", (-0.25, 0.75, -0.6), (-0.75, 0.4, -0.5)),
+    "upper_arm.L": (-36.0, -26.0, 0.0), "forearm.L": (34.0, 0.0, 0.0),
+}
+
+
+def _saci_rest_upper() -> dict:
+    pose = {"spine": (0.0, 0.0, 0.0), "chest": (0.0, 0.0, 0.0), "head": (3.0, 0.0, 0.0)}
     _saci_arms(pose)
-    pose["upper_arm.R"] = (arm, 10.0, 0.0)
-    pose["forearm.R"] = (30.0 if arm < 0.0 else 10.0, 0.0, 0.0)
-    pose["upper_arm.L"] = (-0.3 * arm, -14.0, 0.0)
+    return pose
+
+
+def _saci_cocked(t: float) -> dict:
+    """The cocked pose with a light breathing bob and a little waggle of the throwing arm."""
+    b, w = wave(t), wave(t, 2, 0.1)
+    pose = dict(SACI_THROW_COCKED)
+    pose["chest"] = (1.5 * b, 0.0, -28.0)
+    arm = _blend_poses(SACI_THROW_COCKED, SACI_THROW_OVER, 0.04 * (1.0 + w))
+    pose["upper_arm.R"], pose["forearm.R"] = arm["upper_arm.R"], arm["forearm.R"]
+    pose["cap_tip"] = (-16.0 + 4.0 * wave(t, 1, 0.3), 0.0, 6.0)
+    return pose
+
+
+def saci_throw_aim_pose(t: float) -> dict:
+    """Held while aiming: cocked, standing with the knee loaded."""
+    pose = _saci_cocked(t)
+    b = wave(t)
+    _saci_leg(pose, 12.0 + 1.5 * b, -26.0 - 3.0 * b)
+    return pose
+
+
+def saci_throw_aim_hop_pose(t: float) -> dict:
+    """Hopping while aiming: the hop's leg and body bounce under the cocked upper body."""
+    hop = saci_hop_pose(t)
+    pose = _saci_cocked(t)
+    for bone in ("thigh", "shin", "foot", ROOT_OFFSET):
+        pose[bone] = hop[bone]
+    pose["spine"] = (8.0 + hop["spine"][0] * 0.5, 0.0, 0.0)
+    return pose
+
+
+def saci_throw_pose(t: float) -> dict:
+    """Overarm throw with the right hand, from the cocked aim pose: the chest and spine lead the
+    whip and the arm follows over the top (release ~0.3), then it carries on down across the
+    body (~0.55) and the Saci settles back to standing."""
+    if t < 0.3:
+        u = t / 0.3
+        # The body turns first, the arm lags and catches up: a whip.
+        body, arm = _smooth(u ** 0.7), _smooth(u ** 1.4)
+        pose = _blend_poses(SACI_THROW_COCKED, SACI_THROW_RELEASE, body)
+        if arm < 0.5:
+            arm_pose = _blend_poses(SACI_THROW_COCKED, SACI_THROW_OVER, arm / 0.5)
+        else:
+            arm_pose = _blend_poses(SACI_THROW_OVER, SACI_THROW_RELEASE, (arm - 0.5) / 0.5)
+        for bone in ("upper_arm.R", "forearm.R"):
+            pose[bone] = arm_pose[bone]
+        _saci_leg(pose, 12.0 + 12.0 * body, -26.0 - 6.0 * body, toe=10.0 * body)
+    elif t < 0.55:
+        k = _smooth((t - 0.3) / 0.25)
+        pose = _blend_poses(SACI_THROW_RELEASE, SACI_THROW_FOLLOW, k)
+        _saci_leg(pose, 24.0 + 4.0 * k, -32.0 - 6.0 * k, toe=10.0 * (1.0 - k))
+    else:
+        k = _smooth((t - 0.55) / 0.45)
+        pose = _blend_poses(SACI_THROW_FOLLOW, _saci_rest_upper(), k)
+        pose["cap_tip"] = (18.0 * (1.0 - k) - 6.0 * math.sin(math.pi * k), 0.0, 0.0)
+        _saci_leg(pose, 28.0 - 21.0 * k, -38.0 + 24.0 * k)
     return pose
 
 
@@ -1499,7 +1612,9 @@ SACI_CLIP_SPECS = [
     ("interact", 10, saci_interact_pose, 5, False),
     ("carry_idle", 64, lambda t: saci_idle_pose(t, carry=True), 8, True),
     ("carry_hop", 12, lambda t: saci_hop_pose(t, carry=True), 8, True),
-    ("throw", 10, saci_throw_pose, 10, False),
+    ("throw", 12, saci_throw_pose, 12, False),
+    ("throw_aim", 48, saci_throw_aim_pose, 8, True),
+    ("throw_aim_hop", 12, saci_throw_aim_hop_pose, 8, True),
 ]
 
 

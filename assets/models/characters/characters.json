@@ -30,7 +30,9 @@
       "interact",
       "carry_idle",
       "carry_hop",
-      "throw"
+      "throw",
+      "throw_aim",
+      "throw_aim_hop"
     ],
     "height": 1.099,
     "looping": [
@@ -40,7 +42,9 @@
       "sneak_hop",
       "fall",
       "carry_idle",
-      "carry_hop"
+      "carry_hop",
+      "throw_aim",
+      "throw_aim_hop"
     ],
     "slots": [
       "saci_skin",
