@@ -96,6 +96,8 @@ func test_camera_rig_switches_modes() -> void:
 	saci.camera_mode_changed.connect(func(first_person: bool) -> void: modes.append(first_person))
 	check(not rig.is_first_person(), "starts in third person")
 	check_eq(rig.spring_arm.spring_length, rig.third_person_distance, "third-person arm length")
+	check(rig.third_person_distance < 3.0, "close behind the Saci (%.1f m)" % rig.third_person_distance)
+	check_eq(rig.pitch_degrees, -30.0, "gentle downward angle")
 	rig.set_mode(CameraRig.Mode.FIRST_PERSON, false)
 	check(saci.is_first_person(), "first person")
 	check_eq(rig.spring_arm.spring_length, 0.0, "camera at the eyes")

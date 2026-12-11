@@ -8,9 +8,9 @@ enum Mode { THIRD_PERSON, FIRST_PERSON }
 
 signal mode_changed(first_person: bool)
 
-@export var third_person_distance: float = 4.0
-@export var third_person_pitch: float = -45.0
-@export var third_person_pitch_range: Vector2 = Vector2(-70.0, -20.0)
+@export var third_person_distance: float = 2.5
+@export var third_person_pitch: float = -30.0
+@export var third_person_pitch_range: Vector2 = Vector2(-60.0, -10.0)
 @export var first_person_pitch_range: Vector2 = Vector2(-80.0, 80.0)
 @export var mouse_sensitivity: float = 0.15
 ## Right-stick turn speed in degrees per second at full deflection.
@@ -26,7 +26,7 @@ signal mode_changed(first_person: bool)
 @onready var camera: Camera3D = $Yaw/Pitch/SpringArm3D/Camera3D
 
 var mode: Mode = Mode.THIRD_PERSON
-var pitch_degrees: float = -45.0
+var pitch_degrees: float = -30.0
 var peek_window: Node3D = null
 var _mode_before_peek: Mode = Mode.THIRD_PERSON
 var _tween: Tween
