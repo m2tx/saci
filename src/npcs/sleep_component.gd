@@ -29,6 +29,7 @@ const REST_FAILED_THRESHOLD: float = 0.2
 	set(value):
 		profile = value
 		if profile != null:
+			home_building = profile.home_building
 			time_to_deep_sleep_hours = profile.time_to_deep_sleep_hours
 			tiredness_factor = profile.tiredness_factor
 @export var time_to_deep_sleep_hours: float = 3.0
@@ -41,6 +42,11 @@ const REST_FAILED_THRESHOLD: float = 0.2
 @export var delay_hours: float = 2.0
 
 var npc_id: StringName = &""
+## Building the sleeper lives in (from the profile): noises from another building's doors
+## don't reach it (GDD §4.1).
+var home_building: StringName = &""
+## Where the noise that last woke the sleeper came from.
+var last_wake_origin: Vector3 = Vector3.ZERO
 var resting: bool = false
 var asleep: bool = false
 var hours_asleep: float = 0.0
@@ -129,9 +135,16 @@ func would_wake(perceived: float) -> bool:
 	return asleep and perceived > sleep_depth
 
 
+## Whether a noise reaches the bed at all: a building's door is heard only by the people
+## who live in that building.
+func can_hear(noise: NoiseEvent) -> bool:
+	return noise.building_id.is_empty() or noise.building_id == home_building
+
+
 ## SoundSystem listener callback.
 func hear_noise(noise: NoiseEvent) -> void:
-	if would_wake(noise.perceived):
+	if can_hear(noise) and would_wake(noise.perceived):
+		last_wake_origin = noise.origin
 		wake_up(noise.source_type)
 
 

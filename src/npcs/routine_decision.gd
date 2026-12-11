@@ -7,6 +7,7 @@
 ## 3. Required item missing → SEARCH_ITEM at the smithy, then the fallback; an item Otto
 ##    cannot make (ItemData.replaceable false) → the owner wanders the village searching.
 ## 4. Otherwise the block itself.
+## Then, at max alert (Capital Guards here), a PATROL takes the block's `max_alert_marker`.
 class_name RoutineDecision
 extends RefCounted
 
@@ -17,7 +18,7 @@ const REPLACEMENT_MARKER: StringName = &"smithy_spot_anvil"
 const WORK_ACTIONS: Array[RoutineBlock.Action] = [
 	RoutineBlock.Action.WORK, RoutineBlock.Action.PATROL, RoutineBlock.Action.GATHER,
 	RoutineBlock.Action.DELIVER, RoutineBlock.Action.CUT_WOOD, RoutineBlock.Action.LIGHT_TORCHES,
-	RoutineBlock.Action.FISH,
+	RoutineBlock.Action.FISH, RoutineBlock.Action.SEARCH_FOREST,
 ]
 
 var block: RoutineBlock
@@ -60,6 +61,9 @@ static func decide(p_block: RoutineBlock, world: Node, work_blocked: bool, home_
 		decision.missing_item_id = p_block.required_item_id
 		decision.after_search_action = p_block.fallback_action
 		decision.after_search_marker = fallback_marker
+	if decision.action == RoutineBlock.Action.PATROL and not p_block.max_alert_marker.is_empty() \
+			and int(world.get(&"security_alert_level")) == WorldState.AlertLevel.CAPITAL_GUARDS:
+		decision.marker = p_block.max_alert_marker
 	return decision
 
 

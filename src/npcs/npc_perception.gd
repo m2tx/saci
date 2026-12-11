@@ -50,6 +50,9 @@ var _seen_time: float = 0.0
 var _item_scan: float = 0.0
 ## Which dropped items this NPC notices (the brain sets it: any not already claimed).
 var item_filter: Callable = func(_item: StealableItem) -> bool: return false
+## Building this NPC is in now (empty outdoors); the brain sets it. Inside a building, the
+## doors of another building are not heard (GDD §4.1).
+var building_provider: Callable = func() -> String: return ""
 
 
 func _init() -> void:
@@ -163,8 +166,17 @@ func has_line_of_sight(point: Vector3) -> bool:
 
 ## SoundSystem listener callback (awake hearing).
 func hear_noise(noise: NoiseEvent) -> void:
-	if enabled and noise.source_type in suspicious_sounds and noise.perceived > hearing_threshold:
+	if enabled and can_hear(noise) and noise.source_type in suspicious_sounds \
+			and noise.perceived > hearing_threshold:
 		noise_heard.emit(noise)
+
+
+## Outdoors every noise carries; inside a building, another building's doors don't.
+func can_hear(noise: NoiseEvent) -> bool:
+	if noise.building_id.is_empty():
+		return true
+	var inside: String = building_provider.call()
+	return inside.is_empty() or inside == String(noise.building_id)
 
 
 func _on_alert_level_changed(level: int, _previous: int) -> void:

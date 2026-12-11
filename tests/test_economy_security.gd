@@ -359,11 +359,14 @@ func test_game_scene_economy_and_security() -> void:
 		if security.guards.all(func(guard: Npc) -> bool: return guard.brain.started):
 			break
 	var ids: Array[StringName] = []
-	for guard: Node3D in security.guards:
-		var npc: Npc = guard as Npc
+	for i: int in security.guards.size():
+		var npc: Npc = security.guards[i] as Npc
 		check(npc.is_in_group(Npc.GROUP), "guard is an NPC")
 		check(npc.brain.started, "guard brain running")
-		check_eq(npc.brain.target_marker, &"VillagePatrolRoute", "guard patrols the village")
+		if i < security.forest_searcher_count:
+			check(npc.brain.is_searching_forest(), "the first guard searches the forest by day")
+		else:
+			check_eq(npc.brain.target_marker, &"HouseRoundsRoute", "the other guard walks round the houses")
 		ids.append(npc.npc_id)
 	check(ids.size() == 2 and ids[0] != ids[1], "guards have distinct ids")
 	var guards: Array[Node3D] = security.guards.duplicate()

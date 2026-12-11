@@ -6,6 +6,12 @@ extends Node
 @warning_ignore("unused_signal")
 signal noise_emitted(origin: Vector3, radius: float, intensity: float, source_type: StringName)
 
+## A sound made by part of a building (its doors): inside, only the people of that
+## building hear it (GDD §4.1); `building_id` is the Building's id.
+@warning_ignore("unused_signal")
+signal building_noise_emitted(origin: Vector3, radius: float, intensity: float,
+		source_type: StringName, building_id: StringName)
+
 ## The Saci picked an item up (it is now missing from its owner).
 @warning_ignore("unused_signal")
 signal item_stolen(item_id: StringName)
@@ -92,3 +98,7 @@ signal rumor_spread(item_id: StringName, npc_id: StringName)
 ## Dona Zulmira recognised a sign of the Saci; `sign` keys a flavour text (FOLK_SIGN_*).
 @warning_ignore("unused_signal")
 signal folk_sign_noticed(npc_id: StringName, sign: StringName)
+
+## A Capital Guard went to search the forest for hidden items (max alert, GDD §4.3).
+@warning_ignore("unused_signal")
+signal forest_search_started(npc_id: StringName)

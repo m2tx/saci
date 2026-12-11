@@ -54,7 +54,7 @@ func next_start_of(actions: Array, hour: float) -> float:
 func get_marker_names() -> Array[StringName]:
 	var names: Array[StringName] = []
 	for block: RoutineBlock in blocks:
-		for marker: StringName in [block.target_marker, block.fallback_marker]:
+		for marker: StringName in [block.target_marker, block.fallback_marker, block.max_alert_marker]:
 			if not marker.is_empty() and marker not in names:
 				names.append(marker)
 	return names
@@ -78,7 +78,7 @@ func validate() -> PackedStringArray:
 			errors.append("%s: start_hour %s out of range" % [npc_id, block.start_hour])
 		if block.start_hour <= previous:
 			errors.append("%s: blocks not sorted at %s" % [npc_id, block.start_hour])
-		if block.target_marker.is_empty():
+		if block.target_marker.is_empty() and block.action_state != RoutineBlock.Action.SEARCH_FOREST:
 			errors.append("%s: block at %s has no target_marker" % [npc_id, block.start_hour])
 		previous = block.start_hour
 		has_sleep = has_sleep or block.action_state == RoutineBlock.Action.SLEEP

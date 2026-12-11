@@ -62,5 +62,32 @@ func _closest_on_outline(flat: Vector2) -> Vector2:
 	return best
 
 
+## A random point `min_depth`–`max_depth` (m) out into the forest: from a random spot on
+## the outline (edges weighted by length), along that edge's outward normal. y = 0.
+func random_forest_point(min_depth: float, max_depth: float) -> Vector3:
+	if polygon.size() < 3:
+		return Vector3.ZERO
+	var count: int = polygon.size()
+	var total: float = 0.0
+	for i: int in count:
+		total += polygon[i].distance_to(polygon[(i + 1) % count])
+	var pick: float = randf() * total
+	var index: int = 0
+	for i: int in count:
+		var length: float = polygon[i].distance_to(polygon[(i + 1) % count])
+		if pick <= length or i == count - 1:
+			index = i
+			break
+		pick -= length
+	var a: Vector2 = polygon[index]
+	var b: Vector2 = polygon[(index + 1) % count]
+	var on_edge: Vector2 = a.lerp(b, randf())
+	var normal: Vector2 = (b - a).orthogonal().normalized()
+	if Geometry2D.is_point_in_polygon(on_edge + normal * 0.1, polygon):
+		normal = -normal
+	var flat: Vector2 = on_edge + normal * randf_range(min_depth, max_depth)
+	return Vector3(flat.x, 0.0, flat.y)
+
+
 static func _flat(point: Vector3) -> Vector2:
 	return Vector2(point.x, point.z)

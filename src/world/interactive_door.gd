@@ -40,10 +40,15 @@ var panel: AnimatableBody3D
 var angle_degrees: float = 0.0:
 	set = _apply_angle
 var force_count: int = 0
+## Id of the Building this door belongs to (empty outside a building, e.g. in tests):
+## its noises are heard inside only by the people of that building (GDD §4.1).
+var building_id: StringName = &""
 var _tween: Tween
 
 
 func _ready() -> void:
+	if building_id.is_empty():
+		building_id = find_building_id(self)
 	_build()
 	_apply_angle(open_angle_degrees if state == State.OPEN else 0.0)
 
@@ -143,7 +148,21 @@ func _set_state(value: State) -> void:
 
 func _emit_noise(radius: float, intensity: float, source_type: StringName) -> void:
 	var origin: Vector3 = global_position if is_inside_tree() else position
-	EventBus.noise_emitted.emit(origin + Vector3.UP * height * 0.5, radius, intensity, source_type)
+	origin += Vector3.UP * height * 0.5
+	if building_id.is_empty():
+		EventBus.noise_emitted.emit(origin, radius, intensity, source_type)
+	else:
+		EventBus.building_noise_emitted.emit(origin, radius, intensity, source_type, building_id)
+
+
+## Id of the nearest Building above `node`; empty when there is none.
+static func find_building_id(node: Node) -> StringName:
+	var current: Node = node.get_parent()
+	while current != null:
+		if current is Building:
+			return (current as Building).building_id
+		current = current.get_parent()
+	return &""
 
 
 func _swing(target_degrees: float, duration: float) -> void:

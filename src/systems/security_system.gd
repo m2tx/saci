@@ -5,7 +5,8 @@
 ## WorldState.security_alert_level:
 ##   attention ≥ heightened_threshold      → HEIGHTENED (warned villagers see farther)
 ##   attention ≥ capital_guards_threshold  → CAPITAL_GUARDS: `guard_count` Capital Guards
-##     patrol the village for `guard_duration_hours`, then leave; attention drops back
+##     come for `guard_duration_hours` (one searches the forest by day, the others walk the
+##     rounds around the houses), then leave; attention drops back
 ##     to heightened_threshold and keeps decaying.
 class_name SecuritySystem
 extends Node3D
@@ -25,7 +26,11 @@ const ITEM_DATA_PATH: String = "res://assets/data/items/%s.tres"
 @export var guard_scene: PackedScene
 @export var guard_count: int = 2
 ## Guards start at evenly spread children of this marker (they patrol it).
-@export var guard_marker: StringName = &"VillagePatrolRoute"
+@export var guard_marker: StringName = &"HouseRoundsRoute"
+## The first `forest_searcher_count` guards follow this routine instead of the profile's:
+## the forest by day, the house rounds by night (GDD §4.3). The others keep the rounds.
+@export var forest_routine: RoutineResource
+@export var forest_searcher_count: int = 1
 
 var attention: float = 0.0
 ## Game hours the Capital Guards stay; 0 when they are not here.
@@ -151,6 +156,9 @@ func _spawn_guards() -> void:
 		var sleep: Node = guard.get_node_or_null(^"SleepComponent")
 		if sleep != null:
 			sleep.set(&"npc_id", guard_id)
+		var brain: NPCBrain = guard.get_node_or_null(^"NPCBrain") as NPCBrain
+		if brain != null and i < forest_searcher_count and forest_routine != null:
+			brain.routine_override = forest_routine
 		guards.append(guard)
 
 

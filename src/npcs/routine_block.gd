@@ -4,7 +4,7 @@ class_name RoutineBlock
 extends Resource
 
 ## New values go at the end: routines store them as integers.
-enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD, LIGHT_TORCHES, FISH }
+enum Action { SLEEP, IDLE, WORK, PATROL, GATHER, DELIVER, SOCIALIZE, CUT_WOOD, LIGHT_TORCHES, FISH, SEARCH_FOREST }
 enum Condition { NONE, FIREWOOD_LOW, TORCHES_DOUSED }
 
 @export_range(0.0, 24.0, 0.25) var start_hour: float = 0.0
@@ -18,6 +18,9 @@ enum Condition { NONE, FIREWOOD_LOW, TORCHES_DOUSED }
 @export var condition: Condition = Condition.NONE
 @export var fallback_action: Action = Action.IDLE
 @export var fallback_marker: StringName
+## While the Capital Guards are in the village (max alert), a PATROL of this block (or its
+## PATROL fallback) walks this route instead (GDD §4.3: rounds around the houses).
+@export var max_alert_marker: StringName
 
 
 ## `world` is the WorldState (passed in to keep this testable).

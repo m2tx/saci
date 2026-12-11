@@ -8,6 +8,9 @@ var radius: float
 ## Loudness at the source, 0..1.
 var intensity: float
 var source_type: StringName
+## Building the noise came from (its doors); empty for noises outdoors. Inside, only the
+## people of that building hear it.
+var building_id: StringName = &""
 ## Distance from the origin to this listener.
 var distance: float
 ## Attenuation subtracted by active continuous emitters (anvil, tavern).

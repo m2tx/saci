@@ -33,6 +33,7 @@
 [ext_resource type="Script" path="res://src/systems/firewood_economy.gd" id="41_economy"]
 [ext_resource type="Script" path="res://src/systems/security_system.gd" id="42_security"]
 [ext_resource type="PackedScene" path="res://src/npcs/capital_guard.tscn" id="43_guard"]
+[ext_resource type="Resource" path="res://assets/data/routines/capital_guard_forest_routine.tres" id="44_forest_routine"]
 [ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="50_hud"]
 [ext_resource type="PackedScene" path="res://src/ui/debug_overlay.tscn" id="51_debug"]
 [ext_resource type="PackedScene" path="res://src/ui/pause_menu.tscn" id="52_pause"]
@@ -166,6 +167,7 @@ script = ExtResource("41_economy")
 [node name="SecuritySystem" type="Node3D" parent="Systems"]
 script = ExtResource("42_security")
 guard_scene = ExtResource("43_guard")
+forest_routine = ExtResource("44_forest_routine")
 
 [node name="Hud" parent="." instance=ExtResource("50_hud")]
 

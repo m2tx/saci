@@ -32,6 +32,8 @@ func _ready() -> void:
 		push(tr(FolkSignWatcher.text_key_for(sign))))
 	EventBus.capital_guards_arrived.connect(func(_count: int) -> void: push(tr("MSG_GUARDS_ARRIVED")))
 	EventBus.capital_guards_left.connect(func() -> void: push(tr("MSG_GUARDS_LEFT")))
+	EventBus.forest_search_started.connect(func(_npc_id: StringName) -> void:
+		push(tr("MSG_GUARD_FOREST_SEARCH")))
 	EventBus.alert_level_changed.connect(func(level: int, previous: int) -> void:
 		push(alert_message(level, previous)))
 	EventBus.cave_threatened.connect(func(_progress: float) -> void: push(tr("MSG_CAVE_THREATENED")))

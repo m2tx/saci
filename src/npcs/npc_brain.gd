@@ -27,6 +27,10 @@ const TOOL_ACTIONS: Array[RoutineBlock.Action] = [RoutineBlock.Action.CUT_WOOD, 
 const WANDER_CENTER_MARKER: StringName = &"PlazaMarker"
 ## Chat circle radius when the NPC has no voice (matches NpcVoice.chat_distance).
 const DEFAULT_CHAT_DISTANCE: float = 4.0
+## Sounds of the NPC's own door: woken by one, it gets up to check (GDD §4.1).
+const DOOR_SOUNDS: Array[StringName] = [&"door_open", &"door_close", &"door_force"]
+## The Saci's stash: a forest search keeps away from it (GDD §4.3, the cave stays safe).
+const CAVE_MARKER: StringName = &"cave_spot_drop_zone"
 
 ## Tiago: investigates what the guard post hears and keeps it listening while awake.
 @export var responds_to_guard_alerts: bool = false
@@ -34,6 +38,8 @@ const DEFAULT_CHAT_DISTANCE: float = 4.0
 @export var alert_minutes: float = 5.0
 ## Game minutes looking around at a noise's origin.
 @export var investigate_minutes: float = 20.0
+## Game minutes a resident woken by its door looks around there before going back to bed.
+@export var door_check_minutes: float = 5.0
 ## Game minutes asking around at the smithy when an item is missing.
 @export var search_minutes: float = 30.0
 ## Game minutes at each patrol point.
@@ -58,6 +64,13 @@ const DEFAULT_CHAT_DISTANCE: float = 4.0
 ## minutes) the NPC looks around at each stop.
 @export var wander_radius: float = 22.0
 @export var wander_pause_minutes: float = 4.0
+## Searching the forest for hidden items (a Capital Guard at max alert, GDD §4.3): how
+## deep past the meadow's edge (m), game minutes looking around at each stop, and how far
+## from the cave the search keeps.
+@export var forest_search_min_depth: float = 3.0
+@export var forest_search_depth: float = 18.0
+@export var forest_search_pause_minutes: float = 4.0
+@export var cave_avoid_radius: float = 15.0
 @export var lose_sight_seconds: float = 3.0
 ## Close enough (m) to hand an item back to its owner.
 @export var hand_over_distance: float = 1.8
@@ -124,6 +137,16 @@ var _return_minutes: float = 0.0
 var _wandering: bool = false
 ## -1: the night routine is rolled per day; 0 / 1 force the day / night agenda (tests).
 var forced_night_routine: int = -1
+## Replaces the profile's routine (the Capital Guard sent to search the forest).
+var routine_override: RoutineResource
+## The current INVESTIGATE is a resident checking its door after being woken by it.
+var _checking_door: bool = false
+## WORK of a SEARCH_FOREST block: walking from point to point in the forest.
+var _forest_searching: bool = false
+## The village was at max alert (Capital Guards) when the block was planned.
+var _last_max_alert: bool = false
+## The SEARCH_FOREST block already announced (EventBus.forest_search_started).
+var _announced_forest_block: RoutineBlock
 var _chop_minutes: float = 0.0
 
 
@@ -139,6 +162,7 @@ func setup(owner_npc: Npc) -> void:
 	npc.perception.noise_heard.connect(_on_noise_heard)
 	npc.perception.item_spotted.connect(_on_item_spotted)
 	npc.perception.item_filter = cares_about
+	npc.perception.building_provider = current_building
 	npc.perception.always_warned = is_guard()
 	if responds_to_guard_alerts:
 		EventBus.guard_alerted.connect(_on_guard_alerted)
@@ -172,6 +196,8 @@ func start() -> void:
 
 
 func get_routine() -> RoutineResource:
+	if routine_override != null:
+		return routine_override
 	if npc.profile == null:
 		return null
 	return npc.profile.night_routine if uses_night_routine() else npc.profile.routine
@@ -218,11 +244,14 @@ func replan(snap: bool = false) -> void:
 	_finish_block()
 	current_block = routine.get_block_at(TimeManager.get_hour_float())
 	_last_blocked = is_work_blocked()
+	_last_max_alert = is_max_alert()
 	decision = RoutineDecision.decide(current_block, WorldState, _last_blocked, get_home_marker())
 	if decision.is_search():
 		go_to(decision.marker, State.SEARCH_ITEM, snap)
 	elif decision.is_wander_search():
 		_start_wander_search()
+	elif decision.action == RoutineBlock.Action.SEARCH_FOREST:
+		_start_forest_search(snap)
 	else:
 		go_to(decision.marker, state_for_action(decision.action), snap)
 
@@ -336,7 +365,10 @@ func _on_time_advanced(game_minutes: float) -> void:
 						chop_noise_intensity, &"axe_chop")
 					if npc.voice != null:
 						npc.voice.play_chop()
-			if _is_lighting_torches(state):
+			if _forest_searching:
+				if _arrived and _state_minutes >= forest_search_pause_minutes:
+					_walk_to_forest_point()
+			elif _is_lighting_torches(state):
 				if _arrived and _state_minutes >= light_torch_minutes:
 					_next_torch()
 			elif not _patrol_points.is_empty() and _state_minutes >= patrol_pause_minutes:
@@ -362,7 +394,7 @@ func _on_time_advanced(game_minutes: float) -> void:
 		State.INVESTIGATE:
 			if _searching_for_player:
 				_update_player_search(game_minutes)
-			elif _arrived and _state_minutes >= investigate_minutes:
+			elif _arrived and _state_minutes >= (door_check_minutes if _checking_door else investigate_minutes):
 				resume_routine()
 		State.RETURN_ITEM:
 			_return_minutes += game_minutes
@@ -378,13 +410,20 @@ func _on_time_advanced(game_minutes: float) -> void:
 
 func _routine_changed() -> bool:
 	var routine: RoutineResource = get_routine()
-	return routine.get_block_at(TimeManager.get_hour_float()) != current_block or is_work_blocked() != _last_blocked
+	return routine.get_block_at(TimeManager.get_hour_float()) != current_block \
+		or is_work_blocked() != _last_blocked or is_max_alert() != _last_max_alert
+
+
+## Capital Guards are in the village: patrols may take their max-alert route.
+static func is_max_alert() -> bool:
+	return WorldState.security_alert_level == WorldState.AlertLevel.CAPITAL_GUARDS
 
 
 func resume_routine() -> void:
 	_abandon_return()
 	_has_investigate_point = false
 	_searching_for_player = false
+	_checking_door = false
 	_search_minutes = 0.0
 	npc.perception.enabled = true
 	replan()
@@ -394,6 +433,7 @@ func resume_routine() -> void:
 func investigate(point: Vector3) -> void:
 	_leave_bed()
 	_searching_for_player = false
+	_checking_door = false
 	_search_minutes = 0.0
 	_walk_to_investigate(point)
 
@@ -406,6 +446,27 @@ func start_player_search(point: Vector3) -> void:
 	_searching_for_player = true
 	_search_center = point
 	_search_minutes = 0.0
+
+
+## Woken by its own door: gets up, walks there and looks around for `door_check_minutes`,
+## then goes back to its routine (to bed at night). The lost rest is not given back.
+func check_door(origin: Vector3) -> void:
+	investigate(origin)
+	_checking_door = true
+
+
+func is_checking_door() -> bool:
+	return state == State.INVESTIGATE and _checking_door
+
+
+## Building the NPC is in: the building of the spot it has reached in its routine; empty
+## while walking or outdoors (world markers, routes, the forest).
+func current_building() -> String:
+	if not started or not is_in_routine() or state == State.WALK_TO or not _arrived:
+		return ""
+	if not _patrol_points.is_empty() or _forest_searching or _wandering or is_instance_valid(_cut_target):
+		return ""
+	return building_of(target_marker)
 
 
 func is_guard() -> bool:
@@ -748,8 +809,11 @@ func find_npc(npc_id: StringName) -> Npc:
 	return null
 
 
-func _on_woke_up(_cause: StringName) -> void:
+func _on_woke_up(cause: StringName) -> void:
 	if state != State.SLEEP:
+		return
+	if cause in DOOR_SOUNDS:
+		check_door(npc.sleep.last_wake_origin)
 		return
 	# Light sleeper woke: alert in bed, eyes open; dozes off again or gets up when rest ends.
 	_alert_in_bed = true
@@ -821,6 +885,7 @@ func _finish_block() -> void:
 	cut_hours = 0.0
 	_chop_minutes = 0.0
 	_wandering = false
+	_forest_searching = false
 	_cut_target = null
 	if not _held_item.is_empty():
 		var spawner: ItemSpawner = _item_spawner()
@@ -880,6 +945,57 @@ func _on_item_back(item_id: StringName) -> void:
 	_noticed_missing.erase(item_id)
 	if is_wandering() and decision != null and decision.missing_item_id == item_id:
 		resume_routine()
+
+
+# --- the forest search (a Capital Guard at max alert, GDD §4.3) -------------------------
+
+
+func is_searching_forest() -> bool:
+	return state == State.WORK and _forest_searching
+
+
+## Walks the forest from point to point by day looking for items the Saci hid there; what
+## it spots is taken back to its owner (RETURN_ITEM), then the search goes on.
+func _start_forest_search(snap: bool = false) -> void:
+	_leave_bed()
+	target_marker = decision.marker
+	_patrol_points.clear()
+	_cut_target = null
+	_forest_searching = true
+	_set_state(State.WORK)
+	if _announced_forest_block != current_block:  # once per block, not after each return
+		_announced_forest_block = current_block
+		EventBus.forest_search_started.emit(npc.npc_id)
+	if snap:
+		npc.teleport_to(pick_forest_point())
+		_arrived = true
+		_state_minutes = 0.0
+		return
+	_walk_to_forest_point()
+
+
+func _walk_to_forest_point() -> void:
+	_arrived = false
+	_state_minutes = 0.0
+	npc.navigate_to(pick_forest_point())
+
+
+## A random walkable point in the forest, `forest_search_min_depth`–`forest_search_depth`
+## past the meadow's edge and at least `cave_avoid_radius` from the cave. Falls back to the
+## NPC's own position without a clearing (scenes without the main world).
+func pick_forest_point() -> Vector3:
+	var clearing: VillageClearing = npc.get_clearing()
+	if clearing == null or clearing.polygon.size() < 3:
+		return npc.global_position
+	var cave: Node3D = MarkerLookup.find(npc, CAVE_MARKER)
+	var point: Vector3 = npc.global_position
+	for attempt: int in 16:
+		point = npc.floor_point(clearing.random_forest_point(forest_search_min_depth, forest_search_depth))
+		var depth: float = clearing.forest_depth(point)
+		var near_cave: bool = cave != null and _flat_distance(point, cave.global_position) < cave_avoid_radius
+		if depth >= forest_search_min_depth * 0.5 and not near_cave:
+			break
+	return point
 
 
 func is_fishing() -> bool:

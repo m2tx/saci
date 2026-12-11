@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RoutineResource" format=3]
+
+[ext_resource type="Script" path="res://src/npcs/routine_block.gd" id="1_block"]
+[ext_resource type="Script" path="res://src/npcs/routine_resource.gd" id="2_routine"]
+
+[sub_resource type="Resource" id="Resource_night_rounds"]
+script = ExtResource("1_block")
+target_marker = &"HouseRoundsRoute"
+action_state = 3
+
+[sub_resource type="Resource" id="Resource_forest"]
+script = ExtResource("1_block")
+start_hour = 7.0
+action_state = 10
+
+[sub_resource type="Resource" id="Resource_evening_rounds"]
+script = ExtResource("1_block")
+start_hour = 18.0
+target_marker = &"HouseRoundsRoute"
+action_state = 3
+
+[resource]
+script = ExtResource("2_routine")
+npc_id = &"capital_guard"
+blocks = Array[ExtResource("1_block")]([SubResource("Resource_night_rounds"), SubResource("Resource_forest"), SubResource("Resource_evening_rounds")])

@@ -75,6 +75,7 @@ MSG_ITEM_RETURNED,%s achou e devolveu a %s: %s.
 MSG_ITEM_FOUND,%s achou de volta: %s.
 MSG_RUMOR,%s anda espalhando pela vila: “%s sumiu!”
 MSG_GUARDS_ARRIVED,Guardas da Capital chegaram ao vilarejo!
+MSG_GUARD_FOREST_SEARCH,Um guarda da capital foi vasculhar a mata.
 MSG_GUARDS_LEFT,Os Guardas da Capital voltaram para a Capital.
 MSG_ALERT_HEIGHTENED,O vilarejo está desconfiado: vigilância aumentada.
 MSG_ALERT_NORMAL,O vilarejo se acalmou.

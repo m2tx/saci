@@ -14,6 +14,7 @@ script = ExtResource("1_8qvrm")
 start_hour = 8.0
 target_marker = &"VillagePatrolRoute"
 action_state = 3
+max_alert_marker = &"HouseRoundsRoute"
 
 [sub_resource type="Resource" id="Resource_dfder"]
 script = ExtResource("1_8qvrm")
@@ -26,6 +27,7 @@ script = ExtResource("1_8qvrm")
 start_hour = 15.0
 target_marker = &"VillagePatrolRoute"
 action_state = 3
+max_alert_marker = &"HouseRoundsRoute"
 
 [sub_resource type="Resource" id="Resource_t0rch"]
 script = ExtResource("1_8qvrm")
@@ -35,6 +37,7 @@ action_state = 8
 condition = 2
 fallback_action = 3
 fallback_marker = &"VillagePatrolRoute"
+max_alert_marker = &"HouseRoundsRoute"
 
 [sub_resource type="Resource" id="Resource_wal4u"]
 script = ExtResource("1_8qvrm")

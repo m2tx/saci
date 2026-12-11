@@ -10,7 +10,7 @@ const ITEM_IDS: Array[StringName] = [
 ]
 ## Outdoor markers Stage 3 must place in main_world.tscn.
 const WORLD_MARKERS: Array[StringName] = [
-	&"ForestCutMarker", &"ForestEdgeHerbsMarker", &"PlazaMarker", &"VillagePatrolRoute", &"TorchRoute",
+	&"ForestCutMarker", &"ForestEdgeHerbsMarker", &"PlazaMarker", &"VillagePatrolRoute", &"HouseRoundsRoute", &"TorchRoute",
 	&"LumberjackWoodpileCheck", &"LakeFishingSpot", &"LakeFishingSpot2",
 ]
 const BUILDINGS_JSON: String = "res://assets/models/buildings/buildings.json"

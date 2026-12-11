@@ -17,24 +17,28 @@ signal noise_processed(origin: Vector3, radius: float, intensity: float, source_
 
 func _ready() -> void:
 	EventBus.noise_emitted.connect(propagate)
+	EventBus.building_noise_emitted.connect(propagate)
 
 
-func propagate(origin: Vector3, radius: float, intensity: float, source_type: StringName) -> void:
+## `building_id`: the building the noise came from (doors), empty outdoors.
+func propagate(origin: Vector3, radius: float, intensity: float, source_type: StringName,
+		building_id: StringName = &"") -> void:
 	var emitters: Array[Node] = get_tree().get_nodes_in_group(EMITTER_GROUP)
 	for listener: Node in get_tree().get_nodes_in_group(LISTENER_GROUP):
 		var listener_3d: Node3D = listener as Node3D
 		if listener_3d == null or not listener.has_method(&"hear_noise"):
 			continue
 		var noise: NoiseEvent = build_event(origin, radius, intensity, source_type,
-			listener_3d.global_position, emitters)
+			listener_3d.global_position, emitters, building_id)
 		listener.call(&"hear_noise", noise)
 	noise_processed.emit(origin, radius, intensity, source_type)
 
 
 ## Builds the NoiseEvent one listener at `listener_position` receives.
 static func build_event(origin: Vector3, radius: float, intensity: float, source_type: StringName,
-		listener_position: Vector3, emitters: Array[Node]) -> NoiseEvent:
+		listener_position: Vector3, emitters: Array[Node], building_id: StringName = &"") -> NoiseEvent:
 	var noise: NoiseEvent = NoiseEvent.new(origin, radius, intensity, source_type)
+	noise.building_id = building_id
 	noise.distance = origin.distance_to(listener_position)
 	noise.masking = masking_at(origin, listener_position, emitters)
 	noise.perceived = clampf(attenuate(intensity, noise.distance, radius) - noise.masking, 0.0, 1.0)

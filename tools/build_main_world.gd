@@ -193,6 +193,15 @@ const PATROL_POINTS: Array[Vector3] = [
 	Vector3(-22, 0, 2), Vector3(-6, 0, 3), Vector3(10, 0, 3), Vector3(22, 0, 3),
 	Vector3(16, 0, -3), Vector3(0, 0, -3), Vector3(-16, 0, -3),
 ]
+## Rounds around the houses (GDD §4.3), walked by the guards while the Capital Guards are
+## in the village: behind and beside each house, off doorways and props. Clockwise from
+## the healer's house.
+const HOUSE_ROUND_POINTS: Array[Vector3] = [
+	Vector3(-34.5, 0, -22), Vector3(-28, 0, -17), Vector3(-19, 0, -17), Vector3(-9, 0, -18),
+	Vector3(3, 0, -18), Vector3(12, 0, -18), Vector3(19.5, 0, -12), Vector3(26, 0, 21),
+	Vector3(39, 0, 24), Vector3(31, 0, 32), Vector3(14, 0, 15), Vector3(6, 0, 18.5),
+	Vector3(-3, 0, 18.5), Vector3(-10, 0, 18.5), Vector3(-16.5, 0, 15),
+]
 ## Fire torches on posts along the street, the plaza and the farm road (no electricity).
 const TORCH_POSTS: Array[Vector3] = [
 	Vector3(-30, 0, -3.2), Vector3(-16, 0, 3.2), Vector3(0, 0, -3.2), Vector3(16, 0, 3.2),
@@ -932,6 +941,10 @@ func _build_markers(world: Node3D) -> void:
 	for i: int in PATROL_POINTS.size():
 		var point: Marker3D = _add(route, Marker3D.new(), "PatrolPoint%d" % i, world)
 		point.position = PATROL_POINTS[i]
+	var rounds: Node3D = _add(markers, Node3D.new(), "HouseRoundsRoute", world)
+	for i: int in HOUSE_ROUND_POINTS.size():
+		var point: Marker3D = _add(rounds, Marker3D.new(), "HousePoint%d" % i, world)
+		point.position = HOUSE_ROUND_POINTS[i]
 
 
 func _build_village_props(world: Node3D) -> void:
