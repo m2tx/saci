@@ -257,6 +257,7 @@ Para atender à regra de câmera em **3ª pessoa** (ocultar telhado e paredes Le
    * `<nome>_floor_interior` $\rightarrow$ Piso, mobiliário fixo, janelas e batentes (sempre visíveis).
    * `<nome>_col` $\rightarrow$ Sufixo padrão do Godot (`-col`) para geração automática de `StaticBody3D` / `CollisionShape3D` na importação.
      As casas colidem por volumes simples (caixas das paredes, piso e móveis; o prisma liso do telhado em `<nome>_roof_col`): beirais, telhas, caibros, cunhais e outros detalhes decorativos são só visuais. Detalhes das fachadas Leste/Oeste ficam em `_walls_ew`, os das Norte/Sul em `_walls_ns` e os do beiral em `_roof`.
+     As folhas das portas usam `props/door_panel.glb` (tábuas verticais, travessas em Z, dobradiças de ferro, argola e tranca), escalado ao tamanho da folha e tingido com a `door_color` do prédio (`buildings.json`); a colisão continua uma caixa. As janelas têm moldura com cornija, peitoril interno e duas folhas de tábua e sarrafo abertas rentes à parede externa, na cor do acabamento; nada fica dentro do vão (espiar continua livre).
 3. **Gatilho de Interior (`InteriorZone`):**
    * Cada construção possui uma `Area3D` cobrindo seu volume interno.
    * **Sinais:** `body_entered` / `body_exited` verificando o grupo `"player"`.
