@@ -1,5 +1,6 @@
 {
   "bakery": {
+    "door_color": "#2f5d43",
     "footprint": [
       9.0,
       7.0
@@ -448,6 +449,7 @@
     "wall_height": 3.7
   },
   "farm": {
+    "door_color": "#76522f",
     "footprint": [
       7.0,
       6.0
@@ -570,6 +572,7 @@
     "wall_height": 2.0
   },
   "fruit_stand": {
+    "door_color": "#8a3a26",
     "footprint": [
       6.0,
       8.0
@@ -624,6 +627,7 @@
     "wall_height": 2.6
   },
   "guard_post": {
+    "door_color": "#7a2219",
     "footprint": [
       3.0,
       3.0
@@ -690,6 +694,7 @@
     "wall_height": 2.6
   },
   "healer_house": {
+    "door_color": "#3a6f96",
     "footprint": [
       6.0,
       6.0
@@ -783,6 +788,7 @@
     "wall_height": 2.7
   },
   "lumberjack_house": {
+    "door_color": "#6b4626",
     "footprint": [
       6.0,
       5.0
@@ -863,6 +869,7 @@
     "wall_height": 2.8
   },
   "smithy": {
+    "door_color": "#4b382a",
     "footprint": [
       10.0,
       7.0
@@ -957,6 +964,7 @@
     "wall_height": 3.2
   },
   "tavern": {
+    "door_color": "#5a2a20",
     "footprint": [
       10.0,
       8.0

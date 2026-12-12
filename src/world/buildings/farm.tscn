@@ -15,58 +15,60 @@ size = Vector3(1.4, 2, 1.2)
 [sub_resource type="BoxShape3D" id="BoxShape3D_63g7x"]
 size = Vector3(1.4, 2, 1.2)
 
-[node name="Farm" type="Node3D" unique_id=711060705]
+[node name="Farm" type="Node3D" unique_id=1084246326]
 script = ExtResource("1_u01bg")
 building_id = &"farm"
 
-[node name="Model" type="Node3D" parent="." unique_id=1214204152 instance=ExtResource("2_6dple")]
+[node name="Model" type="Node3D" parent="." unique_id=821659074 instance=ExtResource("2_6dple")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=110843626]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1486747167]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
 script = ExtResource("3_abyi3")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1091509372]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=150517538]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
 shape = SubResource("BoxShape3D_e10ea")
 
-[node name="Windows" type="Node3D" parent="." unique_id=457951390]
+[node name="Windows" type="Node3D" parent="." unique_id=1227130481]
 
-[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=129162594]
+[node name="WindowArea_0" type="Area3D" parent="Windows" unique_id=1937027516]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.5, 1.35, -3.6000001)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_iogqd")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=15809056]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_0" unique_id=1210837241]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_qa787")
 
-[node name="WindowArea_1" type="Area3D" parent="Windows" unique_id=460721144]
+[node name="WindowArea_1" type="Area3D" parent="Windows" unique_id=940171079]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.1, 1.35, 0)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("4_iogqd")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_1" unique_id=2006417672]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Windows/WindowArea_1" unique_id=1048067992]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35000002, 0)
 shape = SubResource("BoxShape3D_63g7x")
 
-[node name="Doors" type="Node3D" parent="." unique_id=1892209426]
+[node name="Doors" type="Node3D" parent="." unique_id=1005048243]
 
-[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=150570697]
+[node name="InteractiveDoor_0" type="Area3D" parent="Doors" unique_id=585941437]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -2.9)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_qn3vk")
+panel_color = Color(0.4627451, 0.32156864, 0.18431373, 1)
 
-[node name="InteractiveDoor_1" type="Area3D" parent="Doors" unique_id=96660053]
+[node name="InteractiveDoor_1" type="Area3D" parent="Doors" unique_id=253265670]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.4, 0, 0)
 collision_layer = 8
 collision_mask = 0
 monitoring = false
 script = ExtResource("5_qn3vk")
+panel_color = Color(0.4627451, 0.32156864, 0.18431373, 1)

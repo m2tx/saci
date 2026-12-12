@@ -333,7 +333,7 @@ func _save_wrapper(id: String, entry: Dictionary) -> void:
 	doors.owner = building
 	for opening: Dictionary in entry["openings"]:
 		if opening["kind"] == "door":
-			_add_door(doors, building, opening)
+			_add_door(doors, building, opening, String(entry.get("door_color", "")))
 
 	if id == "cave":
 		_add_cave_darkness(building)
@@ -382,7 +382,8 @@ func _add_window_area(parent: Node3D, building: Node, opening: Dictionary) -> vo
 
 
 ## InteractiveDoor at the bottom centre of the doorway; local -Z points outward.
-func _add_door(parent: Node3D, building: Node, opening: Dictionary) -> void:
+## `color`: the building's `door_color` (empty: the door's default).
+func _add_door(parent: Node3D, building: Node, opening: Dictionary, color: String) -> void:
 	var door: Area3D = _new_node(DOOR_SCRIPT)
 	door.name = "InteractiveDoor_" + String(opening["node"]).get_slice("_door_", 1)
 	var outward: Vector3 = WALL_OUTWARD[opening["wall"]]
@@ -390,6 +391,8 @@ func _add_door(parent: Node3D, building: Node, opening: Dictionary) -> void:
 	door.basis = Basis.looking_at(outward)
 	door.set(&"width", float(opening["width"]))
 	door.set(&"height", float(opening["top"]) - float(opening["bottom"]))
+	if not color.is_empty():
+		door.set(&"panel_color", Color.html(color))
 	parent.add_child(door)
 	door.owner = building
 

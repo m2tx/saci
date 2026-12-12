@@ -99,6 +99,9 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "tile_cap_moss": (0.27, 0.25, 0.12),
     "fabric_cream": (0.88, 0.82, 0.66),
     "stone_dressed": (0.70, 0.66, 0.58),
+    # Stage 48: door planks, near-white so Godot tints them per building (albedo_color).
+    "door_wood": (0.88, 0.86, 0.82),
+    "iron_strap": (0.11, 0.10, 0.09),  # shutter straps and pintles (rust patches, relief)
     # Scenery (Stage 12): lake shore and the forested mountains on the horizon.
     "lake_bed": (0.10, 0.09, 0.06),
     "mud": (0.22, 0.16, 0.09),
@@ -151,7 +154,8 @@ PALETTE: dict[str, tuple[float, float, float]] = {
 MATERIAL_PATTERN: dict[str, str] = {
     "wall_plaster": "plaster",
     "wall_wood": "planks", "floor_wood": "planks", "furniture": "planks",
-    "fence": "planks", "firewood": "planks",
+    "fence": "planks", "firewood": "planks", "door_wood": "planks_vertical",
+    "iron_strap": "plaster_wall",
     "roof_tile": "tiles",
     "roof_thatch": "thatch", "straw": "thatch",
     "brick": "bricks",
@@ -194,7 +198,7 @@ CHARACTER_PATTERN: dict[str, str] = {
 }
 # Patterns that also get a normal map (relief from their brightness field) and its strength.
 NORMAL_STRENGTH: dict[str, float] = {
-    "planks": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
+    "planks": 2.5, "planks_vertical": 2.5, "bricks": 4.0, "stones": 4.0, "rock": 3.0, "tiles": 4.0, "tiles_moss": 4.0,
     "thatch": 3.0, "bark": 3.0, "bark_ridged": 4.5, "plaster_wall": 1.5, "painted": 2.0, "logs": 5.0,
     "taipa": 2.5, "masonry": 5.0, "silt": 1.5, "wet_earth": 2.0,
     "cloth": 0.6, "knit": 0.5, "leather_grain": 0.8, "hair_strands": 1.2,
@@ -300,6 +304,9 @@ def _jitter(rng: np.random.Generator, row, col, rows: int, cols: int,
 def _pattern(kind: str, rng: np.random.Generator, n: int):
     """Returns (brightness (n, n), tint (n, n, 3) or None, accent mix (n, n) or None)."""
     fine = _fbm(rng, n, 8, 8)
+    if kind == "planks_vertical":  # planks with the grain and seams along v (upright boards)
+        bright, tint, accent = _pattern("planks", rng, n)
+        return bright.T.copy(), tint.transpose(1, 0, 2).copy(), None
     if kind == "planks":
         rows = 8
         row, _, fv, _ = _cells(n, rows, 1, 0.0)

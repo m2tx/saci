@@ -21,7 +21,13 @@ const STEALABLE_PROPS: Array[String] = [
 ## Undergrowth: visual only, no collision (like stealables, but never picked up).
 const DECOR_PROPS: Array[String] = [
 	"bush_a", "bush_b", "fern", "plant_taioba", "plant_banana", "grass_tuft", "fish_bucket",
+	"door_panel",
 ]
+## Stage 48: the door panel model (InteractiveDoor collides with its own box).
+const DOOR_PANEL_TRIANGLE_BUDGET: int = 1500
+## Wall thickness of the houses (`shell` default) and how far window shutters may stand proud.
+const WALL_THICKNESS: float = 0.2
+const SHUTTER_PROUD: Vector2 = Vector2(0.01, 0.06)
 ## Stage 45: forest plants are drawn thousands of times in the thicket MultiMeshes, so their
 ## imported triangle counts stay bounded.
 const FOREST_TREES: Array[String] = [
@@ -283,6 +289,92 @@ func test_building_detail_budget() -> void:
 		var roof_col: int = _collision_triangles(root, building + "_roof_col")
 		check(roof_col > 0 and roof_col <= ROOF_COLLISION_BUDGET,
 			"%s: %d roof collision triangles (budget %d)" % [building, roof_col, ROOF_COLLISION_BUDGET])
+		root.free()
+
+
+## Stage 48: the door panel is a detailed, tintable board door of the size InteractiveDoor
+## scales it from.
+func test_door_panel_model() -> void:
+	var root: Node = _instantiate("res://assets/models/props/door_panel.glb")
+	if root == null:
+		return
+	var mesh_instance: MeshInstance3D = root.find_child("door_panel", true, false) as MeshInstance3D
+	var mesh: Mesh = mesh_instance.mesh
+	var triangles: int = _triangle_count(mesh)
+	check(triangles <= DOOR_PANEL_TRIANGLE_BUDGET,
+		"door_panel: %d triangles (budget %d)" % [triangles, DOOR_PANEL_TRIANGLE_BUDGET])
+	var materials: Array[String] = []
+	for surface: int in mesh.get_surface_count():
+		materials.append(mesh.surface_get_material(surface).resource_name)
+	check(InteractiveDoor.TINTED_MATERIAL in materials and "metal" in materials,
+		"door_panel: tintable planks and iron fittings (%s)" % [materials])
+	var box: AABB = mesh.get_aabb()
+	var size: Vector2 = InteractiveDoor.DOOR_MODEL_SIZE
+	check(absf(box.size.x - size.x) < 0.03 and absf(box.end.y - size.y) < 0.02 and absf(box.position.y) < 0.01,
+		"door_panel: %s wide and %s tall from its base (aabb %s)" % [size.x, size.y, box])
+	check(box.size.z < 0.16, "door_panel: thin (%.2f m)" % box.size.z)
+	root.free()
+
+
+## Stage 48: every building with doors gives them a colour.
+func test_buildings_have_door_colors() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUILDINGS_JSON))
+	for building: String in data:
+		var entry: Dictionary = data[building]
+		var has_door: bool = (entry["openings"] as Array).any(
+			func(opening: Dictionary) -> bool: return opening["kind"] == "door")
+		if not has_door:
+			continue
+		check(entry.has("door_color") and Color.html_is_valid(String(entry["door_color"])),
+			"%s: door_color is a valid colour (%s)" % [building, entry.get("door_color")])
+
+
+## Stage 48: windows get open shutters flat against the outer wall beside them, and nothing
+## stands inside the opening (peeking through stays clear).
+func test_windows_have_shutters_and_clear_openings() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUILDINGS_JSON))
+	for building: String in HOUSES:
+		var root: Node = _instantiate("res://assets/models/buildings/%s.glb" % building)
+		if root == null:
+			continue
+		var points: PackedVector3Array = PackedVector3Array()
+		for suffix: String in ["_walls_ns", "_walls_ew"]:
+			var mesh_instance: MeshInstance3D = root.find_child(building + suffix, true, false)
+			var xform: Transform3D = mesh_instance.transform
+			for surface: int in mesh_instance.mesh.get_surface_count():
+				for v: Vector3 in mesh_instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					points.append(xform * v)
+		for opening: Dictionary in data[building]["openings"]:
+			if opening["kind"] != "window":
+				continue
+			var centre: Vector3 = Vector3(opening["position"][0], 0.0, opening["position"][2])
+			var outward: Vector3 = {"north": Vector3.FORWARD, "south": Vector3.BACK,
+				"east": Vector3.RIGHT, "west": Vector3.LEFT}[opening["wall"]]
+			var along: Vector3 = outward.cross(Vector3.UP)
+			var half: float = float(opening["width"]) / 2.0
+			var bottom: float = opening["bottom"]
+			var top: float = opening["top"]
+			var shutters: int = 0
+			var inside: int = 0
+			for side: float in [-1.0, 1.0]:
+				var found: bool = false
+				for p: Vector3 in points:
+					var a: float = (p - centre).dot(along) * side
+					var out: float = (p - centre).dot(outward) - WALL_THICKNESS / 2.0
+					if p.y > bottom and p.y < top and a > half + 0.15 and a < half + 0.9 \
+							and out > SHUTTER_PROUD.x and out < SHUTTER_PROUD.y:
+						found = true
+						break
+				shutters += 1 if found else 0
+			for p: Vector3 in points:
+				var a: float = absf((p - centre).dot(along))
+				var across: float = absf((p - centre).dot(outward))
+				if a < half - 0.01 and p.y > bottom + 0.03 and p.y < top - 0.01 and across < WALL_THICKNESS:
+					inside += 1
+			check(shutters == 2, "%s %s: two shutters beside the window (found %d)"
+				% [building, opening["node"], shutters])
+			check(inside == 0, "%s %s: nothing inside the opening (%d vertices)"
+				% [building, opening["node"], inside])
 		root.free()
 
 

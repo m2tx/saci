@@ -1,5 +1,5 @@
 """Generates props: stealable items, furniture, firewood piles, village clutter (barrels,
-crates, hay, cart...), the torch post, trees and undergrowth.
+crates, hay, cart...), the torch post, the door panel, trees and undergrowth.
 
 Usage: blender --background --factory-startup --python blender_scripts/generate_props.py
 
@@ -8,7 +8,7 @@ named <name>. Static props also carry a `<name>_col` StaticBody3D (from a
 `-colonly` object). Stealable items (axe, bread, fruit_crate, scale, lantern,
 smith_hammer, herb_basket, egg_basket, cachaca_jug, errand_basket, fishing_rod) have no
 collision: Godot wraps them in their own interactable body. fish_bucket (Joselino carries it)
-has none either.
+has none either, nor door_panel (InteractiveDoor collides with its own box).
 Origin is the centre of the base; front faces Godot -Z.
 """
 
@@ -229,6 +229,83 @@ def woodpile_shelter(m: MeshBuilder, col: MeshBuilder | None) -> None:
     for x, top in ((-depth / 2 + 0.08, high), (depth / 2 - 0.08, low)):
         for y in (-length / 2 + 0.08, length / 2 - 0.08):
             col.box((x, y, top / 2), (0.12, 0.12, top), "fence")
+
+
+# --- door panel (Stage 48) ------------------------------------------------------------
+# InteractiveDoor scales this model to its panel size (DOOR_MODEL_SIZE in interactive_door.gd)
+# and tints the `door_wood` planks per building. Origin: bottom centre of the panel; the hinge
+# edge is -x, the outer face +y (Godot -Z, the door's outward side).
+DOOR_PANEL_WIDTH, DOOR_PANEL_HEIGHT = 1.0, 2.08
+DOOR_PLANKS, DOOR_PLANK_THICK, DOOR_CORE_THICK = 6, 0.05, 0.03
+
+
+def _strap_hinge(m: MeshBuilder, x0: float, z: float, length: float, y: float) -> None:
+    """Iron strap hinge on the outer face: a knuckle at the hinge edge, a strap that
+    tapers to a rounded end, and three nail heads."""
+    m.cylinder((x0, y - 0.01, z - 0.045), 0.016, 0.09, "metal", segments=8)  # knuckle
+    m.polyhedron(*_tapered_strap(x0, x0 + length, z, 0.05, 0.026, y), "metal")
+    m.cylinder((x0 + length, y, z), 0.016, 0.006, "metal", segments=8, axis="y")  # rounded end
+    for f in (0.15, 0.5, 0.82):
+        m.box((x0 + length * f, y + 0.007, z), (0.014, 0.004, 0.014), "metal")
+
+
+def _tapered_strap(x0: float, x1: float, z: float, h0: float, h1: float, y: float):
+    """Closed flat bar along x, `h0` tall at x0 and `h1` at x1, 6 mm thick from y."""
+    verts = []
+    for yy in (y, y + 0.006):
+        verts += [(x0, yy, z - h0 / 2), (x1, yy, z - h1 / 2), (x1, yy, z + h1 / 2), (x0, yy, z + h0 / 2)]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return verts, faces
+
+
+def door_panel(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    """Board door: vertical planks over a thinner core (so the joints read as grooves),
+    a Z-brace of two ledges and a diagonal on the inner face, iron strap hinges on the
+    hinge side and a ring pull outside, a thumb latch inside."""
+    w, h = DOOR_PANEL_WIDTH, DOOR_PANEL_HEIGHT
+    hw = w / 2.0
+    rng = random.Random(48)
+    m.box((0.0, 0.0, h / 2), (w - 0.004, DOOR_CORE_THICK, h - 0.004), "door_wood")
+    plank = w / DOOR_PLANKS
+    for i in range(DOOR_PLANKS):
+        x = -hw + plank * (i + 0.5)
+        thick = DOOR_PLANK_THICK + rng.uniform(-0.004, 0.002)
+        top = h - rng.uniform(0.0, 0.012)
+        m.box((x, rng.uniform(-0.002, 0.002), top / 2), (plank - 0.01, thick, top), "door_wood")
+    # Z-brace on the inner face (-y): two ledges and a diagonal rising away from the hinges.
+    back = -DOOR_PLANK_THICK / 2
+    ledge_t, ledge_h = 0.035, 0.15
+    lows, highs = 0.32, h - 0.32
+    for z in (lows, highs):
+        m.box((0.0, back - ledge_t / 2, z), (w - 0.1, ledge_t, ledge_h), "door_wood")
+    m.beam((-hw + 0.1, back - ledge_t / 2, lows + ledge_h / 2), (hw - 0.1, back - ledge_t / 2, highs - ledge_h / 2),
+           0.13, ledge_t, "door_wood", up=(0.0, 1.0, 0.0))
+    # Outer face (+y): strap hinges from the hinge edge, ring pull on the latch side.
+    front = DOOR_PLANK_THICK / 2
+    for z in (lows, highs):
+        _strap_hinge(m, -hw + 0.01, z, w * 0.62, front)
+    ring_x, ring_z = hw - 0.16, 1.0
+    m.box((ring_x, front + 0.003, ring_z + 0.02), (0.07, 0.006, 0.09), "metal")  # back plate
+    m.cylinder((ring_x, front, ring_z + 0.045), 0.012, 0.03, "metal", segments=6, axis="y")  # staple
+    segments, radius = 8, 0.045
+    for k in range(segments):
+        a0 = math.tau * k / segments
+        a1 = math.tau * (k + 1) / segments
+        m.limb((ring_x + math.sin(a0) * radius, front + 0.02, ring_z + math.cos(a0) * radius),
+               (ring_x + math.sin(a1) * radius, front + 0.02, ring_z + math.cos(a1) * radius),
+               0.007, "metal", segments=4)
+    m.box((ring_x, front + 0.003, ring_z - 0.12), (0.05, 0.006, 0.07), "metal")  # keyhole plate
+    m.box((ring_x, front + 0.007, ring_z - 0.125), (0.008, 0.002, 0.025), "rock_dark")  # keyhole
+    # Inner face: thumb latch bar across to the jamb, a lift handle and its staple.
+    latch_y = back - 0.012
+    m.box((hw - 0.17, latch_y, ring_z + 0.05), (0.32, 0.012, 0.022), "metal")
+    m.box((hw - 0.3, latch_y - 0.004, ring_z + 0.05), (0.03, 0.02, 0.05), "metal")  # pivot plate
+    m.box((hw - 0.06, latch_y - 0.012, ring_z + 0.05), (0.025, 0.012, 0.06), "metal")  # keeper
+    m.beam((hw - 0.2, latch_y - 0.005, ring_z - 0.05), (hw - 0.2, latch_y - 0.05, ring_z - 0.12), 0.018, 0.012,
+           "metal", up=(0.0, 0.0, 1.0))  # handle
+    m.beam((hw - 0.2, latch_y - 0.005, ring_z - 0.25), (hw - 0.2, latch_y - 0.05, ring_z - 0.16), 0.018, 0.012,
+           "metal", up=(0.0, 0.0, 1.0))
+    m.box((hw - 0.2, latch_y - 0.05, ring_z - 0.14), (0.018, 0.012, 0.06), "metal")
 
 
 # --- village clutter (Stage 18): static, with simple box/cylinder colliders -------------
@@ -712,6 +789,7 @@ PROPS = {
     "cart": (cart, True),
     "sack_pile": (sack_pile, True),
     "torch_post": (torch_post, True),
+    "door_panel": (door_panel, False),
     "woodpile_shelter": (woodpile_shelter, True),
     "tree": (tree, True),
     "tree_broadleaf": (tree_broadleaf, True),

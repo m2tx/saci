@@ -9,6 +9,9 @@
 ## heard by the player (`sound`): a creak opening, a thump closing, a rattle when forced.
 ## Origin = bottom centre of the doorway, local -Z = outward (like the building markers).
 ## Generated per door into the building wrappers by tools/build_main_world.gd.
+## The panel shows props/door_panel.glb (planks, Z-brace, strap hinges, ring pull) scaled to the
+## panel size, its `door_wood` planks tinted with `panel_color` (Stage 48); the collider stays
+## the plain box.
 class_name InteractiveDoor
 extends Interactable
 
@@ -25,8 +28,16 @@ const OPEN_SOUNDS: Array[String] = ["res://assets/audio/door_creak_0.wav", "res:
 const CLOSE_SOUND: String = "res://assets/audio/door_close.wav"
 const FORCE_SOUND: String = "res://assets/audio/door_force.wav"
 const PANEL_COLOR: Color = Color(0.42, 0.27, 0.14)
+const PANEL_SCENE: String = "res://assets/models/props/door_panel.glb"
+## Size of door_panel.glb (DOOR_PANEL_WIDTH / _HEIGHT in generate_props.py); origin at its
+## bottom centre. Its depth is not scaled.
+const DOOR_MODEL_SIZE: Vector2 = Vector2(1.0, 2.08)
+## Material of the planks, tinted per door; the iron fittings keep their colour.
+const TINTED_MATERIAL: String = "door_wood"
 
 @export var state: State = State.CLOSED
+## Tint of the planks (the building's `door_color` in buildings.json).
+@export var panel_color: Color = PANEL_COLOR
 @export var width: float = 1.0
 @export var height: float = 2.1
 @export var open_angle_degrees: float = 95.0
@@ -57,6 +68,8 @@ var sound: AudioStreamPlayer3D
 ## its noises are heard inside only by the people of that building (GDD §4.1).
 var building_id: StringName = &""
 var _tween: Tween
+## Tinted plank materials shared by the doors of one colour.
+static var _tinted: Dictionary = {}
 
 
 func _init() -> void:
@@ -266,12 +279,28 @@ func _build() -> void:
 	box.size = size
 	shape.shape = box
 	panel.add_child(shape)
-	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
-	mesh_instance.name = "Mesh"
-	var mesh: BoxMesh = BoxMesh.new()
-	mesh.size = size
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = PANEL_COLOR
-	mesh.material = material
-	mesh_instance.mesh = mesh
-	panel.add_child(mesh_instance)
+	var model: Node3D = (load(PANEL_SCENE) as PackedScene).instantiate() as Node3D
+	model.name = "Mesh"
+	model.position = Vector3(0.0, -size.y / 2.0, 0.0)
+	model.scale = Vector3(size.x / DOOR_MODEL_SIZE.x, size.y / DOOR_MODEL_SIZE.y, 1.0)
+	panel.add_child(model)
+	_tint(model)
+
+
+## Gives every `door_wood` surface under `model` the plank material tinted `panel_color`.
+func _tint(model: Node) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance: MeshInstance3D = node
+		for surface: int in mesh_instance.mesh.get_surface_count():
+			var material: Material = mesh_instance.mesh.surface_get_material(surface)
+			if material is StandardMaterial3D and material.resource_name == TINTED_MATERIAL:
+				mesh_instance.set_surface_override_material(surface, _tinted_material(material))
+
+
+func _tinted_material(base: StandardMaterial3D) -> StandardMaterial3D:
+	var key: String = panel_color.to_html(false)
+	if not _tinted.has(key):
+		var material: StandardMaterial3D = base.duplicate() as StandardMaterial3D
+		material.albedo_color = panel_color
+		_tinted[key] = material
+	return _tinted[key]

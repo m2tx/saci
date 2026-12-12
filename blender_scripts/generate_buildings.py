@@ -23,7 +23,9 @@ the plain roof prism (`Building.roof_col`); decorative detail is visual only. Th
 and the tent still collide with their whole visible meshes.
 
 Door and window openings are left empty: interactive door/window scenes are
-added in Godot. A metadata file assets/models/buildings/buildings.json lists
+added in Godot (door panels: props/door_panel.glb, tinted with the building's
+`door_color`). Windows get a frame with a cornice, an inner sill and two open shutters
+flat against the outer wall (Stage 48). A metadata file assets/models/buildings/buildings.json lists
 footprints, interior bounds and openings in Godot coordinates (Y up, front -Z); the
 cave also lists the `outline` of its mountain base as [x, z] points.
 """
@@ -54,19 +56,24 @@ WALL_OUTWARD = {"north": 1.0, "south": -1.0, "east": 1.0, "west": -1.0}
 # bracketed roof over the front door (centre and width of that north door).
 BUILDING_STYLE: dict[str, dict] = {
     "lumberjack_house": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base",
-                         "log_corners": True},
+                         "log_corners": True, "door_color": "#6b4626"},
     "bakery": {"trim": "trim_white", "barrado": "barrado_red", "corners": True, "base": "wall_base",
-               "canopy": (-2.5, 1.0), "canopy_roof": "roof_tile"},
-    "fruit_stand": {"trim": "trim_white", "barrado": None, "corners": False, "base": "wall_base"},
-    "guard_post": {"trim": "trim_red", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
+               "canopy": (-2.5, 1.0), "canopy_roof": "roof_tile", "door_color": "#2f5d43"},
+    "fruit_stand": {"trim": "trim_white", "barrado": None, "corners": False, "base": "wall_base",
+                    "door_color": "#8a3a26"},
+    "guard_post": {"trim": "trim_red", "barrado": "barrado_red", "corners": True, "base": "wall_base",
+                   "door_color": "#7a2219"},
     "smithy": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base",
-               "quoins": "stone_dressed"},
+               "quoins": "stone_dressed", "door_color": "#4b382a"},
     "healer_house": {"trim": "trim_green", "barrado": "barrado_green", "corners": True,
-                     "base": "wall_base", "canopy": (0.8, 1.0), "canopy_roof": "roof_thatch"},
-    "farm": {"trim": "trim_blue", "barrado": None, "corners": False, "base": "wall_base"},
+                     "base": "wall_base", "canopy": (0.8, 1.0), "canopy_roof": "roof_thatch",
+                     "door_color": "#3a6f96"},
+    "farm": {"trim": "trim_blue", "barrado": None, "corners": False, "base": "wall_base",
+             "door_color": "#76522f"},
     "tavern": {"trim": "trim_blue", "barrado": "barrado_blue", "corners": True, "base": "wall_base",
-               "canopy": (0.0, 1.4), "canopy_roof": "roof_tile_dark"},
+               "canopy": (0.0, 1.4), "canopy_roof": "roof_tile_dark", "door_color": "#5a2a20"},
 }
+# Stage 48: `door_color` (sRGB hex) tints the door panels in Godot (buildings.json).
 PLINTH_TOP, PLINTH_OUT = 0.4, 0.03
 BARRADO_TOP, BARRADO_OUT = 1.0, 0.015
 FRAME_WIDTH, FRAME_OUT = 0.1, 0.04
@@ -81,6 +88,10 @@ TILE_CAPS = {"roof_tile": ("tile_cap", "tile_cap_aged"),
              "roof_tile_dark": ("tile_cap_dark", "tile_cap_moss")}
 THRESHOLD_DEPTH = 0.35
 LOG_END_RADIUS, LOG_END_OUT, LOG_COURSE = 0.1, 0.2, 0.22
+# Stage 48 windows: board-and-batten shutters opened flat against the outer wall.
+SHUTTER_BOARD, SHUTTER_GAP, SHUTTER_THICK, BATTEN_THICK = 0.12, 0.006, 0.022, 0.02
+SHUTTER_MIN_WIDTH = 0.2
+INNER_SILL_OUT = 0.06  # inner sill: how far it projects into the room
 
 
 def to_godot(v) -> list[float]:
@@ -255,6 +266,10 @@ class Building:
             for kind, c, width, bottom, top in openings:
                 if kind != "entrance":
                     self._frame(builder, side, axis, face, c, width, bottom, top, a0, a1, h, trim)
+            blocked = self._wall_obstacles(axis, a0, a1, t, openings)
+            for kind, c, width, bottom, top in openings:
+                if kind == "window":
+                    self._window_dressing(builder, side, axis, face, t, c, width, bottom, top, blocked, trim)
 
     @staticmethod
     def _slab(builder: MeshBuilder, axis: str, p: float, q: float, f0: float, f1: float,
@@ -301,6 +316,86 @@ class Building:
             sill_lo, sill_hi = max(outer_lo - 0.05, a0), min(outer_hi + 0.05, a1)
             self._slab(builder, axis, sill_lo, sill_hi, f0, face + out * FRAME_OUT * 2,
                        bottom - 0.06, bottom, mat)
+            # Window cornice: a two-step moulded cap over the lintel.
+            if lintel_top + 0.08 < h - TOP_BEAM_HEIGHT:
+                self._slab(builder, axis, max(outer_lo - 0.03, a0), min(outer_hi + 0.03, a1), f0,
+                           face + out * 0.065, lintel_top, lintel_top + 0.03, mat)
+                self._slab(builder, axis, max(outer_lo - 0.06, a0), min(outer_hi + 0.06, a1), f0,
+                           face + out * 0.095, lintel_top + 0.03, lintel_top + 0.07, mat)
+
+    def _wall_obstacles(self, axis: str, a0: float, a1: float, t: float, openings) -> list:
+        """Stretches of a wall's outer face (along it) taken by frames, sills and the corner
+        dressing (trim posts, log ends, quoins), each tagged with the window it belongs to
+        (None otherwise): window shutters open into the rest."""
+        ends = (a0, a1) if axis == "x" else (a0 - t, a1 + t)  # outer corners
+        if self.style.get("quoins"):
+            corner = 0.62
+        elif self.style.get("log_corners"):
+            corner = LOG_END_OUT + 0.35
+        elif self.style.get("corners"):
+            corner = CORNER_SIZE + 0.06
+        else:
+            corner = 0.12
+        blocked = [(ends[0] - 1.0, ends[0] + corner, None), (ends[1] - corner, ends[1] + 1.0, None)]
+        for kind, c, width, bottom, top in openings:
+            extra = 0.0 if kind == "entrance" else FRAME_WIDTH + (0.05 if kind == "window" else 0.0)
+            blocked.append((c - width / 2.0 - extra, c + width / 2.0 + extra, c if kind == "window" else None))
+        return blocked
+
+    def _window_dressing(self, builder: MeshBuilder, side: str, axis: str, face: float, t: float,
+                         c: float, width: float, bottom: float, top: float, blocked: list,
+                         trim: str) -> None:
+        """Inner sill with an apron, and two board-and-batten shutters opened flat against
+        the outer wall either side of the frame (narrower where the wall runs out; none
+        where there is no room). Nothing goes inside the opening."""
+        out = WALL_OUTWARD[side]
+        inner = face - out * t
+        lo, hi = c - width / 2.0, c + width / 2.0
+        # Inner sill: across the wall at the opening's bottom, projecting into the room with
+        # ears either side; an apron board under it.
+        self._slab(builder, axis, lo, hi, inner - out * INNER_SILL_OUT, face, bottom, bottom + 0.025, "furniture")
+        for e0, e1 in ((lo - 0.06, lo), (hi, hi + 0.06)):
+            self._slab(builder, axis, e0, e1, inner - out * INNER_SILL_OUT, inner, bottom, bottom + 0.025,
+                       "furniture")
+        self._slab(builder, axis, lo, hi, inner + out * 0.01, inner - out * 0.015, bottom - 0.11, bottom,
+                   "furniture")
+        # Shutters.
+        own = next(b for b in blocked if b[2] == c)
+        for direction, edge in ((-1, own[0]), (1, own[1])):
+            gap = math.inf
+            for b0, b1, window_c in blocked:
+                if window_c == c:
+                    continue
+                distance = edge - b1 if direction < 0 else b0 - edge
+                if distance < -1e-6:
+                    continue
+                # Two windows share the wall between them: each shutter takes half.
+                gap = min(gap, distance / 2.0 if window_c is not None else distance)
+            shutter = min(width / 2.0, gap - 0.03)
+            if shutter < SHUTTER_MIN_WIDTH:
+                continue
+            hinge = edge - direction * 0.05  # the frame's outer edge (the sill sticks out further)
+            self._shutter(builder, axis, face, out, hinge, hinge + direction * shutter, bottom, top, trim)
+
+    def _shutter(self, builder: MeshBuilder, axis: str, face: float, out: float, p: float, q: float,
+                 bottom: float, top: float, trim: str) -> None:
+        """Board-and-batten leaf lying open against the wall from its hinge at `p` to `q`:
+        upright boards with thin gaps, two battens, iron straps and pintles at the hinge."""
+        a, b = min(p, q), max(p, q)
+        count = max(2, round((b - a) / SHUTTER_BOARD))
+        step = (b - a) / count
+        z0, z1 = bottom + 0.01, top - 0.01
+        f0, f1 = face + out * 0.004, face + out * (0.004 + SHUTTER_THICK)
+        for i in range(count):
+            self._slab(builder, axis, a + step * i + SHUTTER_GAP / 2, a + step * (i + 1) - SHUTTER_GAP / 2, f0, f1,
+                       z0, z1 - 0.008 * (i % 2), trim)
+        f2 = f1 + out * BATTEN_THICK
+        for z in (z0 + 0.12, z1 - 0.12):
+            self._slab(builder, axis, a + 0.03, b - 0.03, f1, f2, z - 0.045, z + 0.045, trim)
+            # Strap from the hinge along the batten, and the pintle on the wall.
+            s0, s1 = sorted((p, p + (q - p) * 0.55))
+            self._slab(builder, axis, s0, s1, f2, f2 + out * 0.005, z - 0.02, z + 0.02, "iron_strap")
+            self._slab(builder, axis, p - 0.015, p + 0.015, face, f2 + out * 0.005, z - 0.03, z + 0.03, "iron_strap")
 
     def _wood_trim(self, wall_mat: str) -> str:
         """Painted trim on plaster walls, plain wood on the others."""
@@ -620,6 +715,8 @@ class Building:
             "openings": self.openings,
             "spots": sorted(f"{n}_spot_{label}" for label in self.spots),
         }
+        if "door_color" in self.style:
+            entry["door_color"] = self.style["door_color"]
         if self.outline:
             entry["outline"] = self.outline
         return entry

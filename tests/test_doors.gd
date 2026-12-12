@@ -113,3 +113,33 @@ func test_door_opened_inward_lets_the_saci_through() -> void:
 	check(body.global_position.z > 1.0, "Saci passes a door opened outward (z = %.2f)" % body.global_position.z)
 	(setup.root as Node).queue_free()
 	await _physics_frames(1)
+
+
+## Stage 48: the panel shows the board-door model scaled to the panel and tinted with the
+## door's colour; the collider stays the plain box.
+func test_panel_shows_the_tinted_door_model() -> void:
+	var root: Node3D = Node3D.new()
+	_tree().root.add_child(root)
+	var door: InteractiveDoor = InteractiveDoor.new()
+	door.width = 1.4
+	door.panel_color = Color.html("#2f5d43")
+	root.add_child(door)
+	var size: Vector3 = door._panel_size()
+	var box: BoxShape3D = (door.panel.get_node(^"CollisionShape3D") as CollisionShape3D).shape as BoxShape3D
+	check(box.size.is_equal_approx(size), "collider is the panel box (%s)" % box.size)
+	var model: Node3D = door.panel.get_node_or_null(^"Mesh") as Node3D
+	check(model != null and not (model is MeshInstance3D and (model as MeshInstance3D).mesh is BoxMesh),
+		"panel shows the door model")
+	if model != null:
+		check(model.scale.is_equal_approx(Vector3(size.x / InteractiveDoor.DOOR_MODEL_SIZE.x,
+			size.y / InteractiveDoor.DOOR_MODEL_SIZE.y, 1.0)), "model scaled to the panel (%s)" % model.scale)
+		var tinted: int = 0
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance: MeshInstance3D = node
+			for surface: int in mesh_instance.mesh.get_surface_count():
+				var material: StandardMaterial3D = mesh_instance.get_surface_override_material(surface)
+				if material != null and material.albedo_color.is_equal_approx(door.panel_color):
+					tinted += 1
+		check(tinted > 0, "planks tinted with the door colour")
+	root.queue_free()
+	await _physics_frames(1)
