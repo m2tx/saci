@@ -37,7 +37,7 @@ the checklist and an empty `Notes:`) and append it, unchecked, to the index belo
 - Collision layers exactly as GDD §8.5.
 
 ## Decisions
-- Engine Godot 4.7.2 (mono build, but **GDScript only**), Blender 5.3.1 headless.
+- Engine Godot 4.8 (mono build, but **GDScript only**), Blender 5.3.1 headless.
 - Renderer: **Forward+**. Physics: Jolt.
 - Project lives at repo root (not `saci_sabotagem/`); otherwise follow the GDD §8.2 tree.
 - Tests: own runner `tests/run_tests.gd` (`extends SceneTree`), test files `tests/test_*.gd`,

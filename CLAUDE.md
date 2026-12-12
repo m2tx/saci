@@ -1,6 +1,6 @@
 # Saci: Travessuras no Vilarejo
 
-Godot 4.7.2 (GDScript only, Forward+, Jolt) + Blender 5.3.1 headless. Ubuntu Linux.
+Godot 4.8 (GDScript only, Forward+, Jolt) + Blender 5.3.1 headless. Ubuntu Linux.
 
 - Design source of truth: [GDD.md](GDD.md).
 - Staged work and checklist: [docs/implementation_plan/](docs/implementation_plan/README.md).

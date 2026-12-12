@@ -12,7 +12,7 @@ Game text is in Brazilian Portuguese (pt-BR); code and docs are in English.
 
 ## Requirements
 
-- **Godot 4.7.2** (the mono build works; the project is GDScript only), as `godot` on `PATH`.
+- **Godot 4.8** (the mono build works; the project is GDScript only), as `godot` on `PATH`.
 - **Blender 5.3.1**, only to regenerate the models. The generated `.glb` files are committed.
 - GNU Make. Developed on Ubuntu Linux.
 
