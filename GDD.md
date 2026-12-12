@@ -183,6 +183,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 ### 6.11. Ruas, Tochas e Objetos do Vilarejo
 
 * **Sem energia elétrica:** a iluminação das ruas vem de **tochas de fogo** em postes de madeira (rua principal, praça, estrada do sítio e entrada da taverna). Elas queimam ao entardecer e à noite e se apagam de dia; a guarita mantém um lampião a óleo.
+* **Ruas de terra batida:** a rua principal, a praça, a estrada do sítio e a trilha do lenhador são de terra pisada, com contorno irregular que se esfuma na grama, sulcos de roda mais escuros na rua e na estrada do sítio, trilhas gastas de cada porta da frente até a rua e manchas de terra nua perto da praça. São só visuais: não mudam a navegação.
 * **Clima — chuva rara:** a cada dia há uma chance mínima (~8 %) de uma pancada de chuva de 2 a 5 horas. Com chuva o céu fecha, a luz fica cinzenta e a neblina aumenta.
   * A chuva **apaga as tochas expostas** (mesmo de dia). Elas continuam apagadas — inclusive na noite seguinte — até o **Vigia Tiago** reacendê-las no fim da tarde (17h) de um dia sem chuva; se ainda chover nessa hora, ele faz a ronda normal e tenta de novo no dia seguinte.
   * **Vantagem furtiva leve:** enquanto chove, os ruídos do Saci são mascarados (−0,15 de intensidade percebida) e os NPCs enxergam 20 % menos longe. As noites sem tochas depois da chuva também são mais escuras.
