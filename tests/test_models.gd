@@ -30,6 +30,15 @@ const FOREST_TREES: Array[String] = [
 const UNDERGROWTH: Array[String] = [
 	"bush_a", "bush_b", "fern", "plant_taioba", "plant_banana", "grass_tuft",
 ]
+## Stage 47: the eight houses (not the cave nor the tent) after the structure and roof pass.
+const HOUSES: Array[String] = [
+	"lumberjack_house", "bakery", "fruit_stand", "guard_post", "smithy", "healer_house", "farm", "tavern",
+]
+const HOUSE_TRIANGLE_BUDGET: int = 15000
+## Stage 46 trimesh colliders had up to 1392 triangles; proxies keep them below that.
+const HOUSE_COLLISION_BUDGET: int = 1400
+## The roof prism (8) plus a chimney or awning box (12).
+const ROOF_COLLISION_BUDGET: int = 20
 const TREE_TRIANGLE_BUDGET: int = 3000
 const UNDERGROWTH_TRIANGLE_BUDGET: int = 1000
 ## Landscape models (Stage 12): only the lake collides.
@@ -254,6 +263,49 @@ func test_forest_plant_budget() -> void:
 		var budget: int = TREE_TRIANGLE_BUDGET if prop in FOREST_TREES else UNDERGROWTH_TRIANGLE_BUDGET
 		check(triangles <= budget, "%s: %d triangles (budget %d)" % [prop, triangles, budget])
 		root.free()
+
+
+## Stage 47: detailed houses stay within a triangle budget, and their collision stays simple:
+## walls collide through proxy boxes and gable roofs through the plain prism.
+func test_building_detail_budget() -> void:
+	for building: String in HOUSES:
+		var root: Node = _instantiate("res://assets/models/buildings/%s.glb" % building)
+		if root == null:
+			continue
+		var triangles: int = 0
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			triangles += _triangle_count((node as MeshInstance3D).mesh)
+		check(triangles <= HOUSE_TRIANGLE_BUDGET,
+			"%s: %d triangles (budget %d)" % [building, triangles, HOUSE_TRIANGLE_BUDGET])
+		var col: int = _collision_triangles(root, building + "_col")
+		check(col > 0 and col <= HOUSE_COLLISION_BUDGET,
+			"%s: %d collision triangles (budget %d)" % [building, col, HOUSE_COLLISION_BUDGET])
+		var roof_col: int = _collision_triangles(root, building + "_roof_col")
+		check(roof_col > 0 and roof_col <= ROOF_COLLISION_BUDGET,
+			"%s: %d roof collision triangles (budget %d)" % [building, roof_col, ROOF_COLLISION_BUDGET])
+		root.free()
+
+
+func _triangle_count(mesh: Mesh) -> int:
+	var triangles: int = 0
+	for surface: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		triangles += (indices.size() if not indices.is_empty() \
+			else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return triangles
+
+
+func _collision_triangles(root: Node, body_name: String) -> int:
+	var body: Node = root.find_child(body_name, true, false)
+	if body == null:
+		return 0
+	var triangles: int = 0
+	for node: Node in body.find_children("*", "CollisionShape3D", true, false):
+		var shape: ConcavePolygonShape3D = (node as CollisionShape3D).shape as ConcavePolygonShape3D
+		if shape != null:
+			triangles += shape.get_faces().size() / 3
+	return triangles
 
 
 ## Stage 16: cartoony, low-poly bodies.

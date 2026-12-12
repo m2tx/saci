@@ -17,6 +17,11 @@ Every building is exported to assets/models/buildings/<name>.glb with:
     <name>_entrance_<i>    Node3D for doorless openings (cave mouth, workshop front)
     <name>_spot_<label>    Node3D for routine / gameplay anchors (bed, oven, drop zone...)
 
+Collision (Stage 47): houses built with `shell` collide through simple proxy boxes
+(`Building.col`: wall slabs) plus the floor/furniture mesh, and gable roofs through
+the plain roof prism (`Building.roof_col`); decorative detail is visual only. The cave
+and the tent still collide with their whole visible meshes.
+
 Door and window openings are left empty: interactive door/window scenes are
 added in Godot. A metadata file assets/models/buildings/buildings.json lists
 footprints, interior bounds and openings in Godot coordinates (Y up, front -Z); the
@@ -45,21 +50,37 @@ WALL_OUTWARD = {"north": 1.0, "south": -1.0, "east": 1.0, "west": -1.0}
 # Exterior details per building (Stage 11). `trim`: door/window frames (None: no frames);
 # `barrado`: painted lower band of plaster walls; `corners`: trim posts at the corners;
 # `base`: plinth along the bottom of the walls.
+# Stage 47: `log_corners` crossed log ends, `quoins` corner stones (material), `canopy` a
+# bracketed roof over the front door (centre and width of that north door).
 BUILDING_STYLE: dict[str, dict] = {
-    "lumberjack_house": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base"},
-    "bakery": {"trim": "trim_white", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
+    "lumberjack_house": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base",
+                         "log_corners": True},
+    "bakery": {"trim": "trim_white", "barrado": "barrado_red", "corners": True, "base": "wall_base",
+               "canopy": (-2.5, 1.0), "canopy_roof": "roof_tile"},
     "fruit_stand": {"trim": "trim_white", "barrado": None, "corners": False, "base": "wall_base"},
     "guard_post": {"trim": "trim_red", "barrado": "barrado_red", "corners": True, "base": "wall_base"},
-    "smithy": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base"},
+    "smithy": {"trim": "fence", "barrado": None, "corners": False, "base": "wall_base",
+               "quoins": "stone_dressed"},
     "healer_house": {"trim": "trim_green", "barrado": "barrado_green", "corners": True,
-                     "base": "wall_base"},
+                     "base": "wall_base", "canopy": (0.8, 1.0), "canopy_roof": "roof_thatch"},
     "farm": {"trim": "trim_blue", "barrado": None, "corners": False, "base": "wall_base"},
-    "tavern": {"trim": "trim_blue", "barrado": "barrado_blue", "corners": True, "base": "wall_base"},
+    "tavern": {"trim": "trim_blue", "barrado": "barrado_blue", "corners": True, "base": "wall_base",
+               "canopy": (0.0, 1.4), "canopy_roof": "roof_tile_dark"},
 }
 PLINTH_TOP, PLINTH_OUT = 0.4, 0.03
 BARRADO_TOP, BARRADO_OUT = 1.0, 0.015
 FRAME_WIDTH, FRAME_OUT = 0.1, 0.04
 CORNER_SIZE = 0.24
+# Stage 47 structure.
+TOP_BEAM_HEIGHT, TOP_BEAM_OUT = 0.14, 0.05  # frechal under the eaves
+ROOF_THICKNESS = {"roof_thatch": 0.26}  # roof slab thickness (others: ROOF_THICKNESS_DEFAULT)
+ROOF_THICKNESS_DEFAULT = 0.09
+RAFTER_SPACING = 0.6
+TILE_SPACING, TILE_COURSE, TILE_RADIUS = 0.3, 0.5, 0.075  # capa-canal caps
+TILE_CAPS = {"roof_tile": ("tile_cap", "tile_cap_aged"),
+             "roof_tile_dark": ("tile_cap_dark", "tile_cap_moss")}
+THRESHOLD_DEPTH = 0.35
+LOG_END_RADIUS, LOG_END_OUT, LOG_COURSE = 0.1, 0.2, 0.22
 
 
 def to_godot(v) -> list[float]:
@@ -83,6 +104,57 @@ def entrance(center: float, width: float, top: float, bottom: float = 0.0):
     return ("entrance", center, width, bottom, top)
 
 
+def half_tube(builder: MeshBuilder, start, end, r0: float, r1: float, up, mat: str,
+              segments: int = 3) -> None:
+    """Closed half-round tube lying on its flat side (normal `up`), radius r0 at `start`
+    and r1 at `end`: a curved roof tile, a ridge tile, a thatch roll."""
+    a, b = Vector(start), Vector(end)
+    direction = (b - a).normalized()
+    side = direction.cross(Vector(up)).normalized()
+    normal = side.cross(direction).normalized()
+
+    def ring(c: Vector, r: float) -> list:
+        return [c + side * (r * math.cos(math.pi * i / segments))
+                + normal * (r * math.sin(math.pi * i / segments)) for i in range(segments + 1)]
+
+    m = segments + 1
+    faces = [(i, i + 1, m + i + 1, m + i) for i in range(segments)]
+    faces += [(0, m, m + segments, segments), tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))]
+    new = builder.polyhedron(ring(a, r0) + ring(b, r1), faces, mat)
+    builder._smooth(new[:segments], True)
+
+
+def quad_box(builder: MeshBuilder, bottom, top, mats) -> None:
+    """Closed hexahedron from its bottom and top quads (same winding); `mats` is one
+    material or six (bottom, top, then the sides from edge 0-1)."""
+    verts = list(bottom) + list(top)
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    builder.polyhedron(verts, faces, mats)
+
+
+def tile_rows(builder: MeshBuilder, x0: float, x1: float, low, high, mats, seed: float) -> None:
+    """Capa-canal caps over a plane sloping along y: `low` and `high` are the (y, z) of
+    its top surface at the eave and at the top edge. Each column is a run of overlapping
+    tapered courses, so the eave shows the tiles' round ends and the slope steps."""
+    ly, lz = low
+    hy, hz = high
+    dy, dz = hy - ly, hz - lz
+    up = Vector((0.0, -dz, dy)).normalized()
+    if up.z < 0.0:
+        up = -up
+    count = max(1, round((x1 - x0) / TILE_SPACING))
+    step = (x1 - x0) / count
+    courses = max(1, math.ceil(math.hypot(dy, dz) / TILE_COURSE))
+    for i in range(count):
+        for k in range(courses):
+            x = x0 + step * (i + 0.5) + 0.012 * noise2(i, k, 0.77, seed)
+            t0, t1 = k / courses, min(1.0, (k + 1.15) / courses)
+            jitter = noise2(i * 1.3, k * 0.7, 0.9, seed + 3.0)
+            mat = mats[1] if noise2(i * 0.41, k * 0.53, 1.0, seed + 7.0) > 0.25 else mats[0]
+            half_tube(builder, (x, ly + dy * t0, lz + dz * t0), (x, ly + dy * t1, lz + dz * t1),
+                      TILE_RADIUS * (1.0 + 0.08 * jitter), TILE_RADIUS * 0.8, up, mat)
+
+
 class Building:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -98,6 +170,11 @@ class Building:
         self.wall_height = 0.0
         self.outline: list[list[float]] = []
         self.style = BUILDING_STYLE.get(name, {})
+        # Collision proxies (Stage 47), see the module docstring.
+        self.col = MeshBuilder()
+        self.roof_col = MeshBuilder()
+        self.proxy_walls = False
+        self.wall_mat = "wall_plaster"
 
     # --- structure -------------------------------------------------------
 
@@ -107,6 +184,8 @@ class Building:
         """Four walls with openings, plus a floor slab. Opening centres are
         relative to the shell centre along the wall."""
         hw, hd = w / 2.0, d / 2.0
+        self.proxy_walls = True
+        self.wall_mat = wall_mat
         walls = {
             "north": (self.walls_ns, "x", cy + hd - t / 2, cx - hw, cx + hw, cx, north),
             "south": (self.walls_ns, "x", cy - hd + t / 2, cx - hw, cx + hw, cx, south),
@@ -118,6 +197,15 @@ class Building:
                 continue
             absolute = [(k, origin + c, wd, b, tp) for (k, c, wd, b, tp) in openings]
             self._wall(builder, side, axis, fixed, a0, a1, h, t, absolute, wall_mat)
+            self._top_beam(builder, side, axis, fixed + WALL_OUTWARD[side] * t / 2.0, a0, a1, h, t,
+                           wall_mat)
+        if self.style.get("log_corners"):
+            self._log_corners(cx, cy, hw, hd, h, skip)
+        if self.style.get("quoins"):
+            self._quoins(cx, cy, hw, hd, h, skip)
+        if self.style.get("canopy"):
+            centre, width = self.style["canopy"]
+            self._door_canopy(cx + centre, cy + hd, width)
         if self.style.get("corners") and self.style.get("trim"):
             for sx in (-1, 1):
                 for sy in (-1, 1):
@@ -127,6 +215,7 @@ class Building:
                               cy + sy * (hd - CORNER_SIZE / 2 + 0.02), h / 2.0)
                     self.walls_ns.box(centre, (CORNER_SIZE, CORNER_SIZE, h), self.style["trim"])
         self.floor.box_minmax((cx - hw, cy - hd, -0.2), (cx + hw, cy + hd, 0.05), floor_mat)
+        self.floor_mat = floor_mat
         self.interior = {
             "center": to_godot((cx, cy, h / 2.0)),
             "size": size_to_godot((w - 2 * t, d - 2 * t, h)),
@@ -153,8 +242,14 @@ class Building:
                 if z1 - z0 < 1e-3:
                     continue
                 self._slab(builder, axis, p, q, fixed - t / 2, fixed + t / 2, z0, z1, mat)
+                self._slab(self.col, axis, p, q, fixed - t / 2, fixed + t / 2, z0, z1, mat)
                 if z0 < 1e-3:
                     self._wall_bands(builder, side, axis, face, p, q, a0, a1, t, z1)
+        out = WALL_OUTWARD[side]
+        for kind, c, width, bottom, top in openings:
+            if kind == "door":  # flush stone threshold outside the doorway
+                self._slab(self.floor, axis, c - width / 2.0 - 0.1, c + width / 2.0 + 0.1,
+                           face, face + out * THRESHOLD_DEPTH, -0.05, 0.05, "stone")
         trim = self.style.get("trim")
         if trim:
             for kind, c, width, bottom, top in openings:
@@ -207,6 +302,139 @@ class Building:
             self._slab(builder, axis, sill_lo, sill_hi, f0, face + out * FRAME_OUT * 2,
                        bottom - 0.06, bottom, mat)
 
+    def _wood_trim(self, wall_mat: str) -> str:
+        """Painted trim on plaster walls, plain wood on the others."""
+        trim = self.style.get("trim")
+        return trim if trim and wall_mat.startswith("plaster") else "fence"
+
+    def _top_beam(self, builder: MeshBuilder, side: str, axis: str, face: float, a0: float,
+                  a1: float, h: float, t: float, wall_mat: str) -> None:
+        """Frechal: the wall-plate beam along the top of the wall's outer face."""
+        out = WALL_OUTWARD[side]
+        extra = t + TOP_BEAM_OUT if axis == "y" else 0.0
+        self._slab(builder, axis, a0 - extra, a1 + extra, face - out * 0.01,
+                   face + out * TOP_BEAM_OUT, h - TOP_BEAM_HEIGHT, h, self._wood_trim(wall_mat))
+
+    def _log_corners(self, cx: float, cy: float, hw: float, hd: float, h: float, skip) -> None:
+        """Log-cabin corners: the logs of each wall cross and stick out, course by course."""
+        r, out = LOG_END_RADIUS, LOG_END_OUT
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                if ("east" if sx > 0 else "west") in skip or ("north" if sy > 0 else "south") in skip:
+                    continue
+                x, y = cx + sx * hw, cy + sy * hd
+                for i in range(int((h - TOP_BEAM_HEIGHT) / LOG_COURSE)):
+                    z = r + i * LOG_COURSE
+                    if i % 2 == 0:  # a north/south log running along x
+                        self.walls_ns.cylinder((x - 0.3 if sx > 0 else x - out, y - sy * r, z), r, 0.3 + out,
+                                               "wall_log", segments=8, axis="x")
+                        self.walls_ns.box((x + sx * out, y - sy * r, z), (0.012, r * 1.6, r * 1.6),
+                                          "firewood")  # end grain
+                    else:
+                        self.walls_ew.cylinder((x - sx * r, y - 0.3 if sy > 0 else y - out, z), r, 0.3 + out,
+                                               "wall_log", segments=8, axis="y")
+                        self.walls_ew.box((x - sx * r, y + sy * out, z), (r * 1.6, 0.012, r * 1.6),
+                                          "firewood")
+                self.col.box_minmax((x - 0.2 if sx > 0 else x - out, y - 0.2 if sy > 0 else y - out,
+                                     0.0),
+                                    (x + out if sx > 0 else x + 0.2, y + out if sy > 0 else y + 0.2,
+                                     h - TOP_BEAM_HEIGHT), "wall_log")
+
+    def _quoins(self, cx: float, cy: float, hw: float, hd: float, h: float, skip) -> None:
+        """Dressed corner stones, long and short in turn on each face."""
+        mat = self.style["quoins"]
+        course, gap, proud = 0.34, 0.05, 0.03
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                if ("east" if sx > 0 else "west") in skip or ("north" if sy > 0 else "south") in skip:
+                    continue
+                x, y = cx + sx * hw, cy + sy * hd
+                i = 0
+                z = PLINTH_TOP + 0.02
+                while z + course < h - TOP_BEAM_HEIGHT - 0.05:
+                    long_x = 0.55 if i % 2 == 0 else 0.32
+                    long_y = 0.87 - long_x
+                    self.walls_ns.box_minmax(
+                        (min(x, x - sx * long_x), min(y, y + sy * proud), z),
+                        (max(x, x - sx * long_x), max(y, y + sy * proud), z + course - gap), mat)
+                    self.walls_ew.box_minmax(
+                        (min(x, x + sx * proud), min(y, y - sy * long_y), z),
+                        (max(x, x + sx * proud), max(y, y - sy * long_y), z + course - gap), mat)
+                    z += course
+                    i += 1
+
+    def _door_canopy(self, x: float, face: float, width: float) -> None:
+        """Small shed roof over a north door, held by two diagonal brackets (no posts).
+        Its covering is the style's `canopy_roof` (the main roof's material)."""
+        depth, span = 0.75, width + 0.6
+        top = DOOR_TOP + FRAME_WIDTH + 0.28
+        drop = 0.22
+        thick = 0.07
+        x0, x1 = x - span / 2.0, x + span / 2.0
+        y0, y1 = face, face + depth
+        mat = self.style["canopy_roof"]
+        under = [(x0, y0, top), (x1, y0, top), (x1, y1, top - drop), (x0, y1, top - drop)]
+        over = [(px, py, pz + thick) for px, py, pz in under]
+        quad_box(self.walls_ns, under, over, ["furniture", mat, mat, mat, mat, mat])
+        if mat in TILE_CAPS:
+            tile_rows(self.walls_ns, x0 + 0.05, x1 - 0.05, (y1, top - drop + thick),
+                      (y0 + 0.02, top + thick), TILE_CAPS[mat], seed=x)
+        else:  # thatch: a rounded front edge
+            self.walls_ns.cylinder((x0 - 0.03, y1, top - drop + thick * 0.5), 0.07, span + 0.06,
+                                   mat, segments=8, axis="x", smooth=True)
+        trim = self._wood_trim(self.wall_mat)
+        self.walls_ns.box_minmax((x0 - 0.02, y1, top - drop - 0.05), (x1 + 0.02, y1 + 0.03, top - drop + thick),
+                                 trim)  # fascia
+        for bx in (x0 + 0.1, x1 - 0.1):
+            self.walls_ns.beam((bx, y0, top - 0.04), (bx, y1 - 0.04, top - drop - 0.04), 0.07, 0.08,
+                               "furniture")  # joist
+            self.walls_ns.beam((bx, y0 + 0.02, top - 0.6), (bx, y0 + depth * 0.7, top - drop * 0.7 - 0.06),
+                               0.06, 0.07, "furniture")  # mão-francesa
+            self.walls_ns.box((bx, y0 + 0.04, top - 0.62), (0.1, 0.08, 0.14), "furniture")  # wall block
+
+    def awning(self, x0: float, x1: float, y0: float, y1: float, back: float, front: float) -> None:
+        """Striped fabric awning sloping from `back` (at y0) to `front` (at y1), with a
+        scalloped valance and a front rod. Collides as the plain box it replaced."""
+        self.roof_col.box_minmax((x0, y0, front), (x1, y1, back), "fabric")
+        stripes = max(2, round((x1 - x0) / 0.4))
+        width = (x1 - x0) / stripes
+        thick = 0.03
+        for i in range(stripes):
+            mat = "fabric" if i % 2 == 0 else "fabric_cream"
+            a, b = x0 + width * i, x0 + width * (i + 1)
+            sag = 0.025 * (1.0 - abs(2.0 * (i + 0.5) / stripes - 1.0))
+            under = [(a, y0, back - thick), (b, y0, back - thick), (b, y1, front - thick - sag),
+                     (a, y1, front - thick - sag)]
+            quad_box(self.roof, under, [(px, py, pz + thick) for px, py, pz in under], mat)
+            # Valance flap: a rounded scallop hanging from the front edge.
+            top_z = front - sag
+            flap = [(a, y1, top_z), (b, y1, top_z), (b, y1, top_z - 0.12)]
+            for k in range(1, 6):
+                ang = math.pi * k / 6
+                flap.append(((a + b) / 2 + math.cos(ang) * width / 2, y1,
+                             top_z - 0.12 - math.sin(ang) * 0.1))
+            flap.append((a, y1, top_z - 0.12))
+            self.roof.extrude(flap, (0.0, 0.015, 0.0), mat)
+        self.roof.cylinder((x0 - 0.05, y1 - 0.03, front - 0.04), 0.025, x1 - x0 + 0.1, "furniture",
+                           segments=6, axis="x")
+        self.roof.box_minmax((x0, y0, back - 0.1), (x1, y0 + 0.06, back + 0.02), "furniture")  # batten
+
+    def chimney(self, x: float, y: float, size: float, top: float) -> None:
+        """Brick stack from the wall top up through the roof: corbel band, slab cap and a
+        little tiled hat on two brick piers."""
+        base = self.wall_height
+        s = size / 2.0
+        self.roof.box_minmax((x - s, y - s, base), (x + s, y + s, top), "brick")
+        self.roof_col.box_minmax((x - s, y - s, base), (x + s, y + s, top), "brick")
+        self.roof.box_minmax((x - s - 0.05, y - s - 0.05, top - 0.42), (x + s + 0.05, y + s + 0.05, top - 0.3),
+                             "brick")
+        self.roof.box_minmax((x - s - 0.07, y - s - 0.07, top), (x + s + 0.07, y + s + 0.07, top + 0.06),
+                             "wall_base")
+        for dx in (-1, 1):
+            self.roof.box((x + dx * (s - 0.07), y, top + 0.16), (0.12, size * 0.8, 0.2), "brick")
+        self.roof.box((x, y, top + 0.285), (size + 0.08, size + 0.08, 0.05), "wall_base")
+        self.roof.box((x, y, top + 0.1), (size * 0.6, size * 0.6, 0.02), "rock_dark")  # soot mouth
+
     def _record_opening(self, kind, side, axis, fixed, c, width, bottom, top) -> None:
         index = self.counters.get(kind, 0)
         self.counters[kind] = index + 1
@@ -220,14 +448,118 @@ class Building:
         })
 
     def gable_roof(self, w: float, d: float, h: float, rise: float, mat: str, *,
-                   cx: float = 0.0, cy: float = 0.0, overhang: float = 0.3) -> None:
-        """Closed prism roof with the ridge along X; its base doubles as ceiling."""
+                   cx: float = 0.0, cy: float = 0.0, overhang: float = 0.3,
+                   gable_mat: str | None = None) -> None:
+        """Gable roof with the ridge along X. Collision is the plain closed prism; the visible
+        roof has a plank ceiling with beams, gable walls with a vent, two slabs with eaves
+        that drop below the wall top, rafter and purlin ends, fascia and verge boards, and a
+        covering: capa-canal tiles or a thick thatch with rolled edges."""
         x0, x1 = cx - w / 2 - overhang, cx + w / 2 + overhang
         y0, y1 = cy - d / 2 - overhang, cy + d / 2 + overhang
         verts = [(x0, y0, h), (x1, y0, h), (x1, y1, h), (x0, y1, h),
                  (x0, cy, h + rise), (x1, cy, h + rise)]
         faces = [(0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5)]
-        self.roof.polyhedron(verts, faces, mat)
+        self.roof_col.polyhedron(verts, faces, mat)
+
+        r = self.roof
+        hw, hd = w / 2.0, d / 2.0
+        slope = rise / hd
+        thick = ROOF_THICKNESS.get(mat, ROOF_THICKNESS_DEFAULT)
+        tv = thick * math.sqrt(1.0 + slope * slope)  # vertical thickness of the slab
+        gable = gable_mat or (self.wall_mat if self.wall_mat != "wall_log" else "wall_wood")
+        trim = self._wood_trim(self.wall_mat)
+        eave_z = h - slope * overhang  # underside at the eave edge
+        seed = len(self.name) * 1.7
+
+        # Ceiling: planks and three cross beams (seen from inside in first person).
+        r.box_minmax((cx - hw, cy - hd, h), (cx + hw, cy + hd, h + 0.04), "floor_wood")
+        beams = max(1, int(w / 1.8))
+        for i in range(beams):
+            bx = cx - hw + w * (i + 1) / (beams + 1)
+            r.box_minmax((bx - 0.06, cy - hd + 0.2, h - 0.14), (bx + 0.06, cy + hd - 0.2, h), "furniture")
+        # Gable walls under the slabs, with a slatted vent.
+        for sx in (-1, 1):
+            xo = cx + sx * hw
+            tri = [(xo, cy - hd, h), (xo, cy + hd, h), (xo, cy, h + rise)]
+            r.extrude(tri, (-sx * 0.2, 0.0, 0.0), gable)
+            vz = h + rise * 0.42
+            r.box((xo + sx * 0.01, cy, vz), (0.03, 0.42, 0.3), "wall_base")
+            for k in range(3):
+                r.box((xo + sx * 0.04, cy, vz - 0.09 + k * 0.09), (0.03, 0.4, 0.035), trim)
+        # Slabs (underside: lining boards under the eaves).
+        for sgn in (-1, 1):
+            ye = cy + sgn * (hd + overhang)
+            under = [(x0, cy, h + rise), (x1, cy, h + rise), (x1, ye, eave_z), (x0, ye, eave_z)]
+            over = [(px, py, pz + tv) for px, py, pz in under]
+            quad_box(r, under, over, ["furniture", mat, mat, mat, mat, mat])
+
+            def under_z(y_abs: float) -> float:
+                return h + rise - slope * abs(y_abs - cy)
+
+            # Rafter ends under the overhang.
+            count = max(2, round((x1 - x0) / RAFTER_SPACING))
+            for i in range(count + 1):
+                rx = x0 + 0.08 + (x1 - x0 - 0.16) * i / count
+                ya, yb = cy + sgn * (hd - 0.02), cy + sgn * (hd + overhang - 0.03)
+                r.beam((rx, ya, under_z(ya) - 0.045), (rx, yb, under_z(yb) - 0.045), 0.06, 0.08, "furniture")
+            # Fascia along the eave.
+            fy = ye + sgn * 0.015
+            r.box_minmax((x0 - 0.03, min(fy - 0.015, fy + 0.015), eave_z - 0.07),
+                         (x1 + 0.03, max(fy - 0.015, fy + 0.015), eave_z + tv * 0.7), trim)
+            # Purlin ends under the verges.
+            for frac in (0.0, 0.5):
+                py = cy + sgn * hd * frac
+                pz = under_z(py) - 0.06
+                for sx in (-1, 1):
+                    r.box_minmax((min(cx + sx * hw, cx + sx * (hw + overhang - 0.04)), py - 0.05, pz - 0.06),
+                                 (max(cx + sx * hw, cx + sx * (hw + overhang - 0.04)), py + 0.05, pz + 0.06),
+                                 "furniture")
+            # Verge boards along the gable edges.
+            for xv in (x0 - 0.015, x1 + 0.015):
+                r.beam((xv, ye, eave_z + tv * 0.5 - 0.03), (xv, cy, h + rise + tv * 0.5 - 0.03),
+                       0.03, tv + 0.12, trim)
+            # Covering.
+            if mat in TILE_CAPS:
+                tile_rows(r, x0 + 0.02, x1 - 0.02, (ye, eave_z + tv), (cy + sgn * 0.08, h + rise + tv - 0.04),
+                          TILE_CAPS[mat], seed + sgn)
+            else:
+                self._thatch_edges(x0, x1, cy, ye, eave_z, tv, sgn, h + rise, mat, seed + sgn)
+        # Ridge.
+        ridge_z = h + rise + tv - 0.05
+        if mat in TILE_CAPS:
+            n = max(2, math.ceil((x1 - x0) / 0.42))
+            for i in range(n):
+                a = x0 - 0.02 + (x1 - x0 + 0.04) * i / n
+                b = x0 - 0.02 + (x1 - x0 + 0.04) * (i + 1.12) / n
+                half_tube(r, (min(a, x1 + 0.02), cy, ridge_z), (min(b, x1 + 0.02), cy, ridge_z), 0.12,
+                          0.105, (0.0, 0.0, 1.0), TILE_CAPS[mat][0], segments=4)
+        else:
+            r.cylinder((x0 - 0.05, cy, ridge_z), 0.2, x1 - x0 + 0.1, mat, segments=10, axis="x", smooth=True)
+            for i in range(6):
+                bx = x0 + 0.25 + (x1 - x0 - 0.5) * i / 5
+                r.cylinder((bx - 0.03, cy, ridge_z), 0.215, 0.06, "bark", segments=10, axis="x")
+
+    def _thatch_edges(self, x0: float, x1: float, cy: float, ye: float, eave_z: float, tv: float,
+                      sgn: int, ridge_z: float, mat: str, seed: float) -> None:
+        """Thatch: a rolled eave with a ragged fringe hanging from it, rolled verges and
+        two course lips across the slope."""
+        r = self.roof
+        roll_z = eave_z + tv * 0.5
+        r.cylinder((x0 - 0.06, ye, roll_z), tv * 0.62, x1 - x0 + 0.12, mat, segments=10, axis="x",
+                   smooth=True)
+        points = [(x1 + 0.06, ye, roll_z), (x0 - 0.06, ye, roll_z)]
+        n = int((x1 - x0) / 0.11)
+        for i in range(n + 1):
+            fx = x0 - 0.04 + (x1 - x0 + 0.08) * i / n
+            hang = 0.1 + 0.09 * (0.5 + 0.5 * noise2(fx, sgn, 3.7, seed)) if i % 2 else 0.05
+            points.append((fx, ye, roll_z - tv * 0.5 - hang))
+        r.extrude(points, (0.0, sgn * 0.05, 0.0), mat)
+        for xv in (x0, x1):
+            r.limb((xv, ye, roll_z), (xv, cy, ridge_z + tv * 0.5), tv * 0.5, mat, segments=8)
+        for frac in (0.35, 0.68):
+            y = ye + (cy - ye) * frac
+            z = eave_z + (ridge_z - eave_z) * frac + tv
+            r.cylinder((x0 + 0.05, y, z - 0.02), 0.06, x1 - x0 - 0.1, mat, segments=6, axis="x", smooth=True)
 
     def mark_open_side(self, side: str, center, width: float, top: float) -> None:
         """Records an `entrance` marker for a wall side left fully open (no wall mesh)."""
@@ -270,9 +602,13 @@ class Building:
                                 ("walls_ew", self.walls_ew), ("floor_interior", self.floor)):
             assert not builder.is_empty(), f"{n}: {suffix} is empty"
             objects[suffix] = builder.to_object(f"{n}_{suffix}")
-        common.merged_collision(f"{n}_col", [objects["walls_ns"], objects["walls_ew"],
-                                             objects["floor_interior"]])
-        common.merged_collision(f"{n}_roof_col", [objects["roof"]])
+        if self.proxy_walls:
+            walls = [self.col.to_mesh(f"{n}_col_proxy")]
+        else:
+            walls = [objects["walls_ns"], objects["walls_ew"]]
+        common.merged_collision(f"{n}_col", walls + [objects["floor_interior"]])
+        roof = self.roof_col.to_mesh(f"{n}_roof_proxy") if not self.roof_col.is_empty() else objects["roof"]
+        common.merged_collision(f"{n}_roof_col", [roof])
         for label, (location, yaw) in self.spots.items():
             common.add_empty(f"{n}_spot_{label}", location, yaw)
         common.export_glb(OUTPUT_DIR / f"{n}.glb")
@@ -616,7 +952,7 @@ def build_bakery(b: Building) -> None:
             north=[door(-2.5), window(0.5, 1.4), window(2.8, 1.4)],
             east=[door(-1.5), window(1.5)], west=[window(0.0)], south=[window(0.0)])
     b.gable_roof(w, d, h, 1.6, "roof_tile")
-    b.roof.box((2.8, -2.3, h + 1.2), (0.6, 0.6, 2.6), "brick")  # oven chimney
+    b.chimney(2.8, -2.3, 0.6, h + 2.5)  # oven chimney
     b.half_wall((-4.3, -0.1, 0.05), (2.0, 0.1, 1.2))
     b.floor.box_minmax((-1.0, 1.4, 0.05), (3.0, 1.9, 1.0), "furniture")  # counter
     for x in (-0.5, 0.5, 1.5, 2.5):
@@ -642,7 +978,7 @@ def build_fruit_stand(b: Building) -> None:
             north=[door(-1.5)], west=[window(0.0)])
     b.gable_roof(w, d_room, h, 1.2, "roof_tile", cy=-2.0)
     # Open stall in front of the room: awning, posts, tables with fruit.
-    b.roof.box_minmax((-3.2, 0.0, 2.4), (3.2, 4.3, 2.5), "fabric")
+    b.awning(-3.2, 3.2, 0.0, 4.3, 2.5, 2.4)
     b.floor.box_minmax((-3.0, 0.0, -0.2), (3.0, 4.0, 0.03), "floor_wood")
     for x in (-2.9, 2.9):
         b.floor.box((x, 3.9, 1.2), (0.15, 0.15, 2.4), "wall_wood")
@@ -684,7 +1020,7 @@ def build_smithy(b: Building) -> None:
             north=[entrance(-1.5, 3.5, 2.6), window(3.2)],
             west=[door(-1.8)], east=[window(-1.8)], south=[window(-2.5)])
     b.gable_roof(w, d, h, 1.6, "roof_tile_dark")
-    b.roof.box((-3.4, 1.6, h + 1.2), (0.7, 0.7, 2.8), "brick")  # forge chimney
+    b.chimney(-3.4, 1.6, 0.7, h + 2.6)  # forge chimney
     b.half_wall((-4.6, -0.6, 0.05), (1.0, -0.4, 1.4), "stone")
     b.floor.box((-3.4, 1.6, 0.45), (1.6, 1.2, 0.9), "brick")  # forge
     b.floor.box((-3.4, 1.6, 0.95), (1.0, 0.7, 0.1), "iron_hot")

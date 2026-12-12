@@ -92,6 +92,13 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "wall_masonry": (0.46, 0.43, 0.39),
     "wall_base": (0.26, 0.23, 0.20),
     "roof_tile_dark": (0.48, 0.20, 0.13),
+    # Stage 47: roof tiles (capa-canal caps), striped awning.
+    "tile_cap": (0.72, 0.34, 0.21),
+    "tile_cap_aged": (0.54, 0.27, 0.17),
+    "tile_cap_dark": (0.46, 0.21, 0.14),
+    "tile_cap_moss": (0.27, 0.25, 0.12),
+    "fabric_cream": (0.88, 0.82, 0.66),
+    "stone_dressed": (0.70, 0.66, 0.58),
     # Scenery (Stage 12): lake shore and the forested mountains on the horizon.
     "lake_bed": (0.10, 0.09, 0.06),
     "mud": (0.22, 0.16, 0.09),
@@ -159,6 +166,8 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves_broad": "leaves", "banana_leaf": "leaves", "grass_tuft": "leaves",
     "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster", "sack": "plaster",
     "canvas": "plaster",
+    "tile_cap": "plaster_wall", "tile_cap_aged": "plaster_wall", "tile_cap_dark": "plaster_wall",
+    "tile_cap_moss": "plaster_wall", "fabric_cream": "plaster", "stone_dressed": "rock",
     "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",
     "plaster_pink": "plaster_wall", "plaster_blue": "plaster_wall",
     "barrado_red": "plaster_wall", "barrado_blue": "plaster_wall", "barrado_green": "plaster_wall",
@@ -720,6 +729,32 @@ class MeshBuilder:
                           leaflet_length * size, leaflet_width * (0.6 + 0.4 * size), mat,
                           droop=0.25, fold=0.2, steps=leaflet_steps)
 
+    def beam(self, start, end, width: float, height: float, mat: str | list[str],
+             up=(0.0, 0.0, 1.0)) -> list:
+        """Closed rectangular bar from `start` to `end`: `height` along the direction
+        closest to `up`, `width` across. Rafters, boards, brackets. Returns its faces."""
+        a, b = Vector(start), Vector(end)
+        direction = (b - a).normalized()
+        side = direction.cross(Vector(up))
+        if side.length < 1e-6:
+            side = direction.cross(Vector((1.0, 0.0, 0.0)))
+        side.normalize()
+        top = side.cross(direction).normalized()
+        hw, hh = side * (width / 2.0), top * (height / 2.0)
+        verts = [a - hw - hh, a + hw - hh, a + hw + hh, a - hw + hh,
+                 b - hw - hh, b + hw - hh, b + hw + hh, b - hw + hh]
+        faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        return self.polyhedron(verts, faces, mat)
+
+    def extrude(self, polygon, offset, mat: str) -> list:
+        """Closed prism: the planar `polygon` (may be concave) swept by `offset`."""
+        n = len(polygon)
+        shift = Vector(offset)
+        verts = [Vector(p) for p in polygon] + [Vector(p) + shift for p in polygon]
+        faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+        faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        return self.polyhedron(verts, faces, mat)
+
     def polyhedron(self, verts, faces, mat: str | list[str]) -> list:
         """Faces over shared vertices; `mat` is one material, or one per face. Returns
         the new faces."""
@@ -731,6 +766,13 @@ class MeshBuilder:
             for face, face_mat in zip(new_faces, mat, strict=True):
                 self._assign([face], face_mat)
         return new_faces
+
+    def to_mesh(self, name: str) -> bpy.types.Mesh:
+        """Mesh data only, linked to no object (not exported): collision proxies."""
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+        mesh = bpy.data.meshes.new(name)
+        self.bm.to_mesh(mesh)
+        return mesh
 
     def to_object(self, name: str) -> bpy.types.Object:
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
@@ -767,8 +809,8 @@ def add_empty(name: str, location, yaw_degrees: float = 0.0) -> bpy.types.Object
     return obj
 
 
-def merged_collision(name: str, sources: list[bpy.types.Object]) -> bpy.types.Object | None:
-    """Joins the source meshes into one `-colonly` object.
+def merged_collision(name: str, sources: list) -> bpy.types.Object | None:
+    """Joins the source objects or meshes into one `-colonly` object.
 
     Godot's importer turns it into a StaticBody3D with a trimesh shape named
     without the suffix (e.g. `bakery_col`) and drops the visible mesh.
@@ -776,7 +818,7 @@ def merged_collision(name: str, sources: list[bpy.types.Object]) -> bpy.types.Ob
     bm = bmesh.new()
     for src in sources:
         if src is not None:
-            bm.from_mesh(src.data)
+            bm.from_mesh(src if isinstance(src, bpy.types.Mesh) else src.data)
     if len(bm.verts) == 0:
         bm.free()
         return None
