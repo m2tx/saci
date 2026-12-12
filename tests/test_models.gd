@@ -40,9 +40,11 @@ const UNDERGROWTH: Array[String] = [
 const HOUSES: Array[String] = [
 	"lumberjack_house", "bakery", "fruit_stand", "guard_post", "smithy", "healer_house", "farm", "tavern",
 ]
-const HOUSE_TRIANGLE_BUDGET: int = 15000
-## Stage 46 trimesh colliders had up to 1392 triangles; proxies keep them below that.
-const HOUSE_COLLISION_BUDGET: int = 1400
+## Stage 49 detailed furniture added up to ~4k (the tavern's bar, shelves of bottles, tables and stools).
+const HOUSE_TRIANGLE_BUDGET: int = 18000
+## Stage 46 trimesh colliders had up to 1392 triangles; proxies keep them below that. Stage 49:
+## furniture collides as the plain shapes it replaced (max 768), never as its detailed mesh.
+const HOUSE_COLLISION_BUDGET: int = 800
 ## The roof prism (8) plus a chimney or awning box (12).
 const ROOF_COLLISION_BUDGET: int = 20
 const TREE_TRIANGLE_BUDGET: int = 3000

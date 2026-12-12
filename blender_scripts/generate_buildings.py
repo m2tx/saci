@@ -166,6 +166,20 @@ def tile_rows(builder: MeshBuilder, x0: float, x1: float, low, high, mats, seed:
                       TILE_RADIUS * (1.0 + 0.08 * jitter), TILE_RADIUS * 0.8, up, mat)
 
 
+class Tee:
+    """Forwards every MeshBuilder call to several builders: a piece that is drawn and
+    collides exactly as it is drawn (floor slab, plain boxes, outdoor fixtures)."""
+
+    def __init__(self, *builders: MeshBuilder) -> None:
+        self.builders = builders
+
+    def __getattr__(self, name: str):
+        def call(*args, **kwargs):
+            for builder in self.builders:
+                getattr(builder, name)(*args, **kwargs)
+        return call
+
+
 class Building:
     def __init__(self, name: str) -> None:
         self.name = name
@@ -186,6 +200,9 @@ class Building:
         self.roof_col = MeshBuilder()
         self.proxy_walls = False
         self.wall_mat = "wall_plaster"
+        # Stage 49: drawn and colliding as drawn; redrawn furniture adds its old simple
+        # shapes to `col` itself, so house collision (and the navmesh) stays as it was.
+        self.solid = Tee(self.floor, self.col)
 
     # --- structure -------------------------------------------------------
 
@@ -225,7 +242,7 @@ class Building:
                     centre = (cx + sx * (hw - CORNER_SIZE / 2 + 0.02),
                               cy + sy * (hd - CORNER_SIZE / 2 + 0.02), h / 2.0)
                     self.walls_ns.box(centre, (CORNER_SIZE, CORNER_SIZE, h), self.style["trim"])
-        self.floor.box_minmax((cx - hw, cy - hd, -0.2), (cx + hw, cy + hd, 0.05), floor_mat)
+        self.solid.box_minmax((cx - hw, cy - hd, -0.2), (cx + hw, cy + hd, 0.05), floor_mat)
         self.floor_mat = floor_mat
         self.interior = {
             "center": to_godot((cx, cy, h / 2.0)),
@@ -259,7 +276,7 @@ class Building:
         out = WALL_OUTWARD[side]
         for kind, c, width, bottom, top in openings:
             if kind == "door":  # flush stone threshold outside the doorway
-                self._slab(self.floor, axis, c - width / 2.0 - 0.1, c + width / 2.0 + 0.1,
+                self._slab(self.solid, axis, c - width / 2.0 - 0.1, c + width / 2.0 + 0.1,
                            face, face + out * THRESHOLD_DEPTH, -0.05, 0.05, "stone")
         trim = self.style.get("trim")
         if trim:
@@ -668,25 +685,368 @@ class Building:
     def spot(self, label: str, location, yaw: float = 0.0) -> None:
         self.spots[label] = (location, yaw)
 
-    # --- furniture helpers --------------------------------------------------
+    # --- furniture helpers (Stage 49) -------------------------------------------
+    # Each piece collides as the plain shape it replaced (`col`), drawn in detail inside
+    # that same footprint and under the same top height (`floor`).
 
-    def bed(self, x: float, y: float, along_y: bool = True) -> None:
+    def bed(self, x: float, y: float, along_y: bool = True, head: int = 1,
+            blanket: str = "blanket_blue") -> None:
+        """Bed frame on legs with a headboard (at the `head` end: +1 = +y / +x), footboard,
+        mattress, sheet fold, blanket draped over the sides and a pillow; top 0.56 as before."""
         sx, sy = (1.0, 2.0) if along_y else (2.0, 1.0)
-        self.floor.box((x, y, 0.25), (sx, sy, 0.4), "furniture")
-        self.floor.box((x, y, 0.5), (sx * 0.9, sy * 0.95, 0.12), "bed_sheet")
+        self.col.box((x, y, 0.25), (sx, sy, 0.4), "furniture")
+        self.col.box((x, y, 0.5), (sx * 0.9, sy * 0.95, 0.12), "bed_sheet")
+        length, width = max(sx, sy), min(sx, sy)
+        hl, hw = length / 2.0, width / 2.0
+        f = self.floor
+
+        def at(a: float, c: float, z: float):  # along the bed, across it
+            return (x + c, y + a, z) if along_y else (x + a, y + c, z)
+
+        def size(a: float, c: float, z: float):
+            return (c, a, z) if along_y else (a, c, z)
+
+        post = 0.08
+        for end, top in ((head, 0.95), (-head, 0.6)):
+            a = end * (hl - post / 2)
+            for side in (-1, 1):
+                f.box(at(a, side * (hw - post / 2), top / 2), size(post, post, top), "furniture")
+                f.box(at(a, side * (hw - post / 2), top + 0.015), size(post + 0.02, post + 0.02, 0.03), "furniture")
+            panel_top = 0.88 if end == head else 0.52
+            f.box(at(a, 0.0, (0.36 + panel_top) / 2), size(0.035, width - 2 * post, panel_top - 0.36), "furniture")
+            f.box(at(a, 0.0, panel_top + 0.02), size(0.06, width - 2 * post + 0.02, 0.04), "furniture")
+        for side in (-1, 1):  # side rails
+            f.box(at(0.0, side * (hw - 0.03), 0.3), size(length - 2 * post, 0.05, 0.13), "furniture")
+        f.box(at(0.0, 0.0, 0.33), size(length - 0.16, width - 0.1, 0.03), "floor_wood")  # slats
+        f.box(at(-head * 0.02, 0.0, 0.42), size(length - 0.2, width - 0.1, 0.15), "canvas")  # mattress
+        cover = (length - 0.2) * 0.68
+        mid = -head * ((length - 0.2) / 2 - cover / 2) - head * 0.02
+        f.box(at(mid, 0.0, 0.525), size(cover, width - 0.08, 0.035), blanket)
+        for side in (-1, 1):  # drape over the sides
+            f.box(at(mid, side * (hw - 0.035), 0.44), size(cover, 0.015, 0.2), blanket)
+        f.box(at(mid + head * cover / 2, 0.0, 0.53), size(0.1, width - 0.07, 0.04), "bed_sheet")  # fold
+        f.sphere(at(head * (hl - 0.32), 0.0, 0.54), 0.1, "bed_sheet",
+                 scale=size(1.5, (width - 0.25) * 5.0, 0.7))
 
     def table(self, x: float, y: float, sx: float = 1.2, sy: float = 0.8) -> None:
-        self.floor.box((x, y, 0.75), (sx, sy, 0.08), "furniture")
+        """Thick top (0.71-0.79), aprons under it, turned legs and two stretchers."""
+        self.col.box((x, y, 0.75), (sx, sy, 0.08), "furniture")
         for dx in (-1, 1):
             for dy in (-1, 1):
-                self.floor.box((x + dx * (sx / 2 - 0.06), y + dy * (sy / 2 - 0.06), 0.36),
-                               (0.08, 0.08, 0.72), "furniture")
+                self.col.box((x + dx * (sx / 2 - 0.06), y + dy * (sy / 2 - 0.06), 0.36), (0.08, 0.08, 0.72),
+                             "furniture")
+        f = self.floor
+        f.box((x, y, 0.75), (sx, sy, 0.08), "furniture")
+        ix, iy = sx / 2 - 0.06, sy / 2 - 0.06
+        for dx in (-1, 1):
+            f.box((x + dx * ix, y, 0.655), (0.03, sy - 0.16, 0.11), "furniture")
+        for dy in (-1, 1):
+            f.box((x, y + dy * iy, 0.655), (sx - 0.16, 0.03, 0.11), "furniture")
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                lx, ly = x + dx * ix, y + dy * iy
+                f.box((lx, ly, 0.655), (0.075, 0.075, 0.11), "furniture")  # square block under the top
+                f.cylinder((lx, ly, 0.0), 0.028, 0.12, "furniture", segments=6, radius_top=0.034)  # foot
+                f.cylinder((lx, ly, 0.12), 0.024, 0.48, "furniture", segments=6, radius_top=0.03)
+                f.cylinder((lx, ly, 0.36), 0.04, 0.07, "furniture", segments=6, radius_top=0.03)  # bead
+        for dy in (-1, 1):
+            f.beam((x - ix, y + dy * iy, 0.14), (x + ix, y + dy * iy, 0.14), 0.03, 0.04, "furniture")
 
     def stool(self, x: float, y: float) -> None:
-        self.floor.cylinder((x, y, 0.0), 0.18, 0.45, "furniture", segments=8)
+        """Three-legged stool: round seat (top 0.45), splayed legs and rungs."""
+        self.col.cylinder((x, y, 0.0), 0.18, 0.45, "furniture", segments=8)
+        f = self.floor
+        f.cylinder((x, y, 0.4), 0.18, 0.05, "furniture", segments=8)
+        feet = []
+        for k in range(3):
+            a = math.tau * k / 3 + 0.4
+            top = (x + math.cos(a) * 0.09, y + math.sin(a) * 0.09, 0.41)
+            foot = (x + math.cos(a) * 0.16, y + math.sin(a) * 0.16, 0.0)
+            f.limb(top, foot, 0.022, "furniture", radius_end=0.018, segments=5)
+            feet.append((x + math.cos(a) * 0.135, y + math.sin(a) * 0.135, 0.15))
+        for k in range(3):
+            f.limb(feet[k], feet[(k + 1) % 3], 0.012, "furniture", segments=4)
+
+    def shelf(self, lo, hi, open_dir: str, levels, goods=None, mat: str = "furniture") -> None:
+        """Open shelf unit filling the box lo..hi, open towards `open_dir` (+x, -x, +y, -y):
+        side panels, back, boards at `levels` and the top; `goods(builder, z, a0, a1)` fills
+        each board (a0..a1 along it). Collides as the plain box."""
+        self.col.box_minmax(lo, hi, mat)
+        f = self.floor
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        along_y = open_dir in ("+x", "-x")
+        t = 0.025
+        if along_y:
+            back_x = (x0, x0 + t) if open_dir == "+x" else (x1 - t, x1)
+            f.box_minmax((back_x[0], y0, z0), (back_x[1], y1, z1), mat)
+            for ya, yb in ((y0, y0 + t), (y1 - t, y1)):
+                f.box_minmax((x0, ya, z0), (x1, yb, z1), mat)
+        else:
+            back_y = (y0, y0 + t) if open_dir == "+y" else (y1 - t, y1)
+            f.box_minmax((x0, back_y[0], z0), (x1, back_y[1], z1), mat)
+            for xa, xb in ((x0, x0 + t), (x1 - t, x1)):
+                f.box_minmax((xa, y0, z0), (xb, y1, z1), mat)
+        for z in [z0 + 0.06] + list(levels) + [z1]:
+            f.box_minmax((x0, y0, z - 0.025), (x1, y1, z), mat)
+            if goods is not None and z < z1 - 1e-3:
+                goods(f, z, (y0 + 0.05, y1 - 0.05) if along_y else (x0 + 0.05, x1 - 0.05),
+                      ((x0 + x1) / 2 if along_y else (y0 + y1) / 2, along_y))
+
+    @staticmethod
+    def bottle(f: MeshBuilder, x: float, y: float, z: float, mat: str, scale: float = 1.0) -> None:
+        f.cylinder((x, y, z), 0.035 * scale, 0.2 * scale, mat, segments=6)
+        f.cylinder((x, y, z + 0.2 * scale), 0.03 * scale, 0.1 * scale, mat, segments=5, radius_top=0.012 * scale)
+
+    @staticmethod
+    def jar(f: MeshBuilder, x: float, y: float, z: float, r: float = 0.07) -> None:
+        f.cylinder((x, y, z), r * 0.7, r * 1.6, "tile_cap", segments=8, radius_top=r)
+        f.cylinder((x, y, z + r * 1.6), r, r * 0.6, "tile_cap", segments=8, radius_top=r * 0.6)
+        f.cylinder((x, y, z + r * 2.2), r * 0.55, r * 0.35, "fabric_cream", segments=8)  # cloth cover
+
+    def rug(self, x0: float, y0: float, x1: float, y1: float, stripes=("fabric", "fabric_cream",
+                                                                         "blanket_blue", "fabric_cream")) -> None:
+        """Woven rug lying on the floor in stripes across its long side, with fringes."""
+        along_x = (x1 - x0) >= (y1 - y0)
+        length = (x1 - x0) if along_x else (y1 - y0)
+        n = max(5, round(length / 0.16))
+        z0, z1 = 0.05, 0.062
+        for i in range(n):
+            a, b = i / n, (i + 1) / n
+            mat = stripes[i % len(stripes)] if 0 < i < n - 1 else stripes[0]
+            if along_x:
+                self.floor.box_minmax((x0 + (x1 - x0) * a, y0, z0), (x0 + (x1 - x0) * b, y1, z1), mat)
+            else:
+                self.floor.box_minmax((x0, y0 + (y1 - y0) * a, z0), (x1, y0 + (y1 - y0) * b, z1), mat)
+        for end in (0, 1):  # fringes
+            if along_x:
+                xe = x0 - 0.04 if end == 0 else x1
+                self.floor.box_minmax((xe, y0 + 0.02, z0), (xe + 0.04, y1 - 0.02, z0 + 0.006), "fabric_cream")
+            else:
+                ye = y0 - 0.04 if end == 0 else y1
+                self.floor.box_minmax((x0 + 0.02, ye, z0), (x1 - 0.02, ye + 0.04, z0 + 0.006), "fabric_cream")
+
+    def pans(self, x_wall: float, inward: int, y: float, z: float = 1.85) -> None:
+        """Rail on an east/west inner wall face with three pans and a ladle hanging from it."""
+        b = self.walls_ew
+        face = x_wall + inward * 0.005
+        b.box((x_wall + inward * 0.02, y, z), (0.04, 0.9, 0.05), "furniture")
+        for i, r in enumerate((0.13, 0.1, 0.08)):
+            py = y - 0.3 + i * 0.27
+            hook_z = z - 0.05
+            b.cylinder((face, py, hook_z - 0.06), 0.006, 0.07, "metal", segments=4)  # hook
+            b.box((face + inward * 0.02, py, hook_z - 0.13), (0.012, 0.03, 0.14), "metal")  # handle
+            centre_z = hook_z - 0.2 - r
+            x0 = face + (0.0 if inward > 0 else -0.04)
+            b.cylinder((x0, py, centre_z), r, 0.04, "metal", segments=10, axis="x")  # pan
+            b.cylinder((x0 + (0.04 if inward > 0 else -0.003), py, centre_z), r * 0.85, 0.003, "rock_dark",
+                       segments=10, axis="x")  # sooty inside
+        b.box((face + inward * 0.02, y + 0.45 - 0.05, z - 0.25), (0.012, 0.025, 0.4), "furniture")  # ladle
+
+    def oratorio(self, x_wall: float, inward: int, y: float, z: float = 1.3) -> None:
+        """Oratório: a little gabled wooden shrine on a bracket shelf on an east/west inner
+        wall, a saint inside, a candle and flowers in front (0.13 m deep: no collision)."""
+        b = self.walls_ew
+        d, w, h = 0.13, 0.34, 0.4
+        x0, x1 = sorted((x_wall, x_wall + inward * d))
+        b.box_minmax((x0, y - w / 2 - 0.04, z - 0.04), (x1, y + w / 2 + 0.04, z), "furniture")  # shelf
+        b.beam((x_wall + inward * 0.01, y, z - 0.25), (x_wall + inward * (d - 0.02), y, z - 0.05), 0.03, 0.03,
+               "furniture")  # bracket
+        t = 0.025
+
+        def across(o0: float, o1: float):  # offsets from the wall into the room, sorted
+            return sorted((x_wall + inward * o0, x_wall + inward * o1))
+
+        bx0, bx1 = across(0.0, t)
+        b.box_minmax((bx0, y - w / 2, z), (bx1, y + w / 2, z + h), "trim_blue")  # back
+        for ya, yb in ((y - w / 2, y - w / 2 + t), (y + w / 2 - t, y + w / 2)):
+            b.box_minmax((x0, ya, z), (x1, yb, z + h), "trim_blue")  # sides
+        for za, zb in ((z, z + t), (z + h - t, z + h)):
+            b.box_minmax((x0, y - w / 2, za), (x1, y + w / 2, zb), "trim_blue")  # floor, top
+        lx0, lx1 = across(t, t + 0.004)
+        b.box_minmax((lx0, y - w / 2 + t, z + t), (lx1, y + w / 2 - t, z + h - t), "fabric_cream")  # lining
+        gable = [(x0 - 0.0, y - w / 2 - 0.03, z + h), (x0, y + w / 2 + 0.03, z + h), (x0, y, z + h + 0.14)]
+        b.extrude(gable, (x1 - x0, 0.0, 0.0), "trim_blue")
+        b.box_minmax((x0, y - 0.012, z + h + 0.14), (x1, y + 0.012, z + h + 0.24), "brass")  # cross
+        b.box_minmax((x0, y - 0.04, z + h + 0.18), (x1, y + 0.04, z + h + 0.2), "brass")
+        fx = x_wall + inward * 0.07
+        b.cylinder((fx, y, z + 0.04), 0.035, 0.22, "fabric_cream", segments=6, radius_top=0.02)  # saint
+        b.sphere((fx, y, z + 0.29), 0.032, "bread")
+        b.cylinder((fx - inward * 0.005, y, z + 0.33), 0.035, 0.004, "brass", segments=8, axis="x")  # halo
+        cx = x_wall + inward * (d - 0.02)
+        b.cylinder((cx, y - w / 2 - 0.0, z), 0.015, 0.1, "bed_sheet", segments=6)  # candle
+        b.sphere((cx, y - w / 2, z + 0.115), 0.012, "lamp_glow", scale=(1.0, 1.0, 1.6))
+        b.cylinder((cx, y + w / 2, z), 0.025, 0.08, "tile_cap", segments=6)  # flower pot
+        for k in range(3):
+            b.sphere((cx, y + w / 2 + (k - 1) * 0.02, z + 0.11 + 0.02 * (k % 2)), 0.022, "fruit_red")
 
     def half_wall(self, lo, hi, mat: str = "wall_wood") -> None:
-        self.floor.box_minmax(lo, hi, mat)
+        self.solid.box_minmax(lo, hi, mat)
+
+    def counter(self, lo, hi, front: int, mat: str = "furniture", panel_mat: str = "wall_wood") -> None:
+        """Shop counter / bar filling lo..hi (top unchanged) with its customer side at
+        `front` (+1 = +y, -1 = -y): a carcass on a dark plinth, a top overhanging the front
+        by 5 cm, and a framed, panelled front."""
+        self.col.box_minmax(lo, hi, mat)
+        f = self.floor
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        face = y1 if front > 0 else y0
+        f.box_minmax((x0 + 0.02, y0 + 0.03, z0), (x1 - 0.02, y1 - 0.03, z1 - 0.06), mat)
+        f.box_minmax((x0 + 0.03, min(face - front * 0.05, face - front * 0.01), z0),
+                     (x1 - 0.03, max(face - front * 0.05, face - front * 0.01), z0 + 0.12), "wall_base")
+        f.box_minmax((x0 - 0.02, min(y0, face + front * 0.05), z1 - 0.06),
+                     (x1 + 0.02, max(y1, face + front * 0.05), z1), "furniture")
+        f0, f1 = sorted((face - front * 0.03, face))
+        for zr in (z0 + 0.12, z1 - 0.14):  # rails
+            f.box_minmax((x0 + 0.02, f0, zr), (x1 - 0.02, f1, zr + 0.08), mat)
+        bays = max(1, round((x1 - x0) / 0.75))
+        step = (x1 - x0) / bays
+        for i in range(bays + 1):  # stiles
+            sx = x0 + step * i
+            f.box_minmax((max(x0 + 0.02, sx - 0.04), f0, z0 + 0.12), (min(x1 - 0.02, sx + 0.04), f1, z1 - 0.06), mat)
+        p0, p1 = sorted((face - front * 0.03, face - front * 0.015))
+        for i in range(bays):  # raised fields
+            f.box_minmax((x0 + step * i + 0.1, p0, z0 + 0.28), (x0 + step * (i + 1) - 0.1, p1, z1 - 0.22), panel_mat)
+
+    def clay_oven(self, x: float, y: float, sx: float, sy: float, top: float, glow) -> None:
+        """Wood-fired clay dome oven on a brick plinth with an ash slot, its arched mouth to
+        +y and a flue up to the ceiling. Collides as the old brick box and glow plate."""
+        self.col.box((x, y, top / 2), (sx, sy, top), "brick")
+        gx, gy, gz, gsize = glow
+        self.col.box((gx, gy, gz), gsize, "iron_hot")
+        f = self.floor
+        hx, hy = sx / 2 - 0.05, sy / 2 - 0.05
+        plinth = 0.75
+        f.box_minmax((x - hx, y - hy, 0.0), (x + hx, y + hy, plinth), "brick")
+        f.box_minmax((x - hx - 0.03, y - hy - 0.03, plinth), (x + hx + 0.03, y + hy + 0.03, plinth + 0.07), "stone")
+        f.box_minmax((x - 0.35, y + hy - 0.02, 0.2), (x + 0.35, y + hy + 0.005, 0.45), "rock_dark")  # ash slot
+        base = plinth + 0.07
+        f.sphere((x, y, base), 1.0, "clay_oven", scale=(hx - 0.02, hy - 0.02, top - base), subdivisions=3)
+        front = y + hy - 0.06
+        arch = [(x - 0.3, front, base)]
+        for k in range(7):
+            a = math.pi * k / 6
+            arch.append((x - 0.3 * math.cos(a), front, base + 0.18 + 0.12 * math.sin(a)))
+        arch.append((x + 0.3, front, base))
+        f.extrude(arch, (0.0, 0.14, 0.0), "brick")  # mouth surround
+        inner = [(px * 0.78 + x * 0.22, front + 0.141, base + (pz - base) * 0.8) for px, _, pz in arch]
+        f.extrude(inner, (0.0, 0.005, 0.0), "iron_hot")
+        f.box_minmax((x + 0.38, front + 0.1, base), (x + 0.42, front + 0.13, base + 0.4), "metal")  # oven door
+        f.cylinder((x, y - 0.1, top - 0.08), 0.15, self.wall_height - top + 0.08, "clay_oven", segments=8)  # flue
+
+    def forge(self, x: float, y: float, sx: float, sy: float, top: float, front: int) -> None:
+        """Smith's forge: brick hearth with a stone rim round the glowing coal bed, a brick
+        hood on two back piers narrowing into a flue to the ceiling, and leather bellows on
+        the hearth beside the fire. `front` is the side the smith works from (-1 = -y)."""
+        self.col.box((x, y, top / 2), (sx, sy, top), "brick")
+        self.col.box((x, y, top + 0.05), (1.0, 0.7, 0.1), "iron_hot")
+        f = self.floor
+        hx, hy = sx / 2, sy / 2
+        f.box_minmax((x - hx, y - hy, 0.0), (x + hx, y + hy, top - 0.06), "brick")
+        for lo, hi in (((x - hx, y - hy), (x + hx, y - 0.35)), ((x - hx, y + 0.35), (x + hx, y + hy)),
+                       ((x - hx, y - 0.35), (x - 0.5, y + 0.35)), ((x + 0.5, y - 0.35), (x + hx, y + 0.35))):
+            f.box_minmax((lo[0], lo[1], top - 0.06), (hi[0], hi[1], top + 0.04), "stone_dressed")
+        f.box_minmax((x - 0.5, y - 0.35, top - 0.06), (x + 0.5, y + 0.35, top - 0.01), "iron_hot")
+        for i in range(9):
+            f.blob((x - 0.4 + 0.1 * i, y + 0.25 * math.sin(i * 2.1), top - 0.02), 0.06, "rock_dark",
+                   scale=(1.0, 1.0, 0.6), seed=i)
+        back = y - front * (hy - 0.12)
+        for px in (x - hx + 0.12, x + hx - 0.12):
+            f.box((px, back, (top + 1.95) / 2), (0.22, 0.22, 1.95 - top), "brick")
+        z0, z1 = 1.95, 2.65
+        bottom = [(x - hx, y - hy, z0), (x + hx, y - hy, z0), (x + hx, y + hy, z0), (x - hx, y + hy, z0)]
+        top_quad = [(x - 0.3, y - 0.3, z1), (x + 0.3, y - 0.3, z1), (x + 0.3, y + 0.3, z1), (x - 0.3, y + 0.3, z1)]
+        quad_box(f, bottom, top_quad, "brick")
+        f.box_minmax((x - hx - 0.03, y - hy - 0.03, z0 - 0.08), (x + hx + 0.03, y + hy + 0.03, z0), "stone_dressed")
+        f.box_minmax((x - 0.3, y - 0.3, z1), (x + 0.3, y + 0.3, self.wall_height), "brick")
+        # Bellows on the hearth's west strip, nozzle towards the fire.
+        bx = x - hx + 0.16
+        y0, y1 = y + front * 0.45, y - front * 0.35
+        wedge = [(bx, y0, top + 0.04), (bx, y1, top + 0.04), (bx, y1, top + 0.3), (bx, y0, top + 0.08)]
+        verts = [(px - 0.13, py, pz) for px, py, pz in wedge] + [(px + 0.13, py, pz) for px, py, pz in wedge]
+        faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        f.polyhedron(verts, faces, "leather")
+        for zb in (top + 0.04, top + 0.06):
+            f.box_minmax((bx - 0.15, min(y0, y1), zb), (bx + 0.15, max(y0, y1), zb + 0.02), "furniture")
+        f.limb((bx, y1, top + 0.3), (bx, y1 + front * 0.25, top + 0.6), 0.02, "furniture", segments=5)  # handle
+        f.limb((bx + 0.05, y0, top + 0.06), (x - 0.5, y + front * 0.05, top + 0.02), 0.02, "metal", segments=5)
+
+    def anvil(self, x: float, y: float, stump_r: float, stump_h: float, top: float) -> None:
+        """Anvil on a tree-stump block: foot, waist, face with a heel and a conical horn."""
+        self.col.cylinder((x, y, 0.0), stump_r, stump_h, "bark")
+        self.col.box((x, y, top - 0.15), (0.7, 0.25, 0.3), "metal")
+        f = self.floor
+        f.cylinder((x, y, 0.0), stump_r, stump_h, "bark", segments=10)
+        f.cylinder((x, y, stump_h - 0.005), stump_r - 0.03, 0.01, "firewood", segments=10)
+        f.box_minmax((x - 0.2, y - 0.12, stump_h), (x + 0.2, y + 0.12, stump_h + 0.07), "metal")
+        f.cylinder((x, y, stump_h + 0.07), 0.09, top - 0.1 - stump_h - 0.07, "metal", segments=6, radius_top=0.07)
+        f.box_minmax((x - 0.25, y - 0.11, top - 0.1), (x + 0.15, y + 0.11, top), "metal")
+        f.box_minmax((x - 0.33, y - 0.08, top - 0.08), (x - 0.25, y + 0.08, top), "metal")  # heel
+        f.cylinder((x + 0.15, y, top - 0.05), 0.07, 0.2, "metal", segments=8, radius_top=0.008, axis="x")
+
+    def cauldron(self, x: float, y: float, r: float, h: float) -> None:
+        """Cauldron hung from a tripod over a ring of stones and embers."""
+        self.col.cylinder((x, y, 0.0), r, h, "metal", segments=12)
+        f = self.floor
+        for k in range(8):
+            a = math.tau * k / 8
+            f.blob((x + math.cos(a) * (r - 0.08), y + math.sin(a) * (r - 0.08), 0.05), 0.08, "stone",
+                   scale=(1.0, 1.0, 0.7), seed=60 + k)
+        for k in range(4):
+            a = math.tau * k / 4 + 0.3
+            f.limb((x + math.cos(a) * 0.22, y + math.sin(a) * 0.22, 0.07),
+                   (x - math.cos(a) * 0.12, y - math.sin(a) * 0.12, 0.1), 0.03, "firewood", segments=5)
+        f.cylinder((x, y, 0.05), 0.18, 0.03, "iron_hot", segments=8)
+        apex = (x, y, 1.35)
+        for k in range(3):
+            a = math.tau * k / 3 + 0.5
+            f.limb((x + math.cos(a) * (r - 0.02), y + math.sin(a) * (r - 0.02), 0.0), apex, 0.022, "bark",
+                   segments=5)
+        f.limb((x, y, 1.33), (x, y, h + 0.08), 0.007, "metal", segments=4)  # chain
+        f.sphere((x, y, 0.42), 1.0, "metal", scale=(r - 0.08, r - 0.08, 0.27), subdivisions=2)
+        f.cylinder((x, y, 0.56), r - 0.12, 0.12, "metal", segments=12)
+        f.cylinder((x, y, h - 0.04), r - 0.1, 0.04, "metal", segments=12)  # rim
+        f.cylinder((x, y, h - 0.03), r - 0.14, 0.02, "herbs", segments=12)  # brew
+        for k in range(6):  # bail
+            a0, a1 = math.pi * k / 6, math.pi * (k + 1) / 6
+            f.limb((x + math.cos(a0) * (r - 0.1), y, h + math.sin(a0) * 0.12),
+                   (x + math.cos(a1) * (r - 0.1), y, h + math.sin(a1) * 0.12), 0.006, "metal", segments=4)
+
+    def workbench(self, lo, hi, tools: bool = False) -> None:
+        """Workbench filling lo..hi: thick top, four legs, a low shelf; tools on top."""
+        self.col.box_minmax(lo, hi, "furniture")
+        f = self.floor
+        (x0, y0, z0), (x1, y1, z1) = lo, hi
+        f.box_minmax((x0, y0, z1 - 0.07), (x1, y1, z1), "furniture")
+        for px in (x0 + 0.04, x1 - 0.04):
+            for py in (y0 + 0.04, y1 - 0.04):
+                f.box((px, py, (z0 + z1 - 0.07) / 2), (0.08, 0.08, z1 - 0.07 - z0), "furniture")
+        f.box_minmax((x0 + 0.04, y0 + 0.04, z0 + 0.15), (x1 - 0.04, y1 - 0.04, z0 + 0.18), "floor_wood")
+        for py in (y0 + 0.04, y1 - 0.04):
+            f.box_minmax((x0 + 0.08, py - 0.015, z1 - 0.17), (x1 - 0.08, py + 0.015, z1 - 0.07), "furniture")
+        if tools:
+            cx = (x0 + x1) / 2
+            f.cylinder((cx - 0.05, y0 + 0.4, z1), 0.016, 0.3, "furniture", segments=5, axis="y")  # hammer
+            f.box((cx - 0.05, y0 + 0.72, z1 + 0.03), (0.12, 0.05, 0.05), "metal")
+            f.limb((cx + 0.08, y0 + 1.0, z1 + 0.01), (cx + 0.02, y0 + 1.45, z1 + 0.01), 0.01, "metal", segments=4)
+            f.limb((cx + 0.12, y0 + 1.0, z1 + 0.01), (cx + 0.04, y0 + 1.45, z1 + 0.01), 0.01, "metal", segments=4)
+            f.box_minmax((x0 + 0.02, y1 - 0.5, z1), (x0 + 0.2, y1 - 0.3, z1 + 0.14), "metal")  # vise
+            f.box_minmax((x0 - 0.02, y1 - 0.47, z1 + 0.06), (x0 + 0.02, y1 - 0.33, z1 + 0.13), "metal")
+
+    def bench(self, x: float, y: float, sx: float, sy: float, top: float) -> None:
+        """Plank bench (seat top unchanged) on two slab trestles."""
+        self.col.box((x, y, top / 2), (sx, sy, top), "furniture")
+        f = self.floor
+        f.box((x, y, top - 0.03), (sx, sy, 0.06), "furniture")
+        along_x = sx >= sy
+        for side in (-1, 1):
+            if along_x:
+                f.box((x + side * (sx / 2 - 0.12), y, (top - 0.06) / 2), (0.05, sy - 0.04, top - 0.06), "furniture")
+            else:
+                f.box((x, y + side * (sy / 2 - 0.12), (top - 0.06) / 2), (sx - 0.04, 0.05, top - 0.06), "furniture")
+        if along_x:
+            f.box((x, y, 0.16), (sx - 0.24, 0.04, 0.06), "furniture")
+        else:
+            f.box((x, y, 0.16), (0.04, sy - 0.24, 0.06), "furniture")
 
     # --- export -------------------------------------------------------------
 
@@ -697,11 +1057,11 @@ class Building:
                                 ("walls_ew", self.walls_ew), ("floor_interior", self.floor)):
             assert not builder.is_empty(), f"{n}: {suffix} is empty"
             objects[suffix] = builder.to_object(f"{n}_{suffix}")
-        if self.proxy_walls:
-            walls = [self.col.to_mesh(f"{n}_col_proxy")]
+        if self.proxy_walls:  # walls, floor and furniture as simple shapes (Stages 47, 49)
+            sources = [self.col.to_mesh(f"{n}_col_proxy")]
         else:
-            walls = [objects["walls_ns"], objects["walls_ew"]]
-        common.merged_collision(f"{n}_col", walls + [objects["floor_interior"]])
+            sources = [objects["walls_ns"], objects["walls_ew"], objects["floor_interior"]]
+        common.merged_collision(f"{n}_col", sources)
         roof = self.roof_col.to_mesh(f"{n}_roof_proxy") if not self.roof_col.is_empty() else objects["roof"]
         common.merged_collision(f"{n}_roof_col", [roof])
         for label, (location, yaw) in self.spots.items():
@@ -1030,16 +1390,30 @@ def build_lumberjack_house(b: Building) -> None:
     b.shell(w, d, h, wall_mat="wall_log", floor_mat="floor_wood",
             north=[door(-1.2), window(1.3)], east=[window(0.0)], south=[window(0.5)])
     b.gable_roof(w, d, h, 1.4, "roof_thatch")
-    b.bed(-2.2, -1.3)
+    b.bed(-2.2, -1.3, blanket="fabric")
     b.table(1.0, -1.2)
-    b.floor.box((1.0, -0.5, 0.25), (1.2, 0.3, 0.5), "furniture")  # bench
-    b.floor.box((2.55, 1.2, 0.45), (0.5, 1.4, 0.9), "furniture")  # axe workbench
-    b.floor.box((2.75, 1.2, 1.5), (0.1, 1.2, 0.1), "metal")  # wall rack
-    b.floor.cylinder((3.9, 2.9, 0.0), 0.35, 0.5, "bark")  # chopping block outside
+    b.bench(1.0, -0.5, 1.2, 0.3, 0.5)
+    b.workbench((2.3, 0.5, 0.0), (2.8, 1.9, 0.9))  # axe workbench
+    b.col.box((2.75, 1.2, 1.5), (0.1, 1.2, 0.1), "metal")  # wall rack (collides as before)
+    b.walls_ew.box_minmax((2.74, 0.6, 1.44), (2.8, 1.8, 1.56), "furniture")
+    for k in range(4):
+        b.walls_ew.cylinder((2.55, 0.75 + k * 0.3, 1.5), 0.018, 0.2, "furniture", segments=5, axis="x")
+    b.pans(2.8, -1, -1.4)
+    b.rug(-1.6, -2.0, -0.9, -0.5)
+    b.solid.cylinder((3.9, 2.9, 0.0), 0.35, 0.5, "bark")  # chopping block outside
     b.spot("bed", (-2.2, -1.3, 0.45))
     b.spot("axe_rack", (2.55, 1.2, 0.9), -90.0)
     b.spot("table", (1.0, -0.5, 0.05))
     b.spot("chopping_block", (3.9, 3.4, 0.05), 180.0)
+
+
+def _loaves(f: MeshBuilder, z: float, span, centre) -> None:
+    (a0, a1), (cx, along_y) = span, centre
+    n = int((a1 - a0) / 0.28)
+    for i in range(n):
+        a = a0 + 0.14 + i * 0.28
+        f.sphere((cx, a, z + 0.05) if along_y else (a, cx, z + 0.05), 0.11, "bread",
+                 scale=(1.0, 1.25, 0.55) if along_y else (1.25, 1.0, 0.55))
 
 
 def build_bakery(b: Building) -> None:
@@ -1051,15 +1425,15 @@ def build_bakery(b: Building) -> None:
     b.gable_roof(w, d, h, 1.6, "roof_tile")
     b.chimney(2.8, -2.3, 0.6, h + 2.5)  # oven chimney
     b.half_wall((-4.3, -0.1, 0.05), (2.0, 0.1, 1.2))
-    b.floor.box_minmax((-1.0, 1.4, 0.05), (3.0, 1.9, 1.0), "furniture")  # counter
+    b.counter((-1.0, 1.4, 0.05), (3.0, 1.9, 1.0), front=1)
     for x in (-0.5, 0.5, 1.5, 2.5):
-        b.floor.sphere((x, 1.65, 1.08), 0.15, "bread", scale=(1.4, 0.8, 0.6))
-    b.floor.box_minmax((-4.3, 0.6, 0.05), (-3.8, 3.0, 1.8), "furniture")  # bread shelf
-    b.floor.box((2.8, -2.3, 0.8), (2.0, 1.8, 1.6), "brick")  # wood-fired oven
-    b.floor.box((2.8, -1.35, 0.6), (0.7, 0.1, 0.5), "iron_hot")
+        b.solid.sphere((x, 1.65, 1.08), 0.15, "bread", scale=(1.4, 0.8, 0.6))
+    b.shelf((-4.3, 0.6, 0.05), (-3.8, 3.0, 1.8), "+x", (0.5, 0.9, 1.35), _loaves)  # bread shelf
+    b.clay_oven(2.8, -2.3, 2.0, 1.8, 1.6, (2.8, -1.35, 0.6, (0.7, 0.1, 0.5)))  # wood-fired oven
     b.table(-1.0, -1.8, 1.8, 0.9)
     b.bed(-3.6, -2.3)
-    b.bed(-3.3, -0.65, along_y=False)  # helper's (Bia) bed
+    b.bed(-3.3, -0.65, along_y=False, head=-1, blanket="fabric")  # helper's (Bia) bed
+    b.pans(4.3, -1, 0.0)
     b.spot("counter", (1.0, 1.1, 0.05), 180.0)
     b.spot("oven", (2.8, -1.0, 0.05), 180.0)
     b.spot("work_table", (-1.0, -1.1, 0.05), 180.0)
@@ -1076,19 +1450,20 @@ def build_fruit_stand(b: Building) -> None:
     b.gable_roof(w, d_room, h, 1.2, "roof_tile", cy=-2.0)
     # Open stall in front of the room: awning, posts, tables with fruit.
     b.awning(-3.2, 3.2, 0.0, 4.3, 2.5, 2.4)
-    b.floor.box_minmax((-3.0, 0.0, -0.2), (3.0, 4.0, 0.03), "floor_wood")
+    b.solid.box_minmax((-3.0, 0.0, -0.2), (3.0, 4.0, 0.03), "floor_wood")
     for x in (-2.9, 2.9):
-        b.floor.box((x, 3.9, 1.2), (0.15, 0.15, 2.4), "wall_wood")
+        b.solid.box((x, 3.9, 1.2), (0.15, 0.15, 2.4), "wall_wood")
     for x in (-1.5, 1.5):
         b.table(x, 3.0, 2.2, 0.9)
         for i, mat in enumerate(("fruit_orange", "fruit_green", "fruit_red")):
             cx = x - 0.7 + i * 0.7
-            b.floor.box((cx, 3.0, 0.92), (0.6, 0.6, 0.25), "furniture")
-            b.floor.sphere((cx, 3.0, 1.1), 0.25, mat, scale=(1.0, 1.0, 0.5))
-    b.floor.box((0.0, 1.0, 0.3), (0.6, 0.4, 0.5), "furniture")  # stool / scale stand
+            b.solid.box((cx, 3.0, 0.92), (0.6, 0.6, 0.25), "furniture")
+            b.solid.sphere((cx, 3.0, 1.1), 0.25, mat, scale=(1.0, 1.0, 0.5))
+    b.solid.box((0.0, 1.0, 0.3), (0.6, 0.4, 0.5), "furniture")  # stool / scale stand
     b.bed(2.2, -2.8)
     for x in (-2.4, -1.7):
-        b.floor.box((x, -3.4, 0.25), (0.6, 0.6, 0.5), "furniture")  # stock crates
+        b.solid.box((x, -3.4, 0.25), (0.6, 0.6, 0.5), "furniture")  # stock crates
+    b.oratorio(-2.8, 1, -3.0)
     b.spot("stall", (0.0, 2.0, 0.05))
     b.spot("scale", (0.0, 1.0, 0.55))
     b.spot("bed", (2.2, -2.8, 0.45))
@@ -1104,7 +1479,7 @@ def build_guard_post(b: Building) -> None:
     b.gable_roof(w, d, h, 0.9, "roof_tile")
     b.stool(0.0, 0.3)
     b.table(0.0, -0.8, 1.0, 0.6)
-    b.floor.box((0.3, -0.8, 0.95), (0.18, 0.18, 0.3), "lamp_glow")  # lantern
+    b.solid.box((0.3, -0.8, 0.95), (0.18, 0.18, 0.3), "lamp_glow")  # lantern
     b.spot("seat", (0.0, 0.3, 0.45))
     b.spot("lantern", (0.3, -0.8, 0.8))
     b.spot("hearing_center", (0.0, 0.0, 1.2))
@@ -1119,20 +1494,24 @@ def build_smithy(b: Building) -> None:
     b.gable_roof(w, d, h, 1.6, "roof_tile_dark")
     b.chimney(-3.4, 1.6, 0.7, h + 2.6)  # forge chimney
     b.half_wall((-4.6, -0.6, 0.05), (1.0, -0.4, 1.4), "stone")
-    b.floor.box((-3.4, 1.6, 0.45), (1.6, 1.2, 0.9), "brick")  # forge
-    b.floor.box((-3.4, 1.6, 0.95), (1.0, 0.7, 0.1), "iron_hot")
-    b.floor.cylinder((-1.2, 0.9, 0.0), 0.3, 0.5, "bark")  # anvil stump
-    b.floor.box((-1.2, 0.9, 0.65), (0.7, 0.25, 0.3), "metal")  # anvil
-    b.floor.box_minmax((4.2, 0.0, 0.05), (4.75, 3.2, 0.95), "furniture")  # workbench
+    b.forge(-3.4, 1.6, 1.6, 1.2, 0.9, front=-1)
+    b.anvil(-1.2, 0.9, 0.3, 0.5, 0.8)
+    b.workbench((4.2, 0.0, 0.05), (4.75, 3.2, 0.95), tools=True)
     for i in range(3):
-        b.floor.box((2.0, 2.6, 0.1 + i * 0.1), (1.2, 0.5, 0.08), "metal")  # bar stock
-    b.bed(3.6, -2.2)
+        b.solid.box((2.0, 2.6, 0.1 + i * 0.1), (1.2, 0.5, 0.08), "metal")  # bar stock
+    b.bed(3.6, -2.2, blanket="fabric")
     b.table(1.5, -2.3, 1.0, 0.8)
     b.spot("anvil", (-1.2, 1.6, 0.05), 180.0)
     b.spot("forge", (-3.4, 0.6, 0.05))
     b.spot("workbench", (3.8, 1.6, 0.05), -90.0)
     b.spot("materials", (2.0, 2.0, 0.05))
     b.spot("bed", (3.6, -2.2, 0.45))
+
+
+def _herb_jars(f: MeshBuilder, z: float, span, centre) -> None:
+    (a0, a1), (cx, _along_y) = span, centre
+    for a in (a0 + 0.25, (a0 + a1) / 2 - 0.5, (a0 + a1) / 2 + 0.5, a1 - 0.25):
+        Building.jar(f, cx + 0.03, a, z, 0.055)
 
 
 def build_healer_house(b: Building) -> None:
@@ -1142,17 +1521,19 @@ def build_healer_house(b: Building) -> None:
             north=[door(0.8), window(-1.4)], east=[window(0.5)], west=[window(-0.5)],
             south=[door(0.0, 0.9)])
     b.gable_roof(w, d, h, 1.4, "roof_thatch")
-    b.floor.box_minmax((-2.8, -1.5, 0.05), (-2.4, 2.0, 1.8), "furniture")  # herb shelves
+    b.shelf((-2.8, -1.5, 0.05), (-2.4, 2.0, 1.8), "+x", (0.55, 1.15), _herb_jars)  # herb shelves
     for y in (-1.0, 0.0, 1.0):
         for z in (0.7, 1.3):
-            b.floor.sphere((-2.55, y, z), 0.15, "herbs")
-    b.floor.cylinder((0.0, -1.0, 0.0), 0.45, 0.7, "metal", segments=12)  # cauldron
+            b.solid.sphere((-2.55, y, z), 0.15, "herbs")
+    b.cauldron(0.0, -1.0, 0.45, 0.7)
     b.table(-0.8, 1.2, 1.2, 0.7)
-    b.floor.cylinder((-0.6, 1.2, 0.79), 0.1, 0.2, "metal", segments=8)  # teapot
+    b.solid.cylinder((-0.6, 1.2, 0.79), 0.1, 0.2, "metal", segments=8)  # teapot
     b.bed(2.2, -1.8)
+    b.oratorio(2.8, -1, -1.0)
+    b.rug(0.9, -0.6, 2.5, 0.6)
     for x in (-1.8, 0.0, 1.8):
-        b.floor.box((x, -4.2, 0.15), (1.2, 0.8, 0.3), "floor_wood")
-        b.floor.sphere((x, -4.2, 0.35), 0.35, "herbs", scale=(1.4, 0.8, 0.5))
+        b.solid.box((x, -4.2, 0.15), (1.2, 0.8, 0.3), "floor_wood")
+        b.solid.sphere((x, -4.2, 0.35), 0.35, "herbs", scale=(1.4, 0.8, 0.5))
     b.spot("herb_shelf", (-2.0, 0.0, 0.05), 90.0)
     b.spot("cauldron", (0.0, -0.3, 0.05), 180.0)
     b.spot("bed", (2.2, -1.8, 0.45))
@@ -1165,29 +1546,46 @@ def build_farm(b: Building) -> None:
     b.shell(w, d, h, wall_mat="wall_taipa", floor_mat="floor_wood",
             north=[door(-1.5), window(1.5)], west=[window(0.0)], east=[door(0.0)])
     b.gable_roof(w, d, h, 1.5, "roof_thatch")
-    b.bed(-2.4, -1.8)
+    b.bed(-2.4, -1.8, blanket="fabric")
     b.table(0.5, -1.5)
     for i in range(3):
-        b.floor.sphere((2.6, 1.8 - i * 0.6, 0.3), 0.3, "straw", scale=(1.0, 0.8, 1.0))  # sacks
+        b.solid.sphere((2.6, 1.8 - i * 0.6, 0.3), 0.3, "straw", scale=(1.0, 0.8, 1.0))  # sacks
+    b.oratorio(-3.3, 1, -1.0)
+    b.rug(-1.8, -2.4, -1.1, -0.9)
     # Fenced yard to the east, with a gap facing the east door.
     x0, x1, y0, y1 = 3.6, 13.0, -4.0, 4.0
     for x in [x0 + i * 2.0 for i in range(int((x1 - x0) / 2.0) + 1)]:
         for y in (y0, y1):
-            b.floor.box((x, y, 0.6), (0.12, 0.12, 1.2), "fence")
+            b.solid.box((x, y, 0.6), (0.12, 0.12, 1.2), "fence")
     for y in [y0 + i * 2.0 for i in range(int((y1 - y0) / 2.0) + 1)]:
-        b.floor.box((x1, y, 0.6), (0.12, 0.12, 1.2), "fence")
+        b.solid.box((x1, y, 0.6), (0.12, 0.12, 1.2), "fence")
     for z in (0.5, 1.0):
         for y in (y0, y1):
-            b.floor.box_minmax((x0, y - 0.03, z - 0.04), (x1, y + 0.03, z + 0.04), "fence")
-        b.floor.box_minmax((x1 - 0.03, y0, z - 0.04), (x1 + 0.03, y1, z + 0.04), "fence")
-    b.floor.box((10.0, -3.0, 0.3), (2.0, 0.6, 0.5), "furniture")  # feed trough
-    b.floor.box((7.0, 2.5, 0.5), (1.6, 1.0, 0.6), "furniture")  # cart bed
+            b.solid.box_minmax((x0, y - 0.03, z - 0.04), (x1, y + 0.03, z + 0.04), "fence")
+        b.solid.box_minmax((x1 - 0.03, y0, z - 0.04), (x1 + 0.03, y1, z + 0.04), "fence")
+    b.solid.box((10.0, -3.0, 0.3), (2.0, 0.6, 0.5), "furniture")  # feed trough
+    b.solid.box((7.0, 2.5, 0.5), (1.6, 1.0, 0.6), "furniture")  # cart bed
     for x in (6.4, 7.6):
-        b.floor.cylinder((x, 3.05, 0.35), 0.35, 0.1, "furniture", axis="y")
+        b.solid.cylinder((x, 3.05, 0.35), 0.35, 0.1, "furniture", axis="y")
     b.spot("bed", (-2.4, -1.8, 0.45))
     b.spot("sacks", (2.0, 1.2, 0.05), -90.0)
     b.spot("yard", (8.5, 0.0, 0.05))
     b.spot("cart", (7.0, 1.6, 0.05))
+
+
+def _tavern_bottles(f: MeshBuilder, z: float, span, centre) -> None:
+    (a0, a1), (cy, _along_y) = span, centre
+    if z < 0.3:  # bottom board: a few big jars
+        for a in (a0 + 0.3, (a0 + a1) / 2, a1 - 0.3):
+            Building.jar(f, a, cy, z, 0.1)
+        return
+    n = int((a1 - a0) / 0.22)
+    for i in range(n):
+        a = a0 + 0.11 + i * 0.22
+        if i % 5 == 4:
+            Building.jar(f, a, cy + 0.05, z, 0.06)
+        else:
+            Building.bottle(f, a, cy + 0.05 * ((i % 2) * 2 - 1), z, "glass_green" if i % 3 else "glass_amber")
 
 
 def build_tavern(b: Building) -> None:
@@ -1197,15 +1595,23 @@ def build_tavern(b: Building) -> None:
             north=[door(0.0, 1.4), window(-3.0, 1.4), window(3.0, 1.4)],
             east=[window(1.0)], west=[window(-1.0)], south=[door(3.0)])
     b.gable_roof(w, d, h, 1.7, "roof_tile_dark")
-    b.floor.box_minmax((-4.0, -1.2, 0.05), (0.5, -0.7, 1.1), "furniture")  # bar counter
-    b.floor.box_minmax((-4.6, -3.7, 0.05), (-1.0, -3.3, 2.0), "furniture")  # back shelf
+    b.counter((-4.0, -1.2, 0.05), (0.5, -0.7, 1.1), front=1, panel_mat="trim_blue")  # bar
+    for i, x in enumerate((-3.4, -3.2, -0.4)):
+        Building.bottle(b.floor, x, -0.95, 1.1, "glass_amber" if i else "glass_green")
+    for x in (-2.0, -1.7):
+        b.floor.cylinder((x, -0.9, 1.1), 0.045, 0.12, "furniture", segments=8)  # mugs
+    b.shelf((-4.6, -3.7, 0.05), (-1.0, -3.3, 2.0), "+y", (0.55, 1.05, 1.5), _tavern_bottles)  # back shelf
     for i, (x, y) in enumerate(((-2.5, 1.8), (0.8, 2.2), (3.0, 0.5))):
         b.table(x, y, 1.2, 1.2)
         for dx, dy in ((-0.9, 0.0), (0.9, 0.0), (0.0, 0.9)):
             b.stool(x + dx, y + dy)
+        b.floor.cylinder((x + 0.2, y - 0.1, 0.79), 0.045, 0.12, "furniture", segments=8)  # mug
+        b.floor.cylinder((x - 0.25, y + 0.2, 0.79), 0.03, 0.08, "bed_sheet", segments=6)  # candle
+        b.floor.sphere((x - 0.25, y + 0.2, 0.885), 0.012, "lamp_glow", scale=(1.0, 1.0, 1.6))
         b.spot(f"table_{i}", (x, y - 0.9, 0.05))
     b.half_wall((1.5, -1.6, 0.05), (4.6, -1.4, 1.6))
-    b.bed(3.6, -2.8, along_y=False)
+    b.bed(3.6, -2.8, along_y=False, head=1, blanket="fabric")
+    b.rug(-3.6, 0.6, -1.4, 3.0)
     # The two torch posts by the door are torch_post props placed by build_main_world.gd.
     b.spot("bar", (-1.8, -1.8, 0.05))
     b.spot("bed", (3.6, -2.8, 0.45), -90.0)  # crosswise bed: head to the east wall

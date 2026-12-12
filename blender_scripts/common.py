@@ -102,6 +102,11 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     # Stage 48: door planks, near-white so Godot tints them per building (albedo_color).
     "door_wood": (0.88, 0.86, 0.82),
     "iron_strap": (0.11, 0.10, 0.09),  # shutter straps and pintles (rust patches, relief)
+    # Stage 49: interior furniture.
+    "clay_oven": (0.62, 0.40, 0.27),  # clay dome oven
+    "blanket_blue": (0.20, 0.30, 0.52),
+    "glass_green": (0.10, 0.28, 0.14),
+    "glass_amber": (0.42, 0.22, 0.05),
     # Scenery (Stage 12): lake shore and the forested mountains on the horizon.
     "lake_bed": (0.10, 0.09, 0.06),
     "mud": (0.22, 0.16, 0.09),
@@ -156,6 +161,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "wall_wood": "planks", "floor_wood": "planks", "furniture": "planks",
     "fence": "planks", "firewood": "planks", "door_wood": "planks_vertical",
     "iron_strap": "plaster_wall",
+    "clay_oven": "plaster_wall", "blanket_blue": "cloth",
     "roof_tile": "tiles",
     "roof_thatch": "thatch", "straw": "thatch",
     "brick": "bricks",
