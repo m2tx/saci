@@ -98,3 +98,4 @@ the checklist and an empty `Notes:`) and append it, unchecked, to the index belo
 - [x] [Stage 50 — Exterior details](stage_50_house_exterior_details.md)
 - [x] [Stage 51 — Dirt roads with irregular edges](stage_51_dirt_roads.md)
 - [x] [Stage 52 — Village props redrawn](stage_52_village_props_redrawn.md)
+- [x] [Stage 53 — Cave and fisherman's tent redrawn](stage_53_cave_and_fisher_tent_redrawn.md)

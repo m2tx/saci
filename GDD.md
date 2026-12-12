@@ -133,6 +133,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 * **Estrutura:** Uma montanha rochosa bem maior que a caverna, sem aparência de construção; a entrada estreita fica num paredão em recuo, ligada à mata. A câmara do Saci fica dentro da montanha: ao entrar em 3ª pessoa a montanha inteira (o "topo") é removida da visão, mantendo a sombra; paredes/rochas internas irregulares.
 * **Conteúdo:** Área central/cantos para **depositar os itens levados** (1 por vez), espaço de repouso/fumaça do Saci, pontos de observação de saída.
+* **Acabamento:** pedras assentadas em arco em volta da entrada, cipós pendurados no paredão, musgo, arbustos e arvoretas nas encostas, pedregulhos no pé da montanha. Dentro, paredes de rocha irregulares, estalactites e raízes no teto, uma laje de pedra para os itens, um ressalto com as coisas do Saci (gorro reserva, cachimbo, cabaça) e uma cama de palha sobre folhas. Colide por formas simples.
 * **Fogueira:** no centro da câmara, cercada de pedras. Começa acesa; o Saci a apaga ou acende de novo com a tecla de interagir (E). É só ambientação (luz quente que tremula, chamas e estalos): ninguém a vê nem a ouve de fora, a chuva não a alcança e o vigia nunca vem acendê-la. Fica do jeito que o Saci deixou.
 
 ### 6.2. Estoque de Lenha (Telheiro do Lenhador)
@@ -193,6 +194,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 
 * **Lugar:** na margem leste do lago, perto do vilarejo, com a frente aberta para a água.
 * **Tem:** barraca de lona em A com colchonete dentro, caixote de tralhas, fogueira cercada de pedras na frente, o **suporte da vara de pesca** ao lado e o lugar do balde. Dois pontos de pesca na margem (norte e leste do lago).
+* **Acabamento:** lona caída com bainha, costura e remendos, mastros amarrados, abas enroladas e presas, cordas até estacas, esteira de palha, colchonete com cobertor, caixote de tábuas com corda enrolada, rede com boias e lampião; fora, panela, tora para sentar e um varal de peixe secando. Colide por formas simples.
 * **Uso:** de dentro, o Saci fica escondido pela lona (como dentro de uma casa); a vara no suporte é o item roubável de Joselino.
 
 ---
