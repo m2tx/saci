@@ -187,7 +187,7 @@ O jogador assume o papel do **Saci-Pererê**, habitante de uma floresta vizinha 
 * **Clima — chuva rara:** a cada dia há uma chance mínima (~8 %) de uma pancada de chuva de 2 a 5 horas. Com chuva o céu fecha, a luz fica cinzenta e a neblina aumenta.
   * A chuva **apaga as tochas expostas** (mesmo de dia). Elas continuam apagadas — inclusive na noite seguinte — até o **Vigia Tiago** reacendê-las no fim da tarde (17h) de um dia sem chuva; se ainda chover nessa hora, ele faz a ronda normal e tenta de novo no dia seguinte.
   * **Vantagem furtiva leve:** enquanto chove, os ruídos do Saci são mascarados (−0,15 de intensidade percebida) e os NPCs enxergam 20 % menos longe. As noites sem tochas depois da chuva também são mais escuras.
-* **Objetos de cenário:** barris, caixotes, sacas, fardos de feno, cocho d'água e carroças espalhados perto da taverna, quitanda, padaria/ferraria, lenhador e sítio. São obstáculos sólidos (bloqueiam o Saci e os NPCs) e servem de cobertura visual, sem ocupar portas nem pontos de rotina.
+* **Objetos de cenário:** barris, caixotes, sacas, fardos de feno, cocho d'água e carroças espalhados perto da taverna, quitanda, padaria/ferraria, lenhador e sítio. Têm acabamento artesanal (aduelas e aros de ferro nos barris, tábuas e travessas nos caixotes, rodas raiadas na carroça, tocha em poste lavrado com braseiro de ferro forjado), mas colidem por formas simples. São obstáculos sólidos (bloqueiam o Saci e os NPCs) e servem de cobertura visual, sem ocupar portas nem pontos de rotina.
 
 ### 6.12. Barraca do Pescador (Joselino)
 
