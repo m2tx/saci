@@ -153,6 +153,10 @@ PALETTE: dict[str, tuple[float, float, float]] = {
     "bamboo": (0.70, 0.62, 0.36),
     "fishing_line": (0.90, 0.90, 0.86),
     "fish": (0.55, 0.60, 0.62),
+    # Stage 53: camp fires and the tent's patches.
+    "ash": (0.34, 0.33, 0.31),
+    "charcoal": (0.035, 0.03, 0.028),
+    "canvas_dark": (0.50, 0.42, 0.28),
 }
 
 # Texture pattern per material; anything missing uses "plain".
@@ -175,7 +179,7 @@ MATERIAL_PATTERN: dict[str, str] = {
     "leaves_ipe_dark": "leaves", "leaves_ipe_pink_dark": "leaves", "needles": "leaves",
     "leaves_broad": "leaves", "banana_leaf": "leaves", "grass_tuft": "leaves",
     "fabric": "plaster", "bed_sheet": "plaster", "bread": "plaster", "sack": "plaster",
-    "canvas": "plaster",
+    "canvas": "plaster", "canvas_dark": "plaster", "ash": "plaster", "charcoal": "bark",
     "tile_cap": "plaster_wall", "tile_cap_aged": "plaster_wall", "tile_cap_dark": "plaster_wall",
     "tile_cap_moss": "plaster_wall", "fabric_cream": "plaster", "stone_dressed": "rock",
     "plaster_white": "plaster_wall", "plaster_ochre": "plaster_wall",

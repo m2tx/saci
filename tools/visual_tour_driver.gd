@@ -233,6 +233,20 @@ func _step_camera_and_interiors() -> void:
 	_check(_hidden(cave), "cave, 3rd person: top removed")
 	await _shot("05_cave_third_person")
 
+	# Stage 53: Joselino's tent and camp from the lake side, then from inside.
+	var tent: Building = game.find_child("FisherTent", true, false) as Building
+	var opening: Vector3 = _interior_point(tent)
+	var front: Vector3 = -tent.global_basis.z  # the open front (Blender +Y)
+	await _place(opening + front * 5.0 + tent.global_basis.x * 2.0 + Vector3(0, 0.1, 0))
+	saci.camera_rig.yaw.global_rotation.y = atan2(front.x, front.z)
+	saci.camera_rig._set_pitch(-15.0)
+	_check(not _hidden(tent), "tent, outside: canvas visible")
+	await _shot("05c_fisher_tent")
+	saci.camera_rig._set_pitch(saci.camera_rig.third_person_pitch)
+	await _place(opening)
+	_check(_hidden(tent), "tent, 3rd person inside: canvas hidden")
+	await _shot("05d_fisher_tent_inside")
+
 
 # --- Stage 12: lake, forest all round, closed map border, distant mountains --------------
 

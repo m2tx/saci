@@ -66,6 +66,16 @@ const VILLAGE_PROP_COLLIDERS: Dictionary = {
 	"torch_post": [28, AABB(Vector3(-0.12, 0.0, -0.12), Vector3(0.24, 2.3, 0.24))],
 	"woodpile_shelter": [60, AABB(Vector3(-0.8, 0.0, -2.1), Vector3(1.6, 2.5, 4.2))],
 }
+## Stage 53: the cave and the tent are drawn in detail but collide exactly as before (their
+## pre-Stage 53 shapes): [triangles, collider AABB (Godot space)] per collision body.
+const CAVE_TRIANGLE_BUDGET: int = 30000
+const TENT_TRIANGLE_BUDGET: int = 8000
+const CAMP_COLLIDERS: Dictionary = {
+	"cave_col": [1340, AABB(Vector3(-6.2, -0.336722, -6.3), Vector3(12.4, 4.587731, 11.5))],
+	"cave_roof_col": [3567, AABB(Vector3(-24.33072, -1.355387, -9.509642), Vector3(46.53388, 21.62031, 32.66705))],
+	"fisher_tent_col": [720, AABB(Vector3(-2.021651, -0.06, -3.728227), Vector3(4.043301, 2.16, 6.235552))],
+	"fisher_tent_roof_col": [10, AABB(Vector3(-1.3, 0.06, -1.6), Vector3(2.6, 1.94, 3.2))],
+}
 ## Landscape models (Stage 12): only the lake collides.
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
@@ -310,6 +320,33 @@ func test_village_prop_budget_and_colliders() -> void:
 		var want: AABB = expected[1]
 		check(box.position.is_equal_approx(want.position) and box.size.is_equal_approx(want.size),
 			"%s: collider unchanged (%s)" % [prop, box])
+		root.free()
+
+
+## Stage 53: the redrawn cave and tent stay within their triangle budgets and keep their
+## colliders (so the navmesh round and inside them is unchanged).
+func test_cave_and_tent_detail() -> void:
+	for building: String in ["cave", "fisher_tent"]:
+		var root: Node = _instantiate("res://assets/models/buildings/%s.glb" % building)
+		if root == null:
+			continue
+		var triangles: int = 0
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			triangles += _triangle_count((node as MeshInstance3D).mesh)
+		var budget: int = CAVE_TRIANGLE_BUDGET if building == "cave" else TENT_TRIANGLE_BUDGET
+		check(triangles <= budget, "%s: %d triangles (budget %d)" % [building, triangles, budget])
+		for body: String in [building + "_col", building + "_roof_col"]:
+			var expected: Array = CAMP_COLLIDERS[body]
+			check_eq(_collision_triangles(root, body), expected[0], "%s: collider triangles" % body)
+			var faces: PackedVector3Array = PackedVector3Array()
+			for node: Node in root.find_child(body, true, false).find_children("*", "CollisionShape3D", true, false):
+				faces.append_array(((node as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces())
+			var box: AABB = AABB(faces[0], Vector3.ZERO)
+			for face: Vector3 in faces:
+				box = box.expand(face)
+			var want: AABB = expected[1]
+			check(box.position.is_equal_approx(want.position) and box.size.is_equal_approx(want.size),
+				"%s: collider unchanged (%s)" % [body, box])
 		root.free()
 
 

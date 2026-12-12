@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpmuushdr1jtm"
-path="res://.godot/imported/fisher_tent_fabric_albedo.jpg-7ce3c9fb7b18d8934f7ee56d7723d20e.ctex"
+uid="uid://dfvohckvx0w3y"
+path="res://.godot/imported/cave_leaves_light_albedo.jpg-7dc186cd5e059653555526feb536628d.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "778a9a83f15d7a4bf3792fafdc7ffe48"
+"md5": "a8c4806b3abe856f84599b24cd16857d"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/fisher_tent_fabric_albedo.jpg"
-dest_files=["res://.godot/imported/fisher_tent_fabric_albedo.jpg-7ce3c9fb7b18d8934f7ee56d7723d20e.ctex"]
+source_file="res://assets/models/buildings/cave_leaves_light_albedo.jpg"
+dest_files=["res://.godot/imported/cave_leaves_light_albedo.jpg-7dc186cd5e059653555526feb536628d.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

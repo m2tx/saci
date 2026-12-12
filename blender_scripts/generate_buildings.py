@@ -20,7 +20,9 @@ Every building is exported to assets/models/buildings/<name>.glb with:
 Collision (Stage 47, 49): houses built with `shell` collide through simple proxy boxes
 (`Building.col`: wall slabs, floor, furniture), and gable roofs through
 the plain roof prism (`Building.roof_col`); decorative detail is visual only. The cave
-and the tent still collide with their whole visible meshes.
+and the tent (Stage 53) collide as the plain shapes they had before their detail pass:
+the mountain heightfield, chamber ring, shelves and hearth; the tent's flat canvas, poles,
+ropes and camp boxes.
 
 Door and window openings are left empty: interactive door/window scenes are
 added in Godot (door panels: props/door_panel.glb, tinted with the building's
@@ -1300,6 +1302,188 @@ class Building:
 # --- building definitions (front = north = Blender +Y) -------------------------
 
 
+# --- rock and camp details (Stage 53) -------------------------------------------------
+# Visual finish for the cave and the fisherman's tent. Both collide through `Building.col`
+# and `Building.roof_col` with the plain shapes they had before Stage 53, so their
+# colliders and the navmesh stay as they were; everything drawn here is visual only.
+
+
+def _outline_point(cx: float, cy: float, hx: float, hy: float, a: float, wobble: float) -> tuple:
+    """Point at angle `a` on a rounded rectangle (superellipse) of half sizes hx, hy, with
+    its edge moved out or in by `wobble` metres."""
+    c, s = math.cos(a), math.sin(a)
+    ex, ey = math.copysign(abs(c) ** 0.55, c), math.copysign(abs(s) ** 0.55, s)
+    return cx + ex * (hx + wobble), cy + ey * (hy + wobble)
+
+
+def _rock_slab(m: MeshBuilder, centre, half, z0: float, z1: float, mat: str, seed: float,
+               jitter: float = 0.07, bevel: float = 0.07, points: int = 16) -> None:
+    """Natural flat-topped rock: an irregular rounded outline round `centre` (x, y), sides
+    from z0 up to a bevelled top that dips at most 3 cm below z1."""
+    cx, cy = centre
+    hx, hy = half
+    rings: list[list[tuple]] = []
+    for k, (inset, z) in enumerate(((-0.03, z0), (0.0, z1 - bevel), (bevel, z1))):
+        ring = []
+        for i in range(points):
+            a = i * math.tau / points
+            wobble = jitter * noise.noise(Vector((math.cos(a) * 1.8, math.sin(a) * 1.8, seed + 0.3 * k)))
+            x, y = _outline_point(cx, cy, hx, hy, a, wobble - inset)
+            dz = -0.015 * (1.0 + noise2(x, y, 2.5, seed)) if k == 2 else 0.04 * noise2(x, y, 1.5, seed + k)
+            ring.append((x, y, z + dz))
+        rings.append(ring)
+    verts = [v for ring in rings for v in ring] + [(cx, cy, z1 - 0.01)]
+    faces = []
+    for k in range(2):
+        for i in range(points):
+            j = (i + 1) % points
+            faces.append((k * points + i, k * points + j, (k + 1) * points + j, (k + 1) * points + i))
+    top = 2 * points
+    faces += [(top + i, top + (i + 1) % points, len(verts) - 1) for i in range(points)]
+    faces.append(tuple(reversed(range(points))))
+    m.polyhedron(verts, faces, mat)
+
+
+def _patch(m: MeshBuilder, cx: float, cy: float, rx: float, ry: float, z: float, mat: str,
+           seed: float, points: int = 12, thick: float = 0.008) -> None:
+    """Thin irregular patch lying on the ground (dirt, damp rock, ash), top at z + thick."""
+    poly = []
+    for i in range(points):
+        a = i * math.tau / points
+        f = 1.0 + 0.3 * noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, seed)))
+        poly.append((cx + math.cos(a) * rx * f, cy + math.sin(a) * ry * f, z))
+    m.extrude(poly, (0.0, 0.0, thick), mat)
+
+
+def _lathe(m: MeshBuilder, centre, profile, mat: str, segments: int = 12) -> None:
+    """Closed solid of revolution about the vertical through `centre`: `profile` lists
+    (radius, height) from the bottom up."""
+    cx, cy, cz = centre
+    verts = [(cx + r * math.cos(s * math.tau / segments), cy + r * math.sin(s * math.tau / segments), cz + z)
+             for r, z in profile for s in range(segments)]
+    faces = [(k * segments + s, k * segments + (s + 1) % segments,
+              (k + 1) * segments + (s + 1) % segments, (k + 1) * segments + s)
+             for k in range(len(profile) - 1) for s in range(segments)]
+    last = (len(profile) - 1) * segments
+    faces += [tuple(reversed(range(segments))), tuple(range(last, last + segments))]
+    m._smooth(m.polyhedron(verts, faces, mat), True)
+
+
+def _cord_ring(m: MeshBuilder, centre, axis, radius: float, mat: str = "sack", thick: float = 0.008) -> None:
+    """Loop of cord round `centre` in the plane normal to `axis`: lashings and ties."""
+    axis = Vector(axis).normalized()
+    u = axis.orthogonal().normalized()
+    v = axis.cross(u)
+    points = [Vector(centre) + (u * math.cos(a) + v * math.sin(a)) * radius
+              for a in (i * math.tau / 10 for i in range(11))]
+    m.branch(points, [thick] * len(points), mat, segments=5)
+
+
+def _fire_pit(m: MeshBuilder, cx: float, cy: float, z: float, radius: float, seed: int,
+              stones: int = 10) -> None:
+    """Hearth: scorched ground, an ash bed, a ring of rough stones and split logs crossed
+    over the middle with charred inner ends. Nothing stands higher than 0.22 m above z, so
+    a flame drawn in the middle (the cave campfire) sits on the logs."""
+    _patch(m, cx, cy, radius * 1.15, radius * 1.15, z, "charcoal", seed, thick=0.006)
+    _patch(m, cx, cy, radius * 0.62, radius * 0.62, z + 0.004, "ash", seed + 1, thick=0.012)
+    for i in range(stones):
+        a = (i + 0.25 * noise2(i, seed, 1.0, 3.3)) * math.tau / stones
+        r = radius * (1.0 + 0.06 * noise2(i, seed, 1.0, 4.4))
+        size = 0.12 + 0.03 * noise2(i, seed, 1.0, 5.5)
+        m.blob((cx + r * math.cos(a), cy + r * math.sin(a), z + 0.035), size,
+               "stone" if i % 3 else "rock_dark", scale=(1.25, 1.0, 0.7), roughness=0.3, seed=seed + i)
+    for k in range(3):
+        a = seed * 0.7 + k * math.tau / 3
+        c, s = math.cos(a), math.sin(a)
+        outer = Vector((cx + c * radius * 0.95, cy + s * radius * 0.95, z + 0.05))
+        inner = Vector((cx + c * radius * 0.12, cy + s * radius * 0.12, z + 0.13 + 0.03 * k))
+        mid = outer.lerp(inner, 0.65)
+        m.branch([outer, mid], [0.045, 0.043], "bark", segments=7, wobble=0.15, seed=seed + k)
+        m.branch([mid, inner], [0.043, 0.035], "charcoal", segments=7, wobble=0.2, seed=seed + k + 9)
+    for i in range(8):
+        a = i * 2.39996 + seed
+        r = radius * 0.4 * math.sqrt((i + 0.5) / 8)
+        m.blob((cx + r * math.cos(a), cy + r * math.sin(a), z + 0.025), 0.035 + 0.01 * (i % 3), "charcoal",
+               scale=(1.0, 0.8, 0.6), subdivisions=1, seed=seed + 30 + i)
+
+
+def _pebbles(m: MeshBuilder, cx: float, cy: float, z: float, spread: float, count: int, seed: int,
+             mats=("stone", "rock_dark")) -> None:
+    """Small loose stones scattered round (cx, cy), none taller than about 0.1 m."""
+    for i in range(count):
+        a = i * 2.39996 + seed * 1.3
+        r = spread * math.sqrt((i + 0.5) / count) * (0.8 + 0.4 * (0.5 + 0.5 * math.sin(seed + i * 1.7)))
+        size = 0.035 + 0.035 * (0.5 + 0.5 * math.sin(i * 2.1 + seed))
+        m.blob((cx + r * math.cos(a), cy + r * math.sin(a), z + size * 0.25), size, mats[i % len(mats)],
+               scale=(1.2, 1.0, 0.65), subdivisions=1, seed=seed * 3 + i)
+
+
+def _dry_leaves(m: MeshBuilder, cx: float, cy: float, z: float, spread: float, count: int, seed: int) -> None:
+    """Dead leaves blown in, lying flat."""
+    for i in range(count):
+        a = i * 2.39996 + seed
+        r = spread * math.sqrt((i + 0.5) / count)
+        m.leaf((cx + r * math.cos(a), cy + r * math.sin(a), z + 0.004 * (i % 3)), a * 1.7, 0.0,
+               0.07 + 0.03 * (i % 3), 0.04, ("leaves_ipe_dark", "bark_light", "reed_head")[i % 3],
+               droop=0.0, fold=0.15, steps=2)
+
+
+def _vine(m: MeshBuilder, top, length: float, seed: float, out=(0.0, 1.0, 0.0)) -> None:
+    """Thin vine hanging from `top`, swaying a little, with small leaves along it."""
+    out = Vector(out)
+    points, radii = [], []
+    steps = max(3, int(length / 0.25))
+    for i in range(steps + 1):
+        t = i / steps
+        sway = 0.08 * t * noise.noise(Vector((seed, t * 2.0, 0.5)))
+        p = Vector(top) + Vector((sway, 0.0, -length * t)) + out * (0.03 + 0.04 * t * t)
+        points.append(p)
+        radii.append(0.018 - 0.01 * t)
+    m.branch(points, radii, "bark", segments=5)
+    for i, p in enumerate(points[1:], 1):
+        for side in (-1, 1):
+            if (i + (side > 0)) % 2:
+                continue
+            yaw = math.atan2(out.y, out.x) + side * 1.1
+            m.leaf(p, yaw, 0.2, 0.17, 0.09, ("leaves_dark", "leaves", "moss")[(i + int(seed)) % 3],
+                   droop=0.4, fold=0.3, steps=2)
+
+
+def _plank_crate(m: MeshBuilder, x: float, y: float, z0: float, sx: float, sy: float, sz: float) -> None:
+    """Crate of gapped planks over a dark core, with corner posts and a planked lid."""
+    hx, hy, post, rows = sx / 2.0, sy / 2.0, 0.04, 3
+    m.box_minmax((x - hx + 0.025, y - hy + 0.025, z0), (x + hx - 0.025, y + hy - 0.025, z0 + sz - 0.02), "bark")
+    for px in (-1, 1):
+        for py in (-1, 1):
+            m.box((x + px * (hx - post / 2), y + py * (hy - post / 2), z0 + sz / 2), (post, post, sz), "furniture")
+    plank = (sz - 0.02) / rows
+    for k in range(rows):
+        za, zb = z0 + k * plank + 0.008, z0 + (k + 1) * plank - 0.008
+        for px in (-1, 1):
+            m.box_minmax((x + px * hx - 0.012, y - hy + post, za), (x + px * hx + 0.012, y + hy - post, zb),
+                         "furniture")
+        for py in (-1, 1):
+            m.box_minmax((x - hx + post, y + py * hy - 0.012, za), (x + hx - post, y + py * hy + 0.012, zb),
+                         "furniture")
+    for k in range(3):
+        ya = y - hy - 0.01 + k * (sy + 0.02) / 3 + 0.006
+        m.box_minmax((x - hx - 0.01, ya, z0 + sz - 0.02), (x + hx + 0.01, ya + (sy + 0.02) / 3 - 0.012, z0 + sz),
+                     "furniture")
+
+
+def _coil(m: MeshBuilder, centre, radius: float, turns: float, thick: float = 0.012, mat: str = "sack") -> None:
+    """Flat coil of rope lying on a surface, wound inwards."""
+    cx, cy, cz = centre
+    steps = int(turns * 14)
+    points = []
+    for i in range(steps + 1):
+        t = i / steps
+        a = t * turns * math.tau
+        r = radius * (1.0 - 0.45 * t)
+        points.append((cx + r * math.cos(a), cy + r * math.sin(a), cz + thick))
+    m.branch(points, [thick] * len(points), mat, segments=5)
+
+
 # --- cave: a mountain with the Saci's hideout inside ------------------------------
 # The chamber sits at the origin with its mouth towards the front (+Y). The mountain
 # around it is much larger and peaks behind it. Inside in 3rd person, the mountain and
@@ -1377,7 +1561,9 @@ def _mountain_face_material(points) -> str:
 
 def _build_mountain(b: Building) -> None:
     """Heightfield on a polar grid round MOUNTAIN_CENTER (steep foot, dome, summits),
-    a vertical rock face at the front with the cave mouth, boulders round the foot."""
+    a vertical rock face at the front with the cave mouth, boulders round the foot.
+    The heightfield and the big boulders also collide (`roof_col`); the Stage 53 finish
+    (outcrops, scree, shrubs, trees, moss, vines, the rock frame of the mouth) is visual."""
     cx, cy = MOUNTAIN_CENTER
     ax, ay_back = MOUNTAIN_AXES
     ay_front = (_cliff_y(CLIFF_HALF) - cy) / math.sqrt(1.0 - (CLIFF_HALF / ax) ** 2)
@@ -1467,19 +1653,133 @@ def _build_mountain(b: Building) -> None:
     materials = [_mountain_face_material([verts[i] for i in f]) for f in faces]
     for j in range(len(faces) - 2 * (face_count - 1) - 4, len(faces)):
         materials[j] = "rock_cliff"  # the rock face round the mouth
-    b.roof.polyhedron(verts, faces, materials)
+    mountain = Tee(b.roof, b.roof_col)
+    mountain.polyhedron(verts, faces, materials)
 
     # Boulders round the foot (not in front of the face) and framing the mouth.
     for i in range(14):
         r = 1.2 + 1.1 * (0.5 + 0.5 * math.sin(i * 2.7))
         x, y, _ = verts[at(face_count + 2 + i * (others - 6) // 14, 0)]
         inward = Vector((cx - x, cy - y, 0.0)).normalized() * r * 0.6
-        b.roof.blob((x + inward.x, y + inward.y, 0.2), r, "stone", scale=(1.0, 1.0, 0.7), seed=i)
+        mountain.blob((x + inward.x, y + inward.y, 0.2), r, "stone", scale=(1.0, 1.0, 0.7), seed=i)
     for side in (-1, 1):
-        b.roof.blob((side * 2.6, _cliff_y(2.6) + 0.4, 0.5), 0.9, "stone", scale=(1.0, 0.8, 1.1),
-                    seed=20 + side)
-        b.roof.blob((side * 4.0, _cliff_y(4.0) + 0.6, 0.3), 0.8, "rock_dark", scale=(1.2, 0.9, 0.8),
-                    seed=24 + side)
+        mountain.blob((side * 2.6, _cliff_y(2.6) + 0.4, 0.5), 0.9, "stone", scale=(1.0, 0.8, 1.1),
+                      seed=20 + side)
+        mountain.blob((side * 4.0, _cliff_y(4.0) + 0.6, 0.3), 0.8, "rock_dark", scale=(1.2, 0.9, 0.8),
+                      seed=24 + side)
+
+    foot = [verts[at(i, 0)] for i in range(face_count + 1, n - 1)]
+    _mountain_foot(b, foot, (cx, cy))
+    _mountain_cover(b, verts, faces[:n * rings], materials)
+    _mouth_frame(b, [verts[at(i, 0)] for i in range(face_count)])
+
+
+def _mountain_foot(b: Building, foot: list, centre) -> None:
+    """Smaller boulders half sunk along the foot between the big ones, and scree spilling
+    from the buttresses either side of the rock face (visual only)."""
+    cx, cy = centre
+    for i, (x, y, _) in enumerate(foot[::2]):
+        r = 0.35 + 0.55 * (0.5 + 0.5 * math.sin(i * 1.93 + 0.4))
+        toward = Vector((cx - x, cy - y, 0.0)).normalized()
+        along = Vector((-toward.y, toward.x, 0.0))
+        p = Vector((x, y, -0.1 + 0.25 * r)) + toward * r * 0.7 + along * 0.6 * math.sin(i * 3.1)
+        b.roof.blob(p, r, ("rock_dark", "stone", "rock_cliff")[i % 3], scale=(1.2, 1.0, 0.75),
+                    roughness=0.3, seed=60 + i, subdivisions=2 if r > 0.6 else 1)
+    for side in (-1, 1):
+        for i in range(9):
+            x = side * (3.0 + 0.5 * i + 0.2 * math.sin(i * 2.3))
+            y = _cliff_y(x) + 0.7 + 0.45 * math.sin(i * 1.7 + side)
+            r = 0.12 + 0.12 * (0.5 + 0.5 * math.sin(i * 2.9 + side))
+            b.roof.blob((x, y, r * 0.2), r, "stone" if i % 2 else "rock_dark", scale=(1.3, 1.0, 0.7),
+                        roughness=0.3, seed=90 + i + 10 * side, subdivisions=1)
+
+
+def _mountain_cover(b: Building, verts: list, faces: list, materials: list) -> None:
+    """Rock outcrops jutting from the steeper slopes; shrubs, moss and a few small trees
+    clinging to the gentler high ground (visual only, hidden with the mountain)."""
+    outcrops, shrubs, trees = 0, 0, []
+    for j, face in enumerate(faces):
+        pts = [Vector(verts[i]) for i in face]
+        centre = sum(pts, Vector()) / len(pts)
+        normal = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+        if normal.length < 1e-9 or centre.z < 1.2:
+            continue
+        normal.normalize()
+        if normal.z < 0:
+            normal = -normal
+        pick = noise2(centre.x, centre.y, 0.9, 11.7)
+        if materials[j] == "leaves_dark":
+            if pick > 0.25 and len(trees) < 3 and centre.z > 8.0 \
+                    and all((centre - t).length > 9.0 for t in trees):
+                trees.append(centre)
+                _cliff_tree(b.roof, centre, j)
+            elif pick > -0.35 and shrubs < 40:
+                shrubs += 1
+                r = 0.6 + 0.5 * (0.5 + 0.5 * math.sin(j * 1.3))
+                b.roof.leaf_clump(centre + Vector((0.0, 0.0, r * 0.25)), r,
+                                  tones=("leaves_shade", "leaves_dark", "moss"), scale=(1.2, 1.2, 0.6),
+                                  seed=j, subdivisions=2)
+        elif normal.z < 0.97 and pick > 0.0 and outcrops < 30 and j % 2 == 0:
+            outcrops += 1
+            r = 0.9 + 0.6 * (0.5 + 0.5 * math.sin(j * 0.7))
+            p = centre + normal * r * 0.15
+            mat = "rock_cliff" if centre.z < 7.0 else "rock_dark"
+            b.roof.blob(p, r, mat, scale=(1.4, 1.4, 0.5), roughness=0.35, seed=200 + j,
+                        subdivisions=2 if outcrops % 2 else 1)
+            b.roof.leaf_clump(p + Vector((0.0, 0.0, r * 0.35)), r * 0.5, tones=("moss", "moss", "leaves"),
+                              scale=(1.6, 1.6, 0.35), seed=j + 0.5, subdivisions=1, roughness=0.2)
+
+
+def _cliff_tree(m: MeshBuilder, base: Vector, seed: int) -> None:
+    """Small crooked tree rooted in a crevice, leaning out from the slope."""
+    lean = Vector((math.cos(seed), math.sin(seed), 0.0))
+    height = 2.6 + 0.8 * (0.5 + 0.5 * math.sin(seed * 1.7))
+    points = [base + Vector((0.0, 0.0, -0.3))]
+    for t in (0.3, 0.6, 1.0):
+        points.append(base + lean * (0.5 * t + 0.3 * t * t) * height * 0.4 + Vector((0.0, 0.0, height * t)))
+    m.branch(points, [0.16, 0.12, 0.08, 0.05], "tree_bark", segments=7, wobble=0.15, seed=seed)
+    for k in range(2):
+        a = seed + k * 2.6
+        root_end = base + Vector((math.cos(a) * 0.7, math.sin(a) * 0.7, -0.25))
+        m.branch([base + Vector((0.0, 0.0, 0.1)), root_end], [0.07, 0.03], "tree_bark", segments=5)
+    crown = points[-1]
+    m.leaf_clump(crown + Vector((0.0, 0.0, 0.3)), 1.0, scale=(1.3, 1.3, 0.8), seed=seed, subdivisions=2)
+    m.leaf_clump(crown + lean * 0.7 + Vector((0.0, 0.0, -0.15)), 0.7, scale=(1.2, 1.2, 0.75),
+                 seed=seed + 1, subdivisions=2)
+
+
+def _mouth_frame(b: Building, top_edge: list) -> None:
+    """Rough stones bedded in the rock face round the mouth and its arch, moss along the
+    face's top edge and vines hanging down beside the opening
+    (visual; nothing reaches into the opening, nothing stands more than ~0.15 m proud)."""
+    m = b.roof
+    for side in (-1, 1):
+        for k, z in enumerate((0.3, 0.8, 1.3, 1.8)):
+            r = 0.5 + 0.06 * math.sin(k * 2.1 + side)
+            x = side * (MOUTH_HALF + 0.62 + 0.1 * math.sin(k * 1.7 + side))
+            m.blob((x, _cliff_y(x) - 0.17, z), r, "stone" if (k + side) % 2 else "rock_dark",
+                   scale=(0.95, 0.6, 0.8), roughness=0.3, seed=120 + 7 * k + side)
+    for k in range(7):  # stones bedded round the arch
+        a = math.pi * k / 6
+        x, z = 1.72 * math.cos(a), MOUTH_SPRING + 0.15 + 1.1 * math.sin(a)
+        m.blob((x, _cliff_y(x) - 0.17, z), 0.46, "rock_dark" if k % 2 else "stone", scale=(0.95, 0.6, 0.75),
+               roughness=0.3, seed=140 + k)
+    # Moss on the slope just behind the face's top edge, vines hanging from it.
+    for i, (x, y, z) in enumerate(top_edge):
+        b.roof.leaf_clump((x, y - 0.65, z + 0.05), 0.6, tones=("leaves_shade", "moss", "leaves"),
+                          scale=(1.3, 1.1, 0.7), seed=150 + i, subdivisions=2, roughness=0.3)
+    for k, x in enumerate((-2.35, -2.0, -1.65, -1.35, -0.8, -0.3, 0.25, 0.7, 1.3, 1.6, 1.95, 2.3)):
+        # Over the arch the vines stop short of its top (2.7 m); beside it they hang lower.
+        top = 3.4 + 0.4 * math.sin(k * 1.3)
+        bottom = 2.95 + 0.1 * math.sin(k) if abs(x) < MOUTH_HALF + 0.3 else 1.2 + 0.6 * (0.5 + 0.5 * math.sin(k * 2.3))
+        proud = 0.1 if abs(x) < MOUTH_HALF + 0.3 else 0.2  # in front of the frame stones
+        _vine(m, (x, _cliff_y(x) + proud, top), top - bottom, k + 0.5)
+    # Packed dirt in front of the mouth and along the passage.
+    _patch(b.floor, 0.0, CLIFF_FRONT_Y + 1.3, 1.8, 1.6, 0.0, "mud", 7.0, points=16, thick=0.02)
+    _patch(b.floor, 0.0, CLIFF_FRONT_Y + 2.6, 1.4, 1.0, 0.0, "mud", 8.0, points=14, thick=0.015)
+    _patch(b.floor, 0.0, CHAMBER_AXES[1] + 1.0, 0.85, 1.0, 0.05, "mud", 9.0, thick=0.008)
+    _pebbles(b.floor, 0.0, CLIFF_FRONT_Y + 1.6, 0.0, 2.0, 14, 5)
+    _dry_leaves(b.floor, 0.3, CLIFF_FRONT_Y + 0.6, 0.06, 1.0, 12, 3)
 
 
 def _ceiling_height(x: float, y: float) -> float:
@@ -1507,9 +1807,10 @@ def _build_chamber_ceiling(b: Building) -> None:
         for k in range(rings - 1):
             faces.append((i * rings + k, i * rings + k + 1, j * rings + k + 1, j * rings + k))
         faces.append((i * rings + rings - 1, apex, j * rings + rings - 1))
-    b.roof.polyhedron(verts, faces, "rock_dark")
-    b.roof.box_minmax((-1.8, CHAMBER_AXES[1] - 0.4, MOUTH_TOP), (1.8, CLIFF_FRONT_Y - 0.05, MOUTH_TOP + 0.5),
-                      "rock_dark")
+    ceiling = Tee(b.roof, b.roof_col)
+    ceiling.polyhedron(verts, faces, "rock_dark")
+    ceiling.box_minmax((-1.8, CHAMBER_AXES[1] - 0.4, MOUTH_TOP), (1.8, CLIFF_FRONT_Y - 0.05, MOUTH_TOP + 0.5),
+                       "rock_dark")
 
 
 def _rock_ring(builder: MeshBuilder, angles: list[float], radii: list[float],
@@ -1530,9 +1831,60 @@ def _rock_ring(builder: MeshBuilder, angles: list[float], radii: list[float],
     builder.polyhedron(verts, faces, mat)
 
 
+def _wall_recess(i: int, count: int, theta: float, z: float) -> float:
+    """How far the drawn chamber wall sits back (outwards) from the colliding ring at
+    angle `theta` and height `z`: never forwards, so nothing drawn stands in the room
+    beyond the collider; none at the ends, where the wall meets the mouth's jambs."""
+    fade = min(1.0, i / 3.0, (count - 1 - i) / 3.0)
+    c, s = math.cos(theta), math.sin(theta)
+    big = noise.noise(Vector((c * 3.2, s * 3.2, z * 0.9 + 0.4)))
+    small = noise.noise(Vector((c * 9.0, s * 9.0, z * 2.6 + 3.1)))
+    return fade * max(0.0, 0.18 + 0.2 * big + 0.08 * small)
+
+
+def _rock_wall(builder: MeshBuilder, angles: list[float], radii: list[float], levels: list[float],
+               tops: list[float], base: str, streak: str) -> None:
+    """Drawn chamber wall over a `_rock_ring` collider: its inner face (smooth shaded,
+    `base`) is cut into bands at `levels` (the last replaced by `tops`, one per angle) set
+    back by `_wall_recess`; its top, back and ends are `streak`."""
+    count, rows = len(angles), len(levels)
+    per = rows + 2
+    verts = []
+    for i, (theta, r) in enumerate(zip(angles, radii, strict=True)):
+        c, s = math.cos(theta), math.sin(theta)
+        zs = levels[:-1] + [tops[i]]
+        for z in zs:
+            ri = r + _wall_recess(i, count, theta, z)
+            verts.append((c * ri, s * ri, z))
+        r_out = r + CHAMBER_WALL
+        verts += [(c * r_out, s * r_out, tops[i]), (c * r_out, s * r_out, levels[0])]
+    inner, rest = [], []
+    for i in range(count - 1):
+        a, n = i * per, (i + 1) * per
+        inner += [(a + k, n + k, n + k + 1, a + k + 1) for k in range(rows - 1)]
+        rest += [(a + rows - 1, n + rows - 1, n + rows, a + rows), (a + rows, n + rows, n + rows + 1, a + rows + 1),
+                 (a + rows + 1, n + rows + 1, n, a)]
+    last = (count - 1) * per
+    rest += [tuple(range(per)), tuple(range(last + per - 1, last - 1, -1))]
+    faces = builder.polyhedron(verts, inner + rest, [base] * len(inner) + [streak] * len(rest))
+    builder._smooth(faces[:len(inner)], True)
+
+
+def _stalactite(m: MeshBuilder, x: float, y: float, top: float, length: float, seed: int) -> None:
+    """Tapering, slightly crooked stone icicle with a drip bulb, plus a smaller one beside."""
+    for k, (dx, dy, scale) in enumerate(((0.0, 0.0, 1.0), (0.17 * math.cos(seed), 0.17 * math.sin(seed), 0.55))):
+        steps = 5
+        length_k = length * scale
+        points = [(x + dx + 0.03 * math.sin(seed + t * 3.0) * t, y + dy + 0.03 * math.cos(seed * 2 + t * 3.0) * t,
+                   top - length_k * t) for t in (i / steps for i in range(steps + 1))]
+        radii = [(0.14 + 0.04 * (seed % 3)) * scale * (1.0 - t) ** 1.4 + 0.012 for t in (i / steps for i in range(steps + 1))]
+        m.branch(points, radii, "rock_dark" if k == 0 else "stone", segments=7, wobble=0.2, seed=seed + k)
+
+
 def _build_chamber_walls(b: Building) -> None:
     """Irregular rock ring round the chamber, open at the mouth passage. Its lower part
-    stays visible; its upper part (and a lintel over the passage) hides with the mountain."""
+    stays visible; its upper part (and a lintel over the passage) hides with the mountain.
+    The plain ring collides; the wall drawn over it is set back into the rock."""
     ax, ay = CHAMBER_AXES
     gap = math.atan2(ay, MOUTH_HALF)  # angle of the mouth's right edge (x = +MOUTH_HALF)
     start, end = math.pi - gap, gap + math.tau
@@ -1547,29 +1899,125 @@ def _build_chamber_walls(b: Building) -> None:
     radii = [radius(t) for t in angles]
     tops = [CHAMBER_TOP + 0.3 * noise.noise(Vector((math.cos(t) * 3, math.sin(t) * 3, 1.9))) for t in angles]
     count = len(angles)
-    _rock_ring(b.walls_ns, angles, radii, [-0.2] * count, [CHAMBER_RIM] * count, "stone")
-    _rock_ring(b.walls_ew, angles, radii, [CHAMBER_RIM] * count, tops, "rock_dark")
+    _rock_ring(b.col, angles, radii, [-0.2] * count, [CHAMBER_RIM] * count, "stone")
+    _rock_ring(b.col, angles, radii, [CHAMBER_RIM] * count, tops, "rock_dark")
+    _rock_wall(b.walls_ns, angles, radii, [-0.2, 0.3, 0.8, 1.3, 1.8, CHAMBER_RIM], [CHAMBER_RIM] * count,
+               "stone", "stone")
+    _rock_wall(b.walls_ew, angles, radii, [CHAMBER_RIM, 2.6, 3.0, CHAMBER_TOP], tops, "rock_dark", "rock_dark")
     lintel = [gap, math.pi / 2, math.pi - gap]
-    _rock_ring(b.walls_ew, lintel, [radius(t) for t in lintel], [MOUTH_TOP] * 3,
+    _rock_ring(Tee(b.walls_ew, b.col), lintel, [radius(t) for t in lintel], [MOUTH_TOP] * 3,
                [tops[-1], CHAMBER_TOP, tops[0]], "rock_dark")
     # Jambs of the mouth passage, from the chamber to the rock face; above the rim they
     # hide with the mountain, like the ring.
     for side in (-1, 1):
         x0, x1 = sorted((side * MOUTH_HALF, side * (MOUTH_HALF + 0.9)))
         face_y = _cliff_y(MOUTH_HALF)
-        b.walls_ns.box_minmax((x0, ay - 0.4, -0.2), (x1, face_y, CHAMBER_RIM), "rock_cliff")
-        b.walls_ew.box_minmax((x0, ay - 0.4, CHAMBER_RIM), (x1, face_y, MOUTH_TOP), "rock_dark")
+        Tee(b.walls_ns, b.col).box_minmax((x0, ay - 0.4, -0.2), (x1, face_y, CHAMBER_RIM), "rock_cliff")
+        Tee(b.walls_ew, b.col).box_minmax((x0, ay - 0.4, CHAMBER_RIM), (x1, face_y, MOUTH_TOP), "rock_dark")
     b._record_opening("entrance", "north", "x", ay + 0.6, 0.0, 2 * MOUTH_HALF, 0.0, MOUTH_TOP)
-    # Stalactites hanging from the ceiling (hidden with it).
+    # Stalactites hanging from the ceiling (hidden with it); the plain cones collide.
     for i, (x, y) in enumerate(((-3.0, 0.6), (-1.6, -1.2), (2.0, 1.6), (3.6, 0.2), (-2.4, 2.2),
                                 (1.2, -0.6), (-3.8, -1.6), (2.6, -2.0))):
         length = 0.5 + 0.4 * (0.5 + 0.5 * math.sin(i * 1.9))
         top = _ceiling_height(x, y) + 0.3
-        b.walls_ew.cylinder((x, y, top - length - 0.3), 0.02, length + 0.3, "rock_dark",
-                            segments=6, radius_top=0.12 + 0.05 * (i % 3))
+        b.col.cylinder((x, y, top - length - 0.3), 0.02, length + 0.3, "rock_dark",
+                       segments=6, radius_top=0.12 + 0.05 * (i % 3))
+        _stalactite(b.walls_ew, x, y, top, length + 0.3, i)
+    # Roots of the trees above, hanging through cracks near the wall (hidden with it).
+    for i in range(9):
+        theta = start + (end - start) * (i + 0.5) / 9
+        r = radius(theta) - 0.25
+        x, y = math.cos(theta) * r, math.sin(theta) * r
+        top = _ceiling_height(x, y) + 0.1
+        drop = 0.5 + 0.5 * (0.5 + 0.5 * math.sin(i * 2.3))
+        points = [(x, y, top), (x + 0.06 * math.sin(i), y + 0.05, top - drop * 0.4),
+                  (x - 0.04, y + 0.08 * math.cos(i), top - drop * 0.75), (x + 0.03, y, top - drop)]
+        b.walls_ew.branch(points, [0.035, 0.025, 0.015, 0.006], "bark", segments=5, wobble=0.2, seed=i)
+        b.walls_ew.branch([points[1], (points[1][0] + 0.15, points[1][1] - 0.1, points[1][2] - 0.3)],
+                          [0.015, 0.004], "bark", segments=4)
+
+
+def _cave_floor(b: Building) -> None:
+    """Floor, stash shelf, ledge, the Saci's bed, the hearth and loose rocks. Each collides
+    as the plain shape it had before Stage 53 (`b.col`) and is drawn as natural rock,
+    straw and wood over it."""
+    ax, ay = CHAMBER_AXES
+    f = b.floor
+    lo = (-ax - CHAMBER_WALL - 0.4, -ay - CHAMBER_WALL - 0.4, -0.2)
+    hi = (ax + CHAMBER_WALL + 0.4, CLIFF_FRONT_Y + 0.3, 0.05)
+    Tee(f, b.col).box_minmax(lo, hi, "rock_dark")
+    # Pebbles along the walls.
+    for i, (x, y) in enumerate(((-3.6, 2.4), (3.8, 2.1), (4.2, -1.0), (-1.0, 3.3), (1.0, 3.4), (-4.3, -0.2))):
+        _pebbles(f, x, y, 0.05, 0.5, 6, 30 + i)
+
+    # Stash platform where the stolen items are dropped: a flat-topped rock shelf.
+    b.col.box_minmax((-2.5, -3.5, 0.05), (2.5, -2.2, 0.35), "stone")
+    _rock_slab(f, (0.0, -2.85), (2.45, 0.62), 0.0, 0.35, "stone", 1.0)
+    for i, x in enumerate((-2.0, -0.7, 0.9, 2.1)):
+        f.blob((x, -2.2, 0.12), 0.2, "rock_dark", scale=(1.6, 0.5, 0.6), roughness=0.3, seed=50 + i)
+    _dry_leaves(f, 0.0, -1.85, 0.05, 1.2, 10, 11)
+    _lathe(f, (2.15, -3.15, 0.34), [(0.07, 0.0), (0.11, 0.05), (0.13, 0.12), (0.11, 0.2), (0.07, 0.24),
+                                    (0.08, 0.27), (0.06, 0.27)], "clay_oven")  # clay pot
+
+    # Ledge along the west wall, with the Saci's things on it.
+    b.col.box_minmax((-4.5, -3.0, 0.05), (-3.6, 1.5, 1.0), "stone")
+    _rock_slab(f, (-4.08, -0.75), (0.47, 2.25), 0.0, 1.0, "stone", 2.0, jitter=0.06)
+    f.blob((-3.65, -2.4, 0.4), 0.3, "rock_dark", scale=(0.6, 1.2, 1.1), roughness=0.3, seed=55)
+    f.blob((-3.62, 0.9, 0.55), 0.3, "rock_dark", scale=(0.55, 1.0, 1.3), roughness=0.3, seed=56)
+    _lathe(f, (-4.0, 0.9, 0.99), [(0.022, 0.0), (0.035, 0.02), (0.04, 0.06), (0.034, 0.068)],
+           "saci_pipe", segments=10)  # pipe bowl
+    f.limb((-4.0, 0.93, 1.02), (-4.06, 1.17, 1.005), 0.009, "saci_pipe", segments=6)
+    cap = [(-4.05, -0.6, 1.08), (-4.04, -0.45, 1.075), (-4.0, -0.3, 1.05), (-3.95, -0.2, 1.03),
+           (-3.88, -0.14, 1.015)]
+    f.branch(cap, [0.085, 0.075, 0.05, 0.028, 0.01], "saci_cap", segments=9)  # spare red cap
+    _lathe(f, (-4.08, -1.7, 0.99), [(0.03, 0.0), (0.08, 0.03), (0.1, 0.08), (0.085, 0.14), (0.045, 0.18),
+                                    (0.035, 0.23), (0.045, 0.27), (0.02, 0.3)], "bamboo")  # gourd
+    f.limb((-4.08, -1.7, 1.28), (-4.08, -1.7, 1.33), 0.012, "bark", segments=5)  # stopper
+    for i in range(3):
+        f.blob((-4.15 + 0.05 * i, 0.2 + 0.09 * i, 1.01), 0.03, ("beads_red", "brass", "stone")[i],
+               scale=(1.0, 1.0, 0.7), subdivisions=1, seed=70 + i)  # trinkets
+
+    # The Saci's rest: a straw bed on a layer of big leaves, a rolled red cloth for a pillow.
+    b.col.box((3.0, -1.5, 0.15), (1.4, 2.2, 0.2), "straw")
+    for i in range(9):
+        a = i * math.tau / 9 + 0.3
+        base = (3.0 + 0.35 * math.cos(a), -1.5 + 0.7 * math.sin(a), 0.06)
+        f.leaf(base, a, -0.04, 0.7, 0.32, ("leaves_broad", "leaves_dark")[i % 2], droop=0.04, fold=0.15,
+               steps=3)
+    f.blob((3.0, -1.5, 0.1), 1.0, "straw", scale=(0.62, 1.02, 0.15), roughness=0.12, seed=80)
+    for i in range(36):
+        a = i * math.tau / 36 + 0.1 * math.sin(i * 3.7)
+        p = Vector((3.0 + 0.56 * math.cos(a), -1.5 + 0.93 * math.sin(a), 0.1 + 0.03 * math.sin(i * 1.3)))
+        out = Vector((math.cos(a + 0.4 * math.sin(i * 2.1)), math.sin(a + 0.4 * math.sin(i * 2.1)), -0.15))
+        f.limb(p - out * 0.1, p + out * (0.15 + 0.1 * (0.5 + 0.5 * math.sin(i * 2.7))), 0.006, "straw", segments=4)
+    f.branch([(2.55, -2.25, 0.24), (2.8, -2.28, 0.26), (3.2, -2.27, 0.26), (3.45, -2.24, 0.24)],
+             [0.07, 0.095, 0.095, 0.07], "saci_cap", segments=9, wobble=0.12)
+
+    # Hearth in the middle; firewood stacked by the east wall.
+    for i in range(6):
+        a = i * math.tau / 6
+        b.col.sphere((0.6 * math.cos(a), 0.2 + 0.6 * math.sin(a), 0.1), 0.15, "stone")
+    b.col.box((0.0, 0.2, 0.12), (0.5, 0.15, 0.12), "firewood")
+    _fire_pit(f, 0.0, 0.2, 0.05, 0.6, 3)
+    for k, (dy, z) in enumerate(((0.0, 0.1), (0.2, 0.1), (0.4, 0.1), (0.1, 0.27), (0.3, 0.27))):
+        f.branch([(3.75, 0.55 + dy, z), (4.35, 0.6 + dy, z)], [0.08, 0.075], "bark", segments=7, wobble=0.1,
+                 seed=100 + k)
+        for x in (3.74, 4.36):
+            f.cylinder((x, 0.55 + dy + (x - 3.74) * 0.08, z), 0.07, 0.006, "firewood", segments=7, axis="x")
+
+    # Loose rocks along the chamber wall, each with a few smaller stones round it, and
+    # stalagmite stubs beside two of them.
+    for i, (x, y, r) in enumerate(((-4.2, 2.0, 0.5), (4.3, 1.6, 0.6), (3.9, -2.4, 0.45),
+                                   (-1.6, 3.2, 0.35), (1.7, 3.3, 0.4))):
+        Tee(f, b.col).blob((x, y, 0.1), r, "stone", scale=(1.0, 1.0, 0.7), seed=40 + i)
+        _pebbles(f, x, y, 0.05, r + 0.35, 5, 45 + i)
+    for i, (x, y, h) in enumerate(((3.95, 2.1, 0.45), (-3.85, 2.45, 0.35))):
+        f.branch([(x, y, 0.0), (x + 0.02, y, h * 0.6), (x, y + 0.01, h)], [0.13, 0.07, 0.025], "rock_dark",
+                 segments=7, wobble=0.2, seed=110 + i)
 
 
 def build_cave(b: Building) -> None:
+    b.proxy_walls = True  # Stage 53: collides as the plain pre-Stage 53 shapes (`b.col`)
     _build_mountain(b)
     _build_chamber_ceiling(b)
     _build_chamber_walls(b)
@@ -1578,21 +2026,7 @@ def build_cave(b: Building) -> None:
     b.footprint = (round(max(xs) - min(xs), 2), round(max(zs) - min(zs), 2))
     b.wall_height = CHAMBER_TOP
     b.interior = {"center": to_godot((0.0, 0.0, 1.6)), "size": size_to_godot((8.4, 6.4, 3.2))}
-    ax, ay = CHAMBER_AXES
-    b.floor.box_minmax((-ax - CHAMBER_WALL - 0.4, -ay - CHAMBER_WALL - 0.4, -0.2),
-                       (ax + CHAMBER_WALL + 0.4, CLIFF_FRONT_Y + 0.3, 0.05), "rock_dark")
-    # Stash platform where the stolen items are dropped.
-    b.floor.box_minmax((-2.5, -3.5, 0.05), (2.5, -2.2, 0.35), "stone")
-    b.floor.box_minmax((-4.5, -3.0, 0.05), (-3.6, 1.5, 1.0), "stone")  # ledge
-    b.floor.box((3.0, -1.5, 0.15), (1.4, 2.2, 0.2), "straw")  # Saci's rest
-    for i in range(6):
-        a = i * math.tau / 6
-        b.floor.sphere((0.6 * math.cos(a), 0.2 + 0.6 * math.sin(a), 0.1), 0.15, "stone")
-    b.floor.box((0.0, 0.2, 0.12), (0.5, 0.15, 0.12), "firewood")
-    # Loose rocks along the chamber wall.
-    for i, (x, y, r) in enumerate(((-4.2, 2.0, 0.5), (4.3, 1.6, 0.6), (3.9, -2.4, 0.45),
-                                   (-1.6, 3.2, 0.35), (1.7, 3.3, 0.4))):
-        b.floor.blob((x, y, 0.1), r, "stone", scale=(1.0, 1.0, 0.7), seed=40 + i)
+    _cave_floor(b)
     b.spot("drop_zone", (0.0, -2.85, 0.35))
     b.spot("rest", (3.0, -1.5, 0.25))
     b.spot("fire", (0.0, 0.2, 0.05))
@@ -1860,58 +2294,281 @@ def build_tavern(b: Building) -> None:
 
 # --- fisherman's tent (Joselino, GDD §6.12) ---------------------------------------------
 # An A-frame canvas tent, its open front (north) towards the lake. The canvas is the
-# "roof" (hidden in 3rd person when the Saci is inside); poles, flaps and ropes are walls.
+# "roof" (hidden in 3rd person when the Saci is inside); poles are north/south walls,
+# flaps, ropes and pegs east/west walls. Stage 53: collides as the plain Stage 32 shapes
+# (`_tent_collision`); what is drawn is the detailed tent and camp.
 TENT_W, TENT_D, TENT_H = 2.6, 3.2, 2.0
 # Rod rack beside the entrance: two forked posts and the rod resting across them (z).
 TENT_RACK = (1.9, 1.0, 1.0)
+CANVAS_BOTTOM = 0.06
+CANVAS_THICK = 0.012
 
 
-def build_fisher_tent(b: Building) -> None:
+def _tent_collision(b: Building) -> None:
+    """The Stage 32 tent as plain shapes, only in the colliders: canvas planes (roof_col),
+    poles, flaps, ropes, pegs, ground sheet, bedroll, crate, fire ring and rack posts."""
     hw, hd = TENT_W / 2.0, TENT_D / 2.0
-    b.footprint = (TENT_W + 1.0, TENT_D + 2.4)
-    b.wall_height = TENT_H
-    # Canvas: two sloping sides from the ground to the ridge, closed at the back.
-    verts = [(-hw, -hd, 0.06), (-hw, hd, 0.06), (0.0, -hd, TENT_H), (0.0, hd, TENT_H),
-             (hw, -hd, 0.06), (hw, hd, 0.06)]
-    b.roof.polyhedron(verts, [(0, 1, 3, 2), (4, 2, 3, 5), (0, 2, 4)], "canvas")
-    # Inside faces too, so the canvas shows from within (the polyhedron is one-sided).
-    b.roof.polyhedron(verts, [(0, 2, 3, 1), (4, 5, 3, 2), (0, 4, 2)], "canvas")
-    # Poles: front and back uprights and the ridge pole.
+    c = b.col
+    verts = [(-hw, -hd, CANVAS_BOTTOM), (-hw, hd, CANVAS_BOTTOM), (0.0, -hd, TENT_H), (0.0, hd, TENT_H),
+             (hw, -hd, CANVAS_BOTTOM), (hw, hd, CANVAS_BOTTOM)]
+    b.roof_col.polyhedron(verts, [(0, 1, 3, 2), (4, 2, 3, 5), (0, 2, 4)], "canvas")
+    b.roof_col.polyhedron(verts, [(0, 2, 3, 1), (4, 5, 3, 2), (0, 4, 2)], "canvas")
     for y in (-hd, hd):
-        b.walls_ns.limb((0.0, y, 0.0), (0.0, y, TENT_H + 0.1), 0.035, "furniture")
-    b.walls_ns.limb((0.0, -hd - 0.05, TENT_H), (0.0, hd + 0.05, TENT_H), 0.03, "furniture")
-    # Front flaps tied back beside the entrance, and guy ropes to pegs.
+        c.limb((0.0, y, 0.0), (0.0, y, TENT_H + 0.1), 0.035, "furniture")
+    c.limb((0.0, -hd - 0.05, TENT_H), (0.0, hd + 0.05, TENT_H), 0.03, "furniture")
     for sx in (-1, 1):
         flap = [(sx * 0.15, hd, TENT_H - 0.1), (sx * hw * 0.85, hd + 0.05, 0.1),
                 (sx * hw * 0.55, hd + 0.35, 0.1)]
-        b.walls_ew.polyhedron(flap, [(0, 1, 2)], "canvas")
-        b.walls_ew.polyhedron(flap, [(0, 2, 1)], "canvas")
+        c.polyhedron(flap, [(0, 1, 2)], "canvas")
+        c.polyhedron(flap, [(0, 2, 1)], "canvas")
         for y in (-hd + 0.3, hd - 0.3):
             peg = (sx * (hw + 0.7), y, 0.0)
-            b.walls_ew.limb((sx * hw * 0.5, y, TENT_H * 0.55), peg, 0.008, "fishing_line", segments=4)
-            b.walls_ew.cylinder(peg, 0.025, 0.12, "furniture", segments=6)
+            c.limb((sx * hw * 0.5, y, TENT_H * 0.55), peg, 0.008, "fishing_line", segments=4)
+            c.cylinder(peg, 0.025, 0.12, "furniture", segments=6)
     for y in (-hd, hd):
-        b.walls_ew.limb((0.0, y, TENT_H + 0.05), (0.0, y + (0.9 if y > 0 else -0.9), 0.0), 0.008,
-                        "fishing_line", segments=4)
-    # Ground sheet, bedroll, a crate of gear and a ring of stones for the fire outside.
-    b.floor.box_minmax((-hw + 0.1, -hd, -0.05), (hw - 0.1, hd, 0.04), "fabric")
-    b.floor.box((-0.45, -0.5, 0.1), (0.8, 1.9, 0.14), "bed_sheet")
-    b.floor.cylinder((-0.45, -1.35, 0.06), 0.12, 0.8, "fabric", segments=8, axis="x")
-    b.floor.cylinder((-0.85, -1.35, 0.18), 0.12, 0.8, "fabric", segments=8, axis="x")  # pillow roll
-    b.floor.box((0.75, -1.0, 0.2), (0.5, 0.45, 0.4), "furniture")
+        c.limb((0.0, y, TENT_H + 0.05), (0.0, y + (0.9 if y > 0 else -0.9), 0.0), 0.008,
+               "fishing_line", segments=4)
+    c.box_minmax((-hw + 0.1, -hd, -0.05), (hw - 0.1, hd, 0.04), "fabric")
+    c.box((-0.45, -0.5, 0.1), (0.8, 1.9, 0.14), "bed_sheet")
+    c.cylinder((-0.45, -1.35, 0.06), 0.12, 0.8, "fabric", segments=8, axis="x")
+    c.cylinder((-0.85, -1.35, 0.18), 0.12, 0.8, "fabric", segments=8, axis="x")
+    c.box((0.75, -1.0, 0.2), (0.5, 0.45, 0.4), "furniture")
     for i in range(9):
         a = 2.0 * math.pi * i / 9
-        b.floor.sphere((-0.3 + 0.45 * math.cos(a), hd + 1.6 + 0.45 * math.sin(a), 0.06), 0.1, "stone",
-                       scale=(1.2, 1.0, 0.7))
+        c.sphere((-0.3 + 0.45 * math.cos(a), hd + 1.6 + 0.45 * math.sin(a), 0.06), 0.1, "stone",
+                 scale=(1.2, 1.0, 0.7))
     for a in (0.4, 2.2):
-        b.floor.limb((-0.3 - 0.3 * math.cos(a), hd + 1.6 - 0.3 * math.sin(a), 0.08),
-                     (-0.3 + 0.3 * math.cos(a), hd + 1.6 + 0.3 * math.sin(a), 0.08), 0.04, "bark")
-    # Rod rack: two forked posts.
+        c.limb((-0.3 - 0.3 * math.cos(a), hd + 1.6 - 0.3 * math.sin(a), 0.08),
+               (-0.3 + 0.3 * math.cos(a), hd + 1.6 + 0.3 * math.sin(a), 0.08), 0.04, "bark")
     rx, ry, rz = TENT_RACK
     for dy in (-0.7, 0.7):
-        b.floor.cylinder((rx, ry + dy, 0.0), 0.035, rz, "furniture", segments=6)
+        c.cylinder((rx, ry + dy, 0.0), 0.035, rz, "furniture", segments=6)
         for sx in (-1, 1):
-            b.floor.limb((rx, ry + dy, rz - 0.05), (rx + sx * 0.08, ry + dy, rz + 0.1), 0.015, "furniture")
+            c.limb((rx, ry + dy, rz - 0.05), (rx + sx * 0.08, ry + dy, rz + 0.1), 0.015, "furniture")
+
+
+def _canvas_point(sx: int, u: float, v: float) -> Vector:
+    """Point on side `sx` of the canvas: `u` 0..1 from back to front, `v` 0..1 from the
+    bottom hem to the ridge. The cloth sags inwards between the ridge and the hem, more
+    away from the end poles, with small wrinkles."""
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    flat = Vector((sx * hw * (1.0 - v), -hd + TENT_D * u, CANVAS_BOTTOM + (TENT_H - CANVAS_BOTTOM) * v))
+    outward = Vector((sx * (TENT_H - CANVAS_BOTTOM), 0.0, hw)).normalized()
+    sag = 0.055 * math.sin(math.pi * v) * (0.55 + 0.45 * math.sin(math.pi * u))
+    wrinkle = 0.008 * noise.noise(Vector((u * 6.0, v * 5.0, 2.0 + sx)))
+    return flat - outward * (sag - wrinkle)
+
+
+def _closed_sheet(m: MeshBuilder, verts: list, faces: list, offset: list, mat: str | list[str]) -> None:
+    """Gives a surface CANVAS_THICK of thickness (offset along `offset` per vertex) and
+    closes its border, so it shows the same from both sides."""
+    n = len(verts)
+    inner = [Vector(p) - Vector(o) * CANVAS_THICK for p, o in zip(verts, offset)]
+    edges: dict[tuple[int, int], int] = {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            key = (min(a, b), max(a, b))
+            edges[key] = edges.get(key, 0) + 1
+    all_faces = list(faces) + [tuple(reversed([i + n for i in f])) for f in faces]
+    rim = [(a, b, b + n, a + n) for (a, b), count in edges.items() if count == 1]
+    mats = mat if isinstance(mat, str) else list(mat) + list(mat) + [mat[0]] * len(rim)
+    m.polyhedron(list(verts) + inner, all_faces + rim, mats)
+
+
+def _tent_canvas(b: Building) -> None:
+    """Sagging side panels with a darker hem, a seam halfway up and patches; a back panel
+    sagging a little between the pole and its edges."""
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    nu, nv = 8, 5
+    for sx in (-1, 1):
+        verts = [_canvas_point(sx, i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+        faces = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i)
+                 for j in range(nv) for i in range(nu)]
+        out = [Vector((sx * (TENT_H - CANVAS_BOTTOM), 0.0, hw)).normalized()] * len(verts)
+        _closed_sheet(b.roof, verts, faces, out, "canvas")
+        outward = out[0]
+        for v, width in ((0.0, 0.07), (0.5, 0.035)):  # hem and seam strips
+            row = [_canvas_point(sx, i / nu, v + width / 2.0 / TENT_H) + outward * 0.006 for i in range(nu + 1)]
+            for p, q in zip(row, row[1:]):
+                b.roof.beam(p, q, width, 0.008, "canvas_dark", up=tuple(outward))
+        for (u0, u1, v0, v1) in ((0.2, 0.34, 0.62, 0.8), (0.7, 0.8, 0.18, 0.3)):
+            if (sx > 0) == (u0 > 0.5):
+                corners = [_canvas_point(sx, u, v) + outward * 0.005 for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+                _closed_sheet(b.roof, corners, [(0, 1, 2, 3)], [outward] * 4, "canvas_dark")
+        # Leather tab where each guy rope pulls on the canvas.
+        for y in (-hd + 0.3, hd - 0.3):
+            p = _canvas_point(sx, (y + hd) / TENT_D, 0.5) + outward * 0.01
+            b.roof.beam(p - Vector((0.0, 0.05, 0.0)), p + Vector((0.0, 0.05, 0.0)), 0.08, 0.01, "leather",
+                        up=tuple(outward))
+    # Back panel: a triangle in rows, sagging inwards (+y), laced up the middle.
+    rows = 4
+    verts, index = [], {}
+    for r in range(rows + 1):
+        count = rows - r
+        z = CANVAS_BOTTOM + (TENT_H - CANVAS_BOTTOM) * r / rows
+        half = hw * (1.0 - r / rows)
+        for k in range(count + 1):
+            x = -half + 2.0 * half * k / count if count else 0.0
+            edge = r == 0 or k == 0 or k == count
+            sag = 0.0 if edge else 0.02
+            index[(r, k)] = len(verts)
+            verts.append(Vector((x, -hd + sag, z)))
+    faces = []
+    for r in range(rows):
+        count = rows - r
+        for k in range(count):
+            faces.append((index[(r, k)], index[(r, k + 1)], index[(r + 1, k)]))
+            if k < count - 1:
+                faces.append((index[(r, k + 1)], index[(r + 1, k + 1)], index[(r + 1, k)]))
+    _closed_sheet(b.roof, verts, faces, [Vector((0.0, -1.0, 0.0))] * len(verts), "canvas")
+    patch = [Vector((x, -hd - 0.005, z)) for x, z in ((-0.75, 0.35), (-0.45, 0.35), (-0.45, 0.6), (-0.75, 0.6))]
+    _closed_sheet(b.roof, patch, [(0, 1, 2, 3)], [Vector((0.0, -1.0, 0.0))] * 4, "canvas_dark")
+
+
+def _tent_frame(b: Building) -> None:
+    """Hewn poles lashed at the top (the ridge pole and lashings with the canvas, the
+    uprights with the north/south walls), door flaps rolled up and tied back, guy ropes
+    to pegs."""
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    for y in (-hd, hd):
+        b.walls_ns.branch([(0.0, y, 0.0), (0.01, y, TENT_H * 0.5), (0.0, y, TENT_H + 0.12)], [0.04, 0.035, 0.03],
+                          "furniture", segments=8, wobble=0.08)
+        b.walls_ns.cylinder((0.0, y, -0.02), 0.06, 0.06, "stone", segments=7)  # footing stone
+        _cord_ring(b.roof, (0.0, y, TENT_H - 0.03), (0.0, 0.0, 1.0), 0.045)
+        _cord_ring(b.roof, (0.0, y, TENT_H + 0.01), (0.0, 0.0, 1.0), 0.045)
+    # The ridge pole hides with the canvas: inside in 3rd person it would cross the view.
+    b.roof.branch([(0.0, -hd - 0.12, TENT_H + 0.02), (0.0, 0.0, TENT_H + 0.03), (0.0, hd + 0.12, TENT_H + 0.02)],
+                  [0.03, 0.033, 0.03], "furniture", segments=8, wobble=0.06)
+    for sx in (-1, 1):
+        # Door flap rolled up and tied back along the front edge of the side panel.
+        top = Vector((sx * 0.08, hd + 0.04, TENT_H - 0.06))
+        bottom = Vector((sx * hw * 0.92, hd + 0.08, 0.08))
+        outward = Vector((sx * (TENT_H - CANVAS_BOTTOM), 0.0, hw)).normalized()
+        points, radii = [], []
+        for i in range(7):
+            t = i / 6
+            points.append(top.lerp(bottom, t) + outward * (0.03 + 0.05 * t))
+            radii.append(0.02 + 0.05 * t ** 0.8)
+        b.walls_ew.branch(points, radii, "canvas", segments=9, wobble=0.3, seed=sx)
+        tie = top.lerp(bottom, 0.5) + outward * 0.055
+        _cord_ring(b.walls_ew, tie, bottom - top, 0.05)
+        # Guy ropes from leather tabs to pegs, sagging a little.
+        for y in (-hd + 0.3, hd - 0.3):
+            start = _canvas_point(sx, (y + hd) / TENT_D, 0.5) + outward * 0.01
+            peg = Vector((sx * (hw + 0.7), y, 0.12))
+            rope = [start.lerp(peg, t) - Vector((0.0, 0.0, 0.04 * math.sin(math.pi * t))) for t in (0, 0.25, 0.5, 0.75, 1)]
+            b.walls_ew.branch(rope, [0.007] * len(rope), "sack", segments=4)
+            _tent_peg(b.walls_ew, peg.x, y, sx)
+    for y, ty in ((-hd, -hd - 0.9), (hd, hd + 0.9)):
+        start = Vector((0.0, y + (0.04 if y > 0 else -0.04), TENT_H + 0.06))
+        peg = Vector((0.0, ty, 0.12))
+        rope = [start.lerp(peg, t) - Vector((0.0, 0.0, 0.04 * math.sin(math.pi * t))) for t in (0, 0.25, 0.5, 0.75, 1)]
+        b.walls_ew.branch(rope, [0.007] * len(rope), "sack", segments=4)
+        _tent_peg(b.walls_ew, 0.0, ty, 1)
+
+
+def _tent_peg(m: MeshBuilder, x: float, y: float, lean: int) -> None:
+    """Whittled peg driven in at a slant, with a notched head for the rope."""
+    m.limb((x - lean * 0.01, y, -0.08), (x + lean * 0.03, y, 0.15), 0.022, "furniture", radius_end=0.026, segments=6)
+    m.beam((x + lean * 0.02, y, 0.12), (x + lean * 0.08, y, 0.135), 0.035, 0.03, "furniture")
+
+
+def _tent_inside(b: Building) -> None:
+    """Woven mat, bedroll with a blanket and a straw pillow, a plank crate with a coiled
+    rope on it, a net with floats and a lantern hanging from the ridge pole."""
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    f = b.floor
+    f.box_minmax((-hw + 0.1, -hd, -0.05), (hw - 0.1, hd, 0.03), "straw")
+    for k in range(25):  # binding cords of the woven straw mat
+        y = -hd + 0.1 + k * (TENT_D - 0.2) / 24
+        f.box_minmax((-hw + 0.1, y - 0.012, 0.03), (hw - 0.1, y + 0.012, 0.036), "sack")
+    for sx in (-1, 1):
+        f.box_minmax((sx * (hw - 0.1) - 0.025, -hd, 0.0), (sx * (hw - 0.1) + 0.025, hd, 0.04), "leather")
+    # Bedroll (head at the back).
+    _rock_slab(f, (-0.45, -0.5), (0.37, 0.92), 0.03, 0.15, "fabric_cream", 3.0, jitter=0.01, bevel=0.04)
+    _rock_slab(f, (-0.45, -0.07), (0.4, 0.5), 0.03, 0.175, "blanket_blue", 4.0, jitter=0.02, bevel=0.05)
+    f.branch([(-0.84, -0.6, 0.15), (-0.45, -0.62, 0.165), (-0.06, -0.6, 0.15)], [0.035, 0.04, 0.035],
+             "blanket_blue", segments=8, wobble=0.1)  # folded-back edge
+    f.branch([(-0.8, -1.3, 0.16), (-0.62, -1.31, 0.18), (-0.45, -1.3, 0.185), (-0.28, -1.31, 0.18),
+              (-0.1, -1.3, 0.16)], [0.06, 0.085, 0.09, 0.085, 0.06], "sack", segments=9, wobble=0.12)
+    # Gear crate, rope and net.
+    _plank_crate(f, 0.75, -1.0, 0.03, 0.5, 0.45, 0.4)
+    _coil(f, (0.75, -1.0, 0.43), 0.15, 3.0)
+    f.blob((0.85, -0.42, 0.08), 1.0, "sack", scale=(0.22, 0.17, 0.09), roughness=0.35, seed=5)
+    for i in range(4):
+        a = i * 1.7
+        f.sphere((0.85 + 0.18 * math.cos(a), -0.42 + 0.14 * math.sin(a), 0.12), 0.03, "bark",
+                 scale=(1.0, 1.0, 0.7))  # cork floats
+    # Lantern hanging from the ridge.
+    lx, ly, lz = 0.0, -0.6, 1.45
+    b.roof.limb((lx, ly, TENT_H - 0.02), (lx, ly, lz + 0.22), 0.004, "iron_strap", segments=4)
+    f.box((lx, ly, lz + 0.2), (0.12, 0.12, 0.02), "iron_strap")
+    f.box((lx, ly, lz), (0.13, 0.13, 0.02), "iron_strap")
+    f.box((lx, ly, lz + 0.1), (0.08, 0.08, 0.16), "lamp_glow")
+    for px in (-1, 1):
+        for py in (-1, 1):
+            f.box((lx + px * 0.055, ly + py * 0.055, lz + 0.1), (0.012, 0.012, 0.2), "iron_strap")
+
+
+def _tent_camp(b: Building) -> None:
+    """Outside: the hearth with a pot beside it, a log seat, the forked rod rack and a
+    line of fish drying on two forked sticks, all clear of the idle, bucket and fire spots."""
+    hw, hd = TENT_W / 2.0, TENT_D / 2.0
+    f = b.floor
+    fx, fy = -0.3, hd + 1.6
+    _fire_pit(f, fx, fy, 0.0, 0.45, 7, stones=9)
+    _lathe(f, (fx - 0.62, fy + 0.35, 0.0), [(0.1, 0.0), (0.14, 0.04), (0.15, 0.12), (0.14, 0.18), (0.15, 0.19),
+                                           (0.13, 0.19)], "iron_strap")  # pot
+    f.branch([(fx - 0.76, fy + 0.35, 0.19), (fx - 0.62, fy + 0.35, 0.29), (fx - 0.48, fy + 0.35, 0.19)],
+             [0.006] * 3, "iron_strap", segments=4)  # handle
+    f.branch([(fx - 1.0, fy - 0.5, 0.14), (fx - 1.03, fy, 0.15), (fx - 1.0, fy + 0.5, 0.14)], [0.15, 0.16, 0.15],
+             "bark", segments=9, wobble=0.1, seed=2)  # log seat
+    for y in (fy - 0.5, fy + 0.5):
+        f.cylinder((fx - 1.0, y - (0.003 if y < fy else -0.003), 0.14), 0.13, 0.008, "firewood", segments=9,
+                   axis="y")
+    # Rod rack: forked posts, lashed at the fork.
+    rx, ry, rz = TENT_RACK
+    for k, dy in enumerate((-0.7, 0.7)):
+        base = Vector((rx, ry + dy, -0.05))
+        fork = Vector((rx + 0.01, ry + dy, rz - 0.06))
+        f.branch([base, base.lerp(fork, 0.5) + Vector((0.015, 0.0, 0.0)), fork], [0.04, 0.035, 0.03], "bark",
+                 segments=7, wobble=0.12, seed=10 + k)
+        for sx in (-1, 1):
+            f.branch([fork, fork + Vector((sx * 0.05, 0.0, 0.1)), fork + Vector((sx * 0.08, 0.0, 0.17))],
+                     [0.02, 0.016, 0.012], "bark", segments=5)
+        _cord_ring(f, fork + Vector((0.0, 0.0, -0.03)), (0.0, 0.0, 1.0), 0.035)
+    # Fish drying on a line between two forked sticks, beside the tent.
+    dx = -hw - 0.95
+    ends = [Vector((dx, -0.9, 1.22)), Vector((dx, 0.9, 1.22))]
+    for k, end in enumerate(ends):
+        f.branch([Vector((end.x, end.y, -0.05)), end], [0.03, 0.022], "bark", segments=6, wobble=0.1, seed=20 + k)
+        for sy in (-1, 1):
+            f.limb(end - Vector((0.0, 0.0, 0.06)), end + Vector((0.0, sy * 0.05, 0.08)), 0.012, "bark", segments=5)
+    line = [ends[0].lerp(ends[1], t) - Vector((0.0, 0.0, 0.06 * math.sin(math.pi * t) - 0.02)) for t in
+            (i / 6 for i in range(7))]
+    f.branch(line, [0.005] * len(line), "sack", segments=4)
+    for k, t in enumerate((0.3, 0.5, 0.7)):
+        p = ends[0].lerp(ends[1], t) - Vector((0.0, 0.0, 0.06 * math.sin(math.pi * t) - 0.02))
+        f.limb(p, p - Vector((0.0, 0.0, 0.08)), 0.003, "fishing_line", segments=4)
+        body = p - Vector((0.0, 0.0, 0.2))
+        f.blob(body, 1.0, "fish", scale=(0.022, 0.05, 0.13), roughness=0.05, seed=30 + k)
+        tail = body - Vector((0.0, 0.0, 0.13))
+        f.polyhedron([tail + Vector((0.0, 0.0, 0.03)), tail + Vector((0.0, -0.05, -0.05)),
+                      tail + Vector((0.0, 0.05, -0.05))], [(0, 1, 2)], "fish")
+    _pebbles(f, -1.4, -hd - 0.4, 0.0, 0.6, 6, 12)
+
+
+def build_fisher_tent(b: Building) -> None:
+    hd = TENT_D / 2.0
+    b.proxy_walls = True
+    b.footprint = (TENT_W + 1.0, TENT_D + 2.4)
+    b.wall_height = TENT_H
+    _tent_collision(b)
+    _tent_canvas(b)
+    _tent_frame(b)
+    _tent_inside(b)
+    _tent_camp(b)
+    rx, ry, rz = TENT_RACK
     b.interior = {"center": to_godot((0.0, 0.0, TENT_H / 2.0)),
                   "size": size_to_godot((TENT_W - 0.4, TENT_D, TENT_H))}
     b.mark_open_side("north", (0.0, hd), 1.4, 1.6)

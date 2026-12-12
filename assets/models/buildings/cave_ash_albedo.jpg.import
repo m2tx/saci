@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cj15lsbjwkmca"
-path="res://.godot/imported/fisher_tent_bed_sheet_albedo.jpg-a86c8f1fba9ed4b0851277fba0bb5b06.ctex"
+uid="uid://cnoerk18xcl2y"
+path="res://.godot/imported/cave_ash_albedo.jpg-e7a20d9d20debb366b13394d5b22bc15.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0d86b474a97885274c36838fd25de4af"
+"md5": "4d525105de79ec8db9aae6074e566cb4"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/fisher_tent_bed_sheet_albedo.jpg"
-dest_files=["res://.godot/imported/fisher_tent_bed_sheet_albedo.jpg-a86c8f1fba9ed4b0851277fba0bb5b06.ctex"]
+source_file="res://assets/models/buildings/cave_ash_albedo.jpg"
+dest_files=["res://.godot/imported/cave_ash_albedo.jpg-e7a20d9d20debb366b13394d5b22bc15.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
