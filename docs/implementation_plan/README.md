@@ -92,3 +92,7 @@ the checklist and an empty `Notes:`) and append it, unchecked, to the index belo
 - [x] [Stage 44 — Stones lie in the world; the Saci must hold one to throw](stage_44_stones_to_pick_up.md)
 - [x] [Stage 45 — Forest plants, canopies and trunks redrawn](stage_45_forest_plants_redrawn.md)
 - [x] [Stage 46 — Residents close their own open doors](stage_46_residents_close_their_doors.md)
+- [ ] [Stage 47 — House structure and roofs](stage_47_house_structure_and_roofs.md)
+- [ ] [Stage 48 — Doors and windows](stage_48_house_doors_and_windows.md)
+- [ ] [Stage 49 — Interior furniture](stage_49_house_interior_furniture.md)
+- [ ] [Stage 50 — Exterior details](stage_50_house_exterior_details.md)
