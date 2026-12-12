@@ -41,7 +41,8 @@ const HOUSES: Array[String] = [
 	"lumberjack_house", "bakery", "fruit_stand", "guard_post", "smithy", "healer_house", "farm", "tavern",
 ]
 ## Stage 49 detailed furniture added up to ~4k (the tavern's bar, shelves of bottles, tables and stools).
-const HOUSE_TRIANGLE_BUDGET: int = 18000
+## Stage 50 exterior details (flower boxes, signs, lanterns) took the tavern to ~19k.
+const HOUSE_TRIANGLE_BUDGET: int = 20000
 ## Stage 46 trimesh colliders had up to 1392 triangles; proxies keep them below that. Stage 49:
 ## furniture collides as the plain shapes it replaced (max 768), never as its detailed mesh.
 const HOUSE_COLLISION_BUDGET: int = 800

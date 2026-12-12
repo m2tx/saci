@@ -17,15 +17,18 @@ Every building is exported to assets/models/buildings/<name>.glb with:
     <name>_entrance_<i>    Node3D for doorless openings (cave mouth, workshop front)
     <name>_spot_<label>    Node3D for routine / gameplay anchors (bed, oven, drop zone...)
 
-Collision (Stage 47): houses built with `shell` collide through simple proxy boxes
-(`Building.col`: wall slabs) plus the floor/furniture mesh, and gable roofs through
+Collision (Stage 47, 49): houses built with `shell` collide through simple proxy boxes
+(`Building.col`: wall slabs, floor, furniture), and gable roofs through
 the plain roof prism (`Building.roof_col`); decorative detail is visual only. The cave
 and the tent still collide with their whole visible meshes.
 
 Door and window openings are left empty: interactive door/window scenes are
 added in Godot (door panels: props/door_panel.glb, tinted with the building's
 `door_color`). Windows get a frame with a cornice, an inner sill and two open shutters
-flat against the outer wall (Stage 48). A metadata file assets/models/buildings/buildings.json lists
+flat against the outer wall (Stage 48). Stage 50 adds exterior details: flower boxes under
+windows, benches, rain barrels and a clothesline (each colliding as one proxy box), and wall
+lanterns and hanging trade signs at 2 m and above (visual only). A metadata file
+assets/models/buildings/buildings.json lists
 footprints, interior bounds and openings in Godot coordinates (Y up, front -Z); the
 cave also lists the `outline` of its mountain base as [x, z] points.
 """
@@ -203,6 +206,8 @@ class Building:
         # Stage 49: drawn and colliding as drawn; redrawn furniture adds its old simple
         # shapes to `col` itself, so house collision (and the navmesh) stays as it was.
         self.solid = Tee(self.floor, self.col)
+        # Stage 50: outer face of each wall (its coordinate on the wall's fixed axis).
+        self.wall_faces: dict[str, float] = {}
 
     # --- structure -------------------------------------------------------
 
@@ -225,6 +230,7 @@ class Building:
                 continue
             absolute = [(k, origin + c, wd, b, tp) for (k, c, wd, b, tp) in openings]
             self._wall(builder, side, axis, fixed, a0, a1, h, t, absolute, wall_mat)
+            self.wall_faces[side] = fixed + WALL_OUTWARD[side] * t / 2.0
             self._top_beam(builder, side, axis, fixed + WALL_OUTWARD[side] * t / 2.0, a0, a1, h, t,
                            wall_mat)
         if self.style.get("log_corners"):
@@ -546,6 +552,215 @@ class Building:
             self.roof.box((x + dx * (s - 0.07), y, top + 0.16), (0.12, size * 0.8, 0.2), "brick")
         self.roof.box((x, y, top + 0.285), (size + 0.08, size + 0.08, 0.05), "wall_base")
         self.roof.box((x, y, top + 0.1), (size * 0.6, size * 0.6, 0.02), "rock_dark")  # soot mouth
+
+    # --- exterior details (Stage 50) -------------------------------------------------
+    # Placed on a wall's outer face by (a, o, z): `a` along the wall's own axis (x on
+    # north/south walls, y on east/west ones) and `o` metres outward from its face. Pieces
+    # on east/west walls go to `walls_ew` (hidden with it); on north/south walls the
+    # relief-textured parts go to `walls_ns` and the plain-coloured ones (flowers, lantern
+    # glass) to `floor_interior`, which is just as visible (every `walls_ns` material has a
+    # normal map). Standing pieces go to `floor`. Anything >= 0.15 m proud below 2 m adds
+    # a proxy box to `col`.
+
+    def _at(self, side: str, a: float, o: float, z: float) -> tuple:
+        p = self.wall_faces[side] + WALL_OUTWARD[side] * o
+        return (a, p, z) if side in ("north", "south") else (p, a, z)
+
+    def _detail_builders(self, side: str) -> tuple[MeshBuilder, MeshBuilder]:
+        """(relief, plain) builders for details on a wall."""
+        return (self.walls_ns, self.floor) if side in ("north", "south") else (self.walls_ew, self.walls_ew)
+
+    @staticmethod
+    def _along(side: str) -> tuple:
+        return (1.0, 0.0, 0.0) if side in ("north", "south") else (0.0, 1.0, 0.0)
+
+    @staticmethod
+    def _scale(side: str, sa: float, so: float, sz: float) -> tuple:
+        return (sa, so, sz) if side in ("north", "south") else (so, sa, sz)
+
+    def _wall_box(self, builder, side: str, a0: float, a1: float, o0: float, o1: float,
+                  z0: float, z1: float, mat: str) -> None:
+        p, q = self._at(side, a0, o0, z0), self._at(side, a1, o1, z1)
+        builder.box_minmax(tuple(map(min, p, q)), tuple(map(max, p, q)), mat)
+
+    def flower_box(self, side: str, c: float, width: float,
+                   flowers=("fruit_red", "flower_white", "leaves_ipe", "leaves_ipe_pink")) -> None:
+        """Planter on two iron brackets under a window sill, planted with leafy clumps and
+        flowers that stay below the sill (peeking is unchanged). Collides as a box."""
+        relief, plain = self._detail_builders(side)
+        a0, a1 = c - width / 2.0, c + width / 2.0
+        self._wall_box(self.col, side, a0, a1, 0.0, 0.27, 0.45, 0.8, "furniture")
+        self._wall_box(relief, side, a0, a1, 0.03, 0.25, 0.62, 0.8, "furniture")
+        self._wall_box(relief, side, a0 - 0.012, a1 + 0.012, 0.25, 0.265, 0.6, 0.78,
+                       self._wood_trim(self.wall_mat))  # front board
+        self._wall_box(relief, side, a0 + 0.02, a1 - 0.02, 0.05, 0.23, 0.79, 0.803, "mud")  # soil
+        for a in (a0 + 0.12, a1 - 0.12):
+            relief.beam(self._at(side, a, 0.0, 0.45), self._at(side, a, 0.2, 0.63), 0.025, 0.025, "iron_strap")
+        n = max(3, int(width / 0.14))
+        for i in range(n):
+            a = a0 + (i + 0.5) * width / n
+            plain.sphere(self._at(side, a, 0.14 + 0.025 * (i % 2 * 2 - 1), 0.8), 0.085,
+                         "leaves" if i % 2 else "leaves_light", scale=self._scale(side, 1.0, 0.95, 0.7))
+            for k, (da, do) in enumerate(((0.03, 0.17), (-0.035, 0.12))):
+                plain.sphere(self._at(side, a + da * (1 - 2 * (i % 2)), do, 0.86 - 0.015 * k), 0.036,
+                             flowers[(i + k) % len(flowers)], scale=(1.0, 1.0, 0.75))
+
+    def wall_bench(self, side: str, a0: float, a1: float, top: float = 0.45, depth: float = 0.36) -> None:
+        """Plank bench against a wall's outer face: two seat boards on slab legs and a
+        stretcher. Collides as its box."""
+        f = self.floor
+        o0 = PLINTH_OUT + 0.01
+        o1 = o0 + depth
+        mid = (o0 + o1) / 2.0
+        self._wall_box(self.col, side, a0, a1, o0, o1, 0.0, top, "furniture")
+        self._wall_box(f, side, a0, a1, o0, mid - 0.006, top - 0.045, top, "furniture")
+        self._wall_box(f, side, a0, a1, mid + 0.006, o1, top - 0.045, top - 0.004, "furniture")
+        for a in (a0 + 0.14, a1 - 0.19):
+            self._wall_box(f, side, a, a + 0.05, o0 + 0.03, o1 - 0.03, 0.0, top - 0.045, "furniture")  # leg
+            self._wall_box(f, side, a - 0.02, a + 0.07, o0, o1, top - 0.085, top - 0.045, "furniture")  # cleat
+        self._wall_box(f, side, a0 + 0.19, a1 - 0.19, mid - 0.02, mid + 0.02, 0.13, 0.19, "furniture")
+
+    def rain_barrel(self, x: float, y: float) -> None:
+        """Bellied stave barrel on a flat stone under the eaves, three iron hoops, rainwater
+        just below the rim. Collides as a box."""
+        f = self.floor
+        r, h, z0 = 0.3, 0.85, 0.08
+        self.col.box((x, y, (z0 + h) / 2.0), (2 * r + 0.06, 2 * r + 0.06, z0 + h), "wall_wood")
+        f.box((x, y, z0 / 2.0), (2 * r + 0.08, 2 * r + 0.02, z0), "stone")
+        f.cylinder((x, y, z0), r * 0.88, h / 2.0, "wall_wood", segments=12, radius_top=r)
+        f.cylinder((x, y, z0 + h / 2.0), r, h / 2.0, "wall_wood", segments=12, radius_top=r * 0.88)
+        for zz, rr in ((z0 + 0.07, r * 0.91), (z0 + h / 2.0 - 0.02, r), (z0 + h - 0.11, r * 0.91)):
+            f.cylinder((x, y, zz), rr + 0.008, 0.04, "metal", segments=12)
+        f.cylinder((x, y, z0 + h), r * 0.8, 0.004, "water", segments=12)
+
+    def wall_lantern(self, side: str, a: float, z: float = 2.02) -> None:
+        """Iron lantern hanging from a bracket on a wall, its bottom at `z` (>= 2 m, so no
+        collision): a wall plate, an arm with a brace, a glass cage and a pyramid cap."""
+        relief, plain = self._detail_builders(side)
+        o = 0.24
+        self._wall_box(relief, side, a - 0.04, a + 0.04, 0.0, 0.02, z + 0.28, z + 0.5, "iron_strap")
+        relief.beam(self._at(side, a, 0.02, z + 0.45), self._at(side, a, o + 0.03, z + 0.45), 0.025, 0.025,
+                    "iron_strap")
+        relief.beam(self._at(side, a, 0.02, z + 0.31), self._at(side, a, o * 0.6, z + 0.44), 0.02, 0.02,
+                    "iron_strap")
+        relief.cylinder(self._at(side, a, o, z + 0.3), 0.006, 0.14, "iron_strap", segments=4)  # hook
+        self._wall_box(relief, side, a - 0.075, a + 0.075, o - 0.075, o + 0.075, z, z + 0.02, "iron_strap")
+        self._wall_box(relief, side, a - 0.075, a + 0.075, o - 0.075, o + 0.075, z + 0.2, z + 0.22, "iron_strap")
+        for da in (-0.062, 0.062):
+            for do in (-0.062, 0.062):
+                self._wall_box(relief, side, a + da - 0.008, a + da + 0.008, o + do - 0.008, o + do + 0.008,
+                               z + 0.02, z + 0.2, "iron_strap")
+        self._wall_box(plain, side, a - 0.055, a + 0.055, o - 0.055, o + 0.055, z + 0.02, z + 0.2, "lamp_glow")
+        relief.cylinder(self._at(side, a, o, z + 0.22), 0.1, 0.09, "iron_strap", segments=4, radius_top=0.012)
+
+    def trade_sign(self, side: str, a: float, icon: str, board: str = "wall_wood") -> None:
+        """Hanging trade sign without text: an iron bracket arm with a brace and two short
+        chains, a framed board across the wall (bottom at 2 m: no collision) and the trade's
+        icon in relief on both faces (`board`: the board's paint, contrasting with it)."""
+        relief, _plain = self._detail_builders(side)
+        top, z0, z1, o0, o1 = 2.46, 2.0, 2.36, 0.14, 0.66
+        self._wall_box(relief, side, a - 0.045, a + 0.045, 0.0, 0.02, top - 0.28, top + 0.06, "iron_strap")
+        relief.beam(self._at(side, a, 0.02, top), self._at(side, a, 0.78, top), 0.03, 0.035, "iron_strap")
+        relief.sphere(self._at(side, a, 0.8, top), 0.028, "iron_strap")
+        relief.beam(self._at(side, a, 0.02, top - 0.25), self._at(side, a, 0.5, top - 0.01), 0.022, 0.022,
+                    "iron_strap")
+        for o in (o0 + 0.07, o1 - 0.07):
+            relief.cylinder(self._at(side, a, o, z1), 0.006, top - z1, "iron_strap", segments=4)
+        self._wall_box(relief, side, a - 0.018, a + 0.018, o0, o1, z0, z1, board)
+        trim = self._wood_trim(self.wall_mat)
+        for p0, p1, q0, q1 in ((o0, o1, z0, z0 + 0.03), (o0, o1, z1 - 0.03, z1),
+                               (o0, o0 + 0.03, z0, z1), (o1 - 0.03, o1, z0, z1)):
+            self._wall_box(relief, side, a - 0.024, a + 0.024, p0, p1, q0, q1, trim)
+        getattr(self, f"_icon_{icon}")(relief, side, a, (o0 + o1) / 2.0, (z0 + z1) / 2.0)
+
+    def _icon_bread(self, b: MeshBuilder, side: str, a: float, oc: float, zc: float) -> None:
+        """A loaf with three slashes (the bakery)."""
+        b.sphere(self._at(side, a, oc, zc), 0.16, "clay_oven", scale=self._scale(side, 0.22, 1.0, 0.5),
+                 subdivisions=2, smooth=True)
+        for k in (-1, 0, 1):
+            for face in (-1, 1):
+                p = a + face * 0.033
+                b.beam(self._at(side, p, oc + k * 0.08 - 0.025, zc - 0.045),
+                       self._at(side, p, oc + k * 0.08 + 0.025, zc + 0.045), 0.012, 0.012, "furniture",
+                       up=self._along(side))
+
+    def _icon_horseshoe(self, b: MeshBuilder, side: str, a: float, oc: float, zc: float) -> None:
+        """An iron horseshoe, open side up (the smithy)."""
+        radius, n = 0.1, 9
+        points = []
+        for k in range(n + 1):
+            theta = math.radians(150.0 + 240.0 * k / n)
+            points.append(self._at(side, a, oc + radius * math.cos(theta), zc + 0.02 + radius * math.sin(theta)))
+        for p, q in zip(points, points[1:]):
+            b.beam(p, q, 0.045, 0.06, "iron_strap", up=self._along(side))
+        for p in (points[0], points[-1]):  # calkins
+            b.sphere(p, 0.03, "iron_strap", scale=self._scale(side, 1.0, 0.9, 0.7))
+
+    def _icon_mug(self, b: MeshBuilder, side: str, a: float, oc: float, zc: float) -> None:
+        """A wooden tankard with iron bands, a foamy head and a handle (the tavern)."""
+        lo, hi = oc - 0.09, oc + 0.05
+        self._wall_box(b, side, a - 0.034, a + 0.034, lo, hi, zc - 0.12, zc + 0.07, "furniture")
+        for zz in (zc - 0.09, zc + 0.03):
+            self._wall_box(b, side, a - 0.038, a + 0.038, lo - 0.004, hi + 0.004, zz, zz + 0.02, "iron_strap")
+        self._wall_box(b, side, a - 0.036, a + 0.036, lo - 0.01, hi + 0.01, zc + 0.07, zc + 0.11, "trim_white")
+        handle = [(hi, zc + 0.04), (hi + 0.07, zc + 0.03), (hi + 0.07, zc - 0.07), (hi, zc - 0.08)]
+        for (p0, q0), (p1, q1) in zip(handle, handle[1:]):
+            b.beam(self._at(side, a, p0, q0), self._at(side, a, p1, q1), 0.025, 0.05, "furniture",
+                   up=self._along(side))
+
+    def _icon_leaf(self, b: MeshBuilder, side: str, a: float, oc: float, zc: float) -> None:
+        """A tilted herb leaf with its vein and stem (the healer)."""
+        length, half = 0.3, 0.075
+        tilt = math.radians(35.0)
+        ux, uz = math.sin(tilt), math.cos(tilt)  # along the leaf, in (o, z)
+        base = (oc - ux * length * 0.45, zc - uz * length * 0.45)
+        n = 7
+        right, left = [], []
+        for k in range(n + 1):
+            t = k / n
+            w = half * math.sin(math.pi * t) ** 0.8
+            cx, cz = base[0] + ux * length * t, base[1] + uz * length * t
+            right.append((cx + uz * w, cz - ux * w))
+            left.append((cx - uz * w, cz + ux * w))
+        outline = right + left[-2:0:-1]
+        polygon = [self._at(side, a - 0.03, o, z) for o, z in outline]
+        shift = tuple(0.06 * v for v in self._along(side))
+        b.extrude(polygon, shift, "trim_green")
+        tip = (base[0] + ux * length * 0.9, base[1] + uz * length * 0.9)
+        stem = (base[0] - ux * 0.06, base[1] - uz * 0.06)
+        b.beam(self._at(side, a, stem[0], stem[1]), self._at(side, a, tip[0], tip[1]), 0.012, 0.068, "furniture",
+               up=self._along(side))
+
+    def clothesline(self, x0: float, x1: float, y: float, laundry) -> None:
+        """Two T-posts with braces, two sagging lines between their crossbars and laundry
+        pegged on them: `laundry` is (material, x, width, length, line) with line 0 or 1.
+        Collides as one box round posts and laundry."""
+        f = self.floor
+        h, arm = 1.95, 0.3
+        self.col.box_minmax((x0 - 0.1, y - arm - 0.05, 0.0), (x1 + 0.1, y + arm + 0.05, h + 0.05), "fence")
+        for x in (x0, x1):
+            f.box((x, y, h / 2.0), (0.09, 0.09, h), "fence")
+            f.box((x, y, h - 0.04), (0.07, 2 * arm + 0.1, 0.07), "fence")
+            for dy in (-1, 1):
+                f.beam((x, y, h - 0.4), (x, y + dy * arm * 0.7, h - 0.08), 0.04, 0.04, "fence")
+            f.box((x, y, 0.03), (0.3, 0.3, 0.06), "stone")  # footing
+        sag = 0.12
+        mid = (x0 + x1) / 2.0
+
+        def line_z(x: float) -> float:
+            t = (x - x0) / (x1 - x0)
+            return h - 0.02 - sag * 4.0 * t * (1.0 - t)
+
+        for k, dy in enumerate((-arm, arm)):
+            f.limb((x0, y + dy, line_z(x0)), (mid, y + dy, line_z(mid)), 0.006, "fishing_line", segments=4)
+            f.limb((mid, y + dy, line_z(mid)), (x1, y + dy, line_z(x1)), 0.006, "fishing_line", segments=4)
+        for mat, x, width, length, line in laundry:
+            ly = y + (-arm if line == 0 else arm)
+            za, zb = line_z(x - width / 2.0), line_z(x + width / 2.0)
+            top = min(za, zb) - 0.005
+            f.box_minmax((x - width / 2.0, ly - 0.006, top - length), (x + width / 2.0, ly + 0.006, top), mat)
+            for px in (x - width / 2.0 + 0.04, x + width / 2.0 - 0.04):
+                f.box((px, ly, line_z(px) - 0.02), (0.015, 0.025, 0.07), "furniture")  # pegs
 
     def _record_opening(self, kind, side, axis, fixed, c, width, bottom, top) -> None:
         index = self.counters.get(kind, 0)
@@ -1401,6 +1616,9 @@ def build_lumberjack_house(b: Building) -> None:
     b.pans(2.8, -1, -1.4)
     b.rug(-1.6, -2.0, -0.9, -0.5)
     b.solid.cylinder((3.9, 2.9, 0.0), 0.35, 0.5, "bark")  # chopping block outside
+    b.wall_bench("north", 0.7, 1.9)  # under the front window
+    b.wall_lantern("north", -0.25)
+    b.rain_barrel(2.3, -2.9)
     b.spot("bed", (-2.2, -1.3, 0.45))
     b.spot("axe_rack", (2.55, 1.2, 0.9), -90.0)
     b.spot("table", (1.0, -0.5, 0.05))
@@ -1434,6 +1652,10 @@ def build_bakery(b: Building) -> None:
     b.bed(-3.6, -2.3)
     b.bed(-3.3, -0.65, along_y=False, head=-1, blanket="fabric")  # helper's (Bia) bed
     b.pans(4.3, -1, 0.0)
+    for c in (0.5, 2.8):
+        b.flower_box("north", c, 1.5)
+    b.trade_sign("north", -3.85, "bread", "barrado_red")
+    b.wall_lantern("north", -1.4)
     b.spot("counter", (1.0, 1.1, 0.05), 180.0)
     b.spot("oven", (2.8, -1.0, 0.05), 180.0)
     b.spot("work_table", (-1.0, -1.1, 0.05), 180.0)
@@ -1501,6 +1723,10 @@ def build_smithy(b: Building) -> None:
         b.solid.box((2.0, 2.6, 0.1 + i * 0.1), (1.2, 0.5, 0.08), "metal")  # bar stock
     b.bed(3.6, -2.2, blanket="fabric")
     b.table(1.5, -2.3, 1.0, 0.8)
+    b.wall_bench("north", 0.35, 1.55)
+    b.trade_sign("north", 0.95, "horseshoe")
+    b.wall_lantern("north", -3.75)
+    b.rain_barrel(4.3, -3.95)
     b.spot("anvil", (-1.2, 1.6, 0.05), 180.0)
     b.spot("forge", (-3.4, 0.6, 0.05))
     b.spot("workbench", (3.8, 1.6, 0.05), -90.0)
@@ -1534,6 +1760,12 @@ def build_healer_house(b: Building) -> None:
     for x in (-1.8, 0.0, 1.8):
         b.solid.box((x, -4.2, 0.15), (1.2, 0.8, 0.3), "floor_wood")
         b.solid.sphere((x, -4.2, 0.35), 0.35, "herbs", scale=(1.4, 0.8, 0.5))
+    b.flower_box("north", -1.4, 1.1, ("leaves_ipe_pink", "flower_white", "fruit_red"))
+    b.flower_box("east", 0.5, 1.1, ("flower_white", "leaves_ipe"))
+    b.flower_box("west", -0.5, 1.1, ("leaves_ipe", "leaves_ipe_pink"))
+    b.trade_sign("north", 2.2, "leaf", "trim_white")
+    b.wall_lantern("south", 0.7)
+    b.rain_barrel(3.4, -2.4)
     b.spot("herb_shelf", (-2.0, 0.0, 0.05), 90.0)
     b.spot("cauldron", (0.0, -0.3, 0.05), 180.0)
     b.spot("bed", (2.2, -1.8, 0.45))
@@ -1564,6 +1796,10 @@ def build_farm(b: Building) -> None:
             b.solid.box_minmax((x0, y - 0.03, z - 0.04), (x1, y + 0.03, z + 0.04), "fence")
         b.solid.box_minmax((x1 - 0.03, y0, z - 0.04), (x1 + 0.03, y1, z + 0.04), "fence")
     b.solid.box((10.0, -3.0, 0.3), (2.0, 0.6, 0.5), "furniture")  # feed trough
+    b.clothesline(9.0, 12.4, 3.2, [("bed_sheet", 9.75, 0.8, 0.75, 0), ("blanket_blue", 10.7, 0.5, 0.55, 0),
+                                   ("fabric", 11.6, 0.45, 0.4, 0), ("fabric_cream", 9.6, 0.4, 0.6, 1),
+                                   ("canvas", 10.5, 0.55, 0.65, 1), ("bed_sheet", 11.7, 0.6, 0.5, 1)])
+    b.rain_barrel(-3.88, -2.4)
     b.solid.box((7.0, 2.5, 0.5), (1.6, 1.0, 0.6), "furniture")  # cart bed
     for x in (6.4, 7.6):
         b.solid.cylinder((x, 3.05, 0.35), 0.35, 0.1, "furniture", axis="y")
@@ -1612,6 +1848,10 @@ def build_tavern(b: Building) -> None:
     b.half_wall((1.5, -1.6, 0.05), (4.6, -1.4, 1.6))
     b.bed(3.6, -2.8, along_y=False, head=1, blanket="fabric")
     b.rug(-3.6, 0.6, -1.4, 3.0)
+    for c in (-3.0, 3.0):
+        b.flower_box("north", c, 1.5, ("fruit_red", "leaves_ipe", "fruit_red", "flower_white"))
+    b.trade_sign("north", -1.25, "mug", "barrado_blue")
+    b.wall_lantern("south", 4.0)
     # The two torch posts by the door are torch_post props placed by build_main_world.gd.
     b.spot("bar", (-1.8, -1.8, 0.05))
     b.spot("bed", (3.6, -2.8, 0.45), -90.0)  # crosswise bed: head to the east wall
