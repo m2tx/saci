@@ -7,22 +7,22 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_mv82s"]
 size = Vector3(2.2, 2, 3.2)
 
-[node name="FisherTent" type="Node3D" unique_id=74246178]
+[node name="FisherTent" type="Node3D" unique_id=1745151926]
 script = ExtResource("1_boyi2")
 building_id = &"fisher_tent"
 
 [node name="Model" type="Node3D" parent="." unique_id=1249293668 instance=ExtResource("2_medhq")]
 
-[node name="InteriorZone" type="Area3D" parent="." unique_id=931152920]
+[node name="InteriorZone" type="Area3D" parent="." unique_id=1897916219]
 collision_layer = 16
 collision_mask = 2
 monitorable = false
 script = ExtResource("3_f5yox")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=1313341258]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteriorZone" unique_id=887886333]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("BoxShape3D_mv82s")
 
-[node name="Windows" type="Node3D" parent="." unique_id=373789100]
+[node name="Windows" type="Node3D" parent="." unique_id=1178099556]
 
-[node name="Doors" type="Node3D" parent="." unique_id=1951070202]
+[node name="Doors" type="Node3D" parent="." unique_id=1746017838]

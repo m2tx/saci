@@ -15,6 +15,8 @@ const TimeManagerScript: GDScript = preload("res://src/autoload/time_manager.gd"
 const REACH_TOLERANCE: float = 1.6
 const GUARD_HEARING_NEAR: float = 20.0
 const GUARD_HEARING_FAR: float = 30.0
+## Navmesh polygon count before Stage 51: the dirt roads must not change it.
+const NAVMESH_POLYGONS: int = 8192
 
 
 func test_buildings_and_interior_zones() -> void:
@@ -123,9 +125,9 @@ func test_cave_is_hidden_in_the_forest() -> void:
 	var world: Node = _load_world()
 	var forest_south_z: float = -30.0
 	for road: Node in world.get_node(^"Roads").get_children():
-		var plane: MeshInstance3D = road as MeshInstance3D
-		var north_end: float = plane.position.z - (plane.mesh as PlaneMesh).size.y / 2.0
-		check(north_end >= forest_south_z - 0.01, "%s stops at the forest edge" % plane.name)
+		var mesh: MeshInstance3D = road as MeshInstance3D
+		var north_end: float = mesh.position.z + mesh.mesh.get_aabb().position.z
+		check(north_end >= forest_south_z - 0.01, "%s stops at the forest edge" % mesh.name)
 	var cave: Node3D = world.get_node(^"Buildings/Cave")
 	# The approach just outside the mouth (the mountain faces -Z in its own space).
 	var approach: Vector3 = _global_position(cave.find_child("cave_entrance_0", true, false)) \
@@ -288,6 +290,49 @@ func test_day_night_lighting() -> void:
 		check(not (light as OmniLight3D).visible, "%s off by day" % light.name)
 		light.call(&"update_for_phase", TimeManagerScript.DayPhase.NIGHT)
 		check((light as OmniLight3D).visible, "%s on at night" % light.name)
+	world.free()
+
+
+## Stage 51: the roads are trodden dirt with an irregular outline, not rectangles; still
+## visual only (the navmesh keeps its polygon count).
+func test_roads_are_irregular_dirt() -> void:
+	var world: Node = _load_world()
+	var roads: Node = world.get_node(^"Roads")
+	var outlines: Dictionary = roads.get_meta(&"outlines")
+	var street: PackedVector2Array = outlines["Street"]
+	check(street.size() > 100, "street outline has many vertices (got %d)" % street.size())
+	for road_name: String in ["FarmRoad", "FootpathToForest", "Plaza"]:
+		check((outlines[road_name] as PackedVector2Array).size() > 20, "%s outline is irregular" % road_name)
+	var widths: Array[float] = []
+	for x: int in range(-30, 31, 2):
+		var cut: Array[PackedVector2Array] = Geometry2D.intersect_polyline_with_polygon(
+			PackedVector2Array([Vector2(x, -10), Vector2(x, 10)]), street)
+		var width: float = 0.0
+		for segment: PackedVector2Array in cut:
+			width += segment[0].distance_to(segment[segment.size() - 1])
+		widths.append(width)
+	var mean: float = 0.0
+	for width: float in widths:
+		mean += width / widths.size()
+	var variance: float = 0.0
+	for width: float in widths:
+		variance += pow(width - mean, 2.0) / widths.size()
+	check(absf(mean - 5.0) < 0.5, "street keeps its mean width (got %.2f)" % mean)
+	check(sqrt(variance) > 0.1, "street width varies (std dev %.3f)" % sqrt(variance))
+	for post: Node in world.get_node(^"StreetTorches").get_children():
+		var p: Vector3 = (post as Node3D).position
+		check(not Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), street),
+			"%s stands off the street's dirt" % post.name)
+	for node_name: String in ["Street", "FootpathToForest", "DirtEdge", "Ruts", "RutsEdge"]:
+		var node: Node = roads.get_node_or_null(node_name)
+		check(node is MeshInstance3D and (node as MeshInstance3D).mesh is ArrayMesh, "Roads/%s mesh" % node_name)
+	for road: Node in roads.get_children():
+		check(road.get_child_count() == 0, "%s has no collider" % road.name)
+	var edge: StandardMaterial3D = (roads.get_node(^"DirtEdge") as MeshInstance3D).material_override
+	check(edge.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and edge.vertex_color_use_as_albedo,
+		"road edge fades out by vertex alpha")
+	var region: NavigationRegion3D = world.get_node(^"Navigation")
+	check_eq(region.navigation_mesh.get_polygon_count(), NAVMESH_POLYGONS, "navmesh unchanged by the roads")
 	world.free()
 
 

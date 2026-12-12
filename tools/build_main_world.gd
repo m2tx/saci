@@ -168,6 +168,42 @@ const FOREST_SPACING: Vector2 = Vector2(2.8, 4.5)
 const UNDERGROWTH_COUNT: int = 570
 const FOREST_SEED: int = 1907
 
+## Dirt roads (Stage 51), visual only. Centre lines: [from, to, mean width, sideways
+## wobble, end taper]. Same centre lines and mean widths as the old flat planes, so the
+## torch posts (z ±3.2), doors, routine spots and the patrol keep their place by the road.
+## The footpath stops at the forest edge (no road leads to the cave): its feather too.
+const ROAD_LINES: Dictionary = {
+	"Street": [Vector2(-40, 0), Vector2(40, 0), 5.0, 0.0, 7.0],
+	"FarmRoad": [Vector2(27, 1), Vector2(27, 23), 3.0, 0.0, 0.0],
+	"FootpathToForest": [Vector2(CAVE_APPROACH_X, -14), Vector2(CAVE_APPROACH_X, FOREST_SOUTH_Z + 0.9),
+		1.6, 0.35, 1.0],
+}
+const PLAZA_CENTER: Vector2 = Vector2(-2, 1)
+const PLAZA_SIZE: Vector2 = Vector2(14, 10)
+const ROAD_Y: float = 0.02
+const ROAD_STEP: float = 0.5
+const ROAD_WIDTH_VARIATION: float = 0.15
+const ROAD_JITTER: float = 0.04
+const ROAD_FEATHER: float = 0.8
+## Worn trails from the front doors; the cave and the tent by the lake get none.
+const TRAIL_WIDTH: float = 0.9
+const TRAIL_SKIP: Array[String] = ["cave", "fisher_tent"]
+## Bare earth by the plaza: [centre, size].
+const BARE_PATCHES: Array = [
+	[Vector2(-7.5, -6.6), Vector2(2.2, 1.6)],
+	[Vector2(4.2, -5.9), Vector2(1.8, 1.4)],
+	[Vector2(-13.6, 6.2), Vector2(2.4, 1.8)],
+	[Vector2(2.8, 7.6), Vector2(1.6, 1.3)],
+]
+## Darker wheel ruts on the street and the farm road: [from, to].
+const RUT_LINES: Array = [
+	[Vector2(-33, -0.7), Vector2(33, -0.7)], [Vector2(-33, 0.7), Vector2(33, 0.7)],
+	[Vector2(26.4, 3), Vector2(26.4, 22)], [Vector2(27.6, 3), Vector2(27.6, 22)],
+]
+const RUT_Y: float = 0.03
+const RUT_WIDTH: float = 0.3
+const RUT_FEATHER: float = 0.15
+
 const WORLD_MARKERS: Dictionary = {
 	"ForestCutMarker": Vector3(CAVE_APPROACH_X + 4.0, 0, FOREST_SOUTH_Z + 1.5),
 	"ForestEdgeHerbsMarker": Vector3(-40, 0, -31),
@@ -258,10 +294,14 @@ var _clearing: PackedVector2Array = PackedVector2Array(VILLAGE_CLEARING)
 ## LAKE_TREE_MARGIN.
 var _lake: Dictionary
 var _lake_keep_out: PackedVector2Array
+## buildings.json (door positions for the worn trails).
+var _metadata: Dictionary
+var _road_noise: FastNoiseLite
 
 
 func _initialize() -> void:
 	var metadata: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUILDINGS_JSON))
+	_metadata = metadata
 	DirAccess.make_dir_recursive_absolute(WRAPPER_DIR)
 	for id: String in metadata:
 		_save_wrapper(id, metadata[id])
@@ -494,16 +534,240 @@ func _build_ground(world: Node3D) -> void:
 	grass.material_override = _ground_material(
 		Color(0.36, 0.5, 0.22), Color(0.26, 0.4, 0.16), Color(0.48, 0.58, 0.28), 14.0)
 
+	_build_roads(world)
+
+
+## Dirt roads (Stage 51): the street, plaza, farm road and footpath are built from centre
+## lines with a noisy width, united with worn door trails and bare patches into one
+## outline set (no overlapping meshes), with a soft feathered edge into the grass and
+## darker wheel ruts. Visual only: no collider, so the navmesh never sees them.
+func _build_roads(world: Node3D) -> void:
+	_road_noise = FastNoiseLite.new()
+	_road_noise.seed = FOREST_SEED
+	_road_noise.frequency = 1.0
+	_road_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var roads: Node3D = _add(world, Node3D.new(), "Roads")
 	var dirt: StandardMaterial3D = _ground_material(
 		Color(0.5, 0.4, 0.28), Color(0.4, 0.31, 0.21), Color(0.6, 0.5, 0.36), 6.0)
-	var roads: Node3D = _add(world, Node3D.new(), "Roads")
-	_add_plane(roads, "Street", Vector3(0, 0.02, 0), Vector2(80, 5), dirt, world)
-	_add_plane(roads, "Plaza", Vector3(-2, 0.02, 1), Vector2(14, 10), dirt, world)
-	# The lumberjack's footpath stops at the forest edge: no road leads to the cave.
-	var path_length: float = absf(FOREST_SOUTH_Z) - 14.0
-	_add_plane(roads, "FootpathToForest", Vector3(CAVE_APPROACH_X, 0.02, -14.0 - path_length / 2.0),
-		Vector2(1.6, path_length), dirt, world)
-	_add_plane(roads, "FarmRoad", Vector3(27, 0.02, 12), Vector2(3, 22), dirt, world)
+	var outlines: Dictionary = {}
+	var row: float = 0.0
+	for road_name: String in ROAD_LINES:
+		var line: Array = ROAD_LINES[road_name]
+		outlines[road_name] = _strip_outline(line[0], line[1], line[2], line[3], line[4], row)
+		row += 10.0
+	outlines["Plaza"] = _blob_outline(PLAZA_CENTER, PLAZA_SIZE, 0.12, row)
+	# The source outlines, before they are united (tests read them).
+	roads.set_meta(&"outlines", outlines)
+	var pieces: Array[PackedVector2Array] = []
+	for road_name: String in outlines:
+		pieces.append(outlines[road_name])
+	pieces.append_array(_door_trails())
+	for i: int in BARE_PATCHES.size():
+		var patch: Array = BARE_PATCHES[i]
+		pieces.append(_blob_outline(patch[0], patch[1], 0.25, 500.0 + 10.0 * i))
+	var united: Array[PackedVector2Array] = _union(pieces)
+	var patch_count: int = 0
+	for polygon: PackedVector2Array in united:
+		var piece_name: String = "BarePatch%d" % patch_count
+		for road_name: String in ["Street", "FootpathToForest"]:
+			if Geometry2D.is_point_in_polygon(_strip_middle(road_name), polygon):
+				piece_name = road_name
+		if piece_name.begins_with("BarePatch"):
+			patch_count += 1
+		_add_road_mesh(roads, piece_name, _polygons_mesh([polygon], ROAD_Y), dirt, world)
+	_add_road_mesh(roads, "DirtEdge", _feather_mesh(united, ROAD_FEATHER, ROAD_Y),
+		_feather_material(dirt), world)
+
+	var rut_material: StandardMaterial3D = _ground_material(
+		Color(0.38, 0.29, 0.19), Color(0.3, 0.22, 0.14), Color(0.46, 0.36, 0.25), 6.0)
+	var ruts: Array[PackedVector2Array] = []
+	for i: int in RUT_LINES.size():
+		var rut: Array = RUT_LINES[i]
+		ruts.append(_strip_outline(rut[0], rut[1], RUT_WIDTH, 0.06, 1.5, 300.0 + 10.0 * i))
+	ruts = _union(ruts)
+	_add_road_mesh(roads, "Ruts", _polygons_mesh(ruts, RUT_Y), rut_material, world)
+	_add_road_mesh(roads, "RutsEdge", _feather_mesh(ruts, RUT_FEATHER, RUT_Y),
+		_feather_material(rut_material), world)
+
+
+func _add_road_mesh(parent: Node3D, mesh_name: String, mesh: ArrayMesh, material: Material,
+		owner_node: Node) -> void:
+	var instance: MeshInstance3D = _add(parent, MeshInstance3D.new(), mesh_name, owner_node)
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Middle of a road's centre line, to recognise its piece after the union.
+func _strip_middle(road_name: String) -> Vector2:
+	var line: Array = ROAD_LINES[road_name]
+	return ((line[0] as Vector2) + (line[1] as Vector2)) / 2.0
+
+
+## Outline of a straight strip from `from` to `to`: vertices every ROAD_STEP on both
+## sides; each edge's distance from the centre varies with low-frequency noise (within
+## ROAD_WIDTH_VARIATION) plus a fine jitter. `wobble` moves the centre sideways; the
+## last `taper` metres at each end narrow into a point (0: blunt ends).
+func _strip_outline(from: Vector2, to: Vector2, width: float, wobble: float, taper: float,
+		row: float) -> PackedVector2Array:
+	var length: float = from.distance_to(to)
+	var direction: Vector2 = (to - from) / length
+	var side: Vector2 = Vector2(-direction.y, direction.x)
+	var count: int = maxi(2, ceili(length / ROAD_STEP))
+	var left: PackedVector2Array = PackedVector2Array()
+	var right: PackedVector2Array = PackedVector2Array()
+	for i: int in count + 1:
+		var s: float = length * i / count
+		var centre: Vector2 = from + direction * s \
+			+ side * wobble * _road_noise.get_noise_2d(s * 0.08, row)
+		var half: float = width * 0.5
+		if taper > 0.0:
+			half *= lerpf(0.15, 1.0, smoothstep(0.0, taper, minf(s, length - s)))
+		left.append(centre + side * half * _edge_scale(s, row + 1.0))
+		right.append(centre - side * half * _edge_scale(s, row + 2.0))
+	right.reverse()
+	left.append_array(right)
+	return left
+
+
+## 1 ± ROAD_WIDTH_VARIATION (low-frequency, ~15 m waves) plus a fine ±ROAD_JITTER.
+func _edge_scale(s: float, row: float) -> float:
+	var low: float = clampf(_road_noise.get_noise_2d(s * 0.06, row * 10.0) * 0.22,
+		-ROAD_WIDTH_VARIATION, ROAD_WIDTH_VARIATION)
+	return 1.0 + low + _road_noise.get_noise_2d(s * 1.3, row * 10.0 + 5.0) * ROAD_JITTER
+
+
+## Noisy ellipse of `size` round `centre`: radius ± `variation`, plus a fine jitter.
+func _blob_outline(centre: Vector2, size: Vector2, variation: float, row: float) -> PackedVector2Array:
+	var perimeter: float = PI * (size.x + size.y) * 0.5
+	var count: int = maxi(12, ceili(perimeter / ROAD_STEP))
+	var fine_radius: float = perimeter * 1.3 / TAU
+	var result: PackedVector2Array = PackedVector2Array()
+	for i: int in count:
+		var angle: float = TAU * i / count
+		var ring: Vector2 = Vector2(cos(angle), sin(angle))
+		var scale: float = 1.0 \
+			+ _road_noise.get_noise_2d(ring.x * 1.2 + row * 10.0, ring.y * 1.2) * variation * 1.4 \
+			+ _road_noise.get_noise_2d(ring.x * fine_radius + row * 10.0 + 5.0, ring.y * fine_radius) * ROAD_JITTER
+		result.append(centre + ring * size * 0.5 * scale)
+	return result
+
+
+## A worn trail from each building's front door (its north-wall doorway, else its first
+## door) out to the nearest road centre line.
+func _door_trails() -> Array[PackedVector2Array]:
+	var targets: Array = []
+	for road_name: String in ROAD_LINES:
+		targets.append(ROAD_LINES[road_name].slice(0, 2))
+	var trails: Array[PackedVector2Array] = []
+	var row: float = 700.0
+	for id: String in LAYOUT:
+		if id in TRAIL_SKIP:
+			continue
+		var doorway: Dictionary = {}
+		for opening: Dictionary in _metadata[id]["openings"]:
+			if opening["kind"] in ["door", "entrance"] and float(opening["bottom"]) == 0.0:
+				if doorway.is_empty() or (opening["wall"] == "north" and doorway["wall"] != "north"):
+					doorway = opening
+		var basis: Basis = Basis(Vector3.UP, deg_to_rad(LAYOUT[id][1]))
+		var door: Vector3 = LAYOUT[id][0] + basis * (_vec3(doorway["position"])
+			+ WALL_OUTWARD[doorway["wall"]] * 0.4)
+		var start: Vector2 = Vector2(door.x, door.z)
+		var nearest: Vector2 = Vector2.INF
+		for target: Array in targets:
+			var point: Vector2 = Geometry2D.get_closest_point_to_segment(start, target[0], target[1])
+			if start.distance_to(point) < start.distance_to(nearest):
+				nearest = point
+		trails.append(_strip_outline(start, nearest, TRAIL_WIDTH, 0.25, 0.0, row))
+		row += 10.0
+	return trails
+
+
+## Union of overlapping polygons (holes filled): the outlines that do not touch stay apart.
+func _union(polygons: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	for polygon: PackedVector2Array in polygons:
+		var current: PackedVector2Array = polygon
+		var i: int = 0
+		while i < result.size():
+			var outers: Array[PackedVector2Array] = _outer_polygons(
+				Geometry2D.merge_polygons(current, result[i]))
+			if outers.size() == 1:
+				current = outers[0]
+				result.remove_at(i)
+				i = 0
+			else:
+				i += 1
+		result.append(current)
+	return result
+
+
+## Drops the holes of a Clipper result (polygons lying inside another one).
+func _outer_polygons(polygons: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var outers: Array[PackedVector2Array] = []
+	for polygon: PackedVector2Array in polygons:
+		var hole: bool = false
+		for other: PackedVector2Array in polygons:
+			if other != polygon and Geometry2D.is_point_in_polygon(polygon[0], other):
+				hole = true
+				break
+		if not hole:
+			outers.append(polygon)
+	return outers
+
+
+func _inside_any(point: Vector2, polygons: Array[PackedVector2Array]) -> bool:
+	for polygon: PackedVector2Array in polygons:
+		if Geometry2D.is_point_in_polygon(point, polygon):
+			return true
+	return false
+
+
+## Ring `width` wide round `inner` whose vertex alpha goes 1 (on the inner outline) to 0
+## (on the grown one): the dirt fades into the grass instead of ending on a hard line.
+func _feather_mesh(inner: Array[PackedVector2Array], width: float, y: float) -> ArrayMesh:
+	var outer: Array[PackedVector2Array] = []
+	for polygon: PackedVector2Array in inner:
+		outer.append_array(_outer_polygons(
+			Geometry2D.offset_polygon(polygon, width, Geometry2D.JOIN_ROUND)))
+	outer = _union(outer)
+	var points: PackedVector2Array = PackedVector2Array()
+	var alphas: PackedFloat32Array = PackedFloat32Array()
+	for polygon: PackedVector2Array in inner:
+		points.append_array(polygon)
+		for k: int in polygon.size():
+			alphas.append(1.0)
+	for polygon: PackedVector2Array in outer:
+		points.append_array(polygon)
+		for k: int in polygon.size():
+			alphas.append(0.0)
+	var indices: PackedInt32Array = Geometry2D.triangulate_delaunay(points)
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t: int in range(0, indices.size(), 3):
+		var ids: Array[int] = [indices[t], indices[t + 1], indices[t + 2]]
+		var centroid: Vector2 = (points[ids[0]] + points[ids[1]] + points[ids[2]]) / 3.0
+		if not _inside_any(centroid, outer) or _inside_any(centroid, inner):
+			continue
+		var corners: Array[Vector3] = []
+		for id: int in ids:
+			corners.append(Vector3(points[id].x, y, points[id].y))
+		if Plane(corners[0], corners[1], corners[2]).normal.y < 0.0:
+			ids.reverse()
+		for id: int in ids:
+			st.set_color(Color(1, 1, 1, alphas[id]))
+			st.set_normal(Vector3.UP)
+			st.set_uv(points[id])
+			st.add_vertex(Vector3(points[id].x, y, points[id].y))
+	return st.commit()
+
+
+## `base` with alpha blending driven by the vertex alpha (the feather rings).
+func _feather_material(base: StandardMaterial3D) -> StandardMaterial3D:
+	var material: StandardMaterial3D = base.duplicate() as StandardMaterial3D
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	return material
 
 
 ## Tiling world-space noise texture between `dark`, `base` and `light`; one tile spans
@@ -1091,20 +1355,27 @@ func _add_plane(parent: Node3D, plane_name: String, position: Vector3, size: Vec
 
 ## Flat mesh at height `y` over a polygon given in x/z (minus `origin`), facing up.
 func _polygon_mesh(polygon: PackedVector2Array, y: float, origin: Vector2 = Vector2.ZERO) -> ArrayMesh:
-	var indices: PackedInt32Array = Geometry2D.triangulate_polygon(polygon)
+	return _polygons_mesh([polygon], y, origin)
+
+
+## One flat, upward mesh over several polygons given in x/z (minus `origin`).
+func _polygons_mesh(polygons: Array[PackedVector2Array], y: float,
+		origin: Vector2 = Vector2.ZERO) -> ArrayMesh:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t: int in range(0, indices.size(), 3):
-		var corners: Array[Vector3] = []
-		for k: int in 3:
-			var point: Vector2 = polygon[indices[t + k]] - origin
-			corners.append(Vector3(point.x, y, point.y))
-		if Plane(corners[0], corners[1], corners[2]).normal.y < 0.0:
-			corners.reverse()
-		for corner: Vector3 in corners:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(corner.x, corner.z))
-			st.add_vertex(corner)
+	for polygon: PackedVector2Array in polygons:
+		var indices: PackedInt32Array = Geometry2D.triangulate_polygon(polygon)
+		for t: int in range(0, indices.size(), 3):
+			var corners: Array[Vector3] = []
+			for k: int in 3:
+				var point: Vector2 = polygon[indices[t + k]] - origin
+				corners.append(Vector3(point.x, y, point.y))
+			if Plane(corners[0], corners[1], corners[2]).normal.y < 0.0:
+				corners.reverse()
+			for corner: Vector3 in corners:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(corner.x, corner.z))
+				st.add_vertex(corner)
 	st.generate_tangents()
 	return st.commit()
 
