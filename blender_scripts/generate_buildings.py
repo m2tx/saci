@@ -2300,6 +2300,8 @@ def build_tavern(b: Building) -> None:
 TENT_W, TENT_D, TENT_H = 2.6, 3.2, 2.0
 # Rod rack beside the entrance: two forked posts and the rod resting across them (z).
 TENT_RACK = (1.9, 1.0, 1.0)
+# Fish-drying line west of the tent: x of its two forked sticks, their |y| and top height.
+TENT_DRYING = (-TENT_W / 2.0 - 0.95, 0.9, 1.22)
 CANVAS_BOTTOM = 0.06
 CANVAS_THICK = 0.012
 
@@ -2345,6 +2347,14 @@ def _tent_collision(b: Building) -> None:
         c.cylinder((rx, ry + dy, 0.0), 0.035, rz, "furniture", segments=6)
         for sx in (-1, 1):
             c.limb((rx, ry + dy, rz - 0.05), (rx + sx * 0.08, ry + dy, rz + 0.1), 0.015, "furniture")
+    # Fish-drying line: its forked sticks, and one thin box for the line and the hanging
+    # fish so the Saci can't slip between the sticks.
+    dx, dy_end, dz = TENT_DRYING
+    for y in (-dy_end, dy_end):
+        c.cylinder((dx, y, 0.0), 0.035, dz, "furniture", segments=6)
+        for sy in (-1, 1):
+            c.limb((dx, y, dz - 0.06), (dx, y + sy * 0.05, dz + 0.08), 0.015, "furniture")
+    c.box_minmax((dx - 0.06, -dy_end, 0.75), (dx + 0.06, dy_end, dz + 0.03), "fishing_line")
 
 
 def _canvas_point(sx: int, u: float, v: float) -> Vector:
@@ -2538,8 +2548,8 @@ def _tent_camp(b: Building) -> None:
                      [0.02, 0.016, 0.012], "bark", segments=5)
         _cord_ring(f, fork + Vector((0.0, 0.0, -0.03)), (0.0, 0.0, 1.0), 0.035)
     # Fish drying on a line between two forked sticks, beside the tent.
-    dx = -hw - 0.95
-    ends = [Vector((dx, -0.9, 1.22)), Vector((dx, 0.9, 1.22))]
+    dx, dy_end, dz = TENT_DRYING
+    ends = [Vector((dx, -dy_end, dz)), Vector((dx, dy_end, dz))]
     for k, end in enumerate(ends):
         f.branch([Vector((end.x, end.y, -0.05)), end], [0.03, 0.022], "bark", segments=6, wobble=0.1, seed=20 + k)
         for sy in (-1, 1):

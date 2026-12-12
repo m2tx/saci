@@ -67,13 +67,13 @@ const VILLAGE_PROP_COLLIDERS: Dictionary = {
 	"woodpile_shelter": [60, AABB(Vector3(-0.8, 0.0, -2.1), Vector3(1.6, 2.5, 4.2))],
 }
 ## Stage 53: the cave and the tent are drawn in detail but collide exactly as before (their
-## pre-Stage 53 shapes): [triangles, collider AABB (Godot space)] per collision body.
+## pre-Stage 53 shapes, plus the tent's fish-drying line): [triangles, collider AABB (Godot space)] per collision body.
 const CAVE_TRIANGLE_BUDGET: int = 30000
 const TENT_TRIANGLE_BUDGET: int = 8000
 const CAMP_COLLIDERS: Dictionary = {
 	"cave_col": [1340, AABB(Vector3(-6.2, -0.336722, -6.3), Vector3(12.4, 4.587731, 11.5))],
 	"cave_roof_col": [3567, AABB(Vector3(-24.33072, -1.355387, -9.509642), Vector3(46.53388, 21.62031, 32.66705))],
-	"fisher_tent_col": [720, AABB(Vector3(-2.021651, -0.06, -3.728227), Vector3(4.043301, 2.16, 6.235552))],
+	"fisher_tent_col": [884, AABB(Vector3(-2.31, -0.06, -3.728227), Vector3(4.33165, 2.16, 6.235552))],
 	"fisher_tent_roof_col": [10, AABB(Vector3(-1.3, 0.06, -1.6), Vector3(2.6, 1.94, 3.2))],
 }
 ## Landscape models (Stage 12): only the lake collides.
