@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo11y5wx8hku5"
-path="res://.godot/imported/cart_metal_albedo.jpg-218e9310aeef3ae3e71f750155349159.ctex"
+uid="uid://bh8xm71vncg77"
+path="res://.godot/imported/barrel_iron_strap_albedo.jpg-e4b9f89fb5702789befad38cf16a9a0a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d1d9b50b46d3ca75d62834773de7b24a"
+"md5": "43468108b7fc1623f1b5ff7adb680610"
 }
 
 [deps]
 
-source_file="res://assets/models/props/cart_metal_albedo.jpg"
-dest_files=["res://.godot/imported/cart_metal_albedo.jpg-218e9310aeef3ae3e71f750155349159.ctex"]
+source_file="res://assets/models/props/barrel_iron_strap_albedo.jpg"
+dest_files=["res://.godot/imported/barrel_iron_strap_albedo.jpg-e4b9f89fb5702789befad38cf16a9a0a.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

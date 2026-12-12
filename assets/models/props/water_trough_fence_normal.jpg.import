@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxjujapomj0sc"
-path="res://.godot/imported/torch_post_bark_albedo.jpg-454f64e8dcc563492679b3fff11d80f4.ctex"
+uid="uid://6rbxk3u1drg6"
+path="res://.godot/imported/water_trough_fence_normal.jpg-9931b0aba5a99396903a5d3d2d6b616b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "a7dc9281ab1833174c3238b933f18990"
+"md5": "67542b51ef1b7ed1cafba5bad5ecff55"
 }
 
 [deps]
 
-source_file="res://assets/models/props/torch_post_bark_albedo.jpg"
-dest_files=["res://.godot/imported/torch_post_bark_albedo.jpg-454f64e8dcc563492679b3fff11d80f4.ctex"]
+source_file="res://assets/models/props/water_trough_fence_normal.jpg"
+dest_files=["res://.godot/imported/water_trough_fence_normal.jpg-9931b0aba5a99396903a5d3d2d6b616b.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

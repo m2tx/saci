@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blpkbspytth72"
-path="res://.godot/imported/torch_post_metal_albedo.jpg-e5069bbd8af2482ed111922a4df0ff44.ctex"
+uid="uid://c4ro1qqggg1y3"
+path="res://.godot/imported/water_trough_mud_albedo.jpg-3e9ce37d70cbd28b27aa94bf1eda3e82.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d1d9b50b46d3ca75d62834773de7b24a"
+"md5": "e5bca2429c3335d6d187998d4df728e3"
 }
 
 [deps]
 
-source_file="res://assets/models/props/torch_post_metal_albedo.jpg"
-dest_files=["res://.godot/imported/torch_post_metal_albedo.jpg-e5069bbd8af2482ed111922a4df0ff44.ctex"]
+source_file="res://assets/models/props/water_trough_mud_albedo.jpg"
+dest_files=["res://.godot/imported/water_trough_mud_albedo.jpg-3e9ce37d70cbd28b27aa94bf1eda3e82.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

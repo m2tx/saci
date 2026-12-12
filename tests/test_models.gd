@@ -50,6 +50,22 @@ const HOUSE_COLLISION_BUDGET: int = 800
 const ROOF_COLLISION_BUDGET: int = 20
 const TREE_TRIANGLE_BUDGET: int = 3000
 const UNDERGROWTH_TRIANGLE_BUDGET: int = 1000
+## Stage 52: the redrawn village props stay within a triangle budget each and keep the
+## Stage 18 colliders: [collision triangles, collider AABB (Godot space)].
+const VILLAGE_PROP_TRIANGLE_BUDGET: int = 3000
+const CART_TRIANGLE_BUDGET: int = 5000
+const VILLAGE_PROP_COLLIDERS: Dictionary = {
+	"barrel": [28, AABB(Vector3(-0.3, 0.0, -0.3), Vector3(0.6, 0.9, 0.6))],
+	"barrel_stack": [12, AABB(Vector3(-0.65, 0.0, -0.31), Vector3(1.3, 1.5, 0.62))],
+	"crate": [12, AABB(Vector3(-0.38, 0.0, -0.38), Vector3(0.76, 0.7, 0.76))],
+	"crate_stack": [12, AABB(Vector3(-0.75, 0.0, -0.4), Vector3(1.5, 1.3, 0.8))],
+	"hay_bale": [12, AABB(Vector3(-0.5, 0.0, -0.25), Vector3(1.0, 0.5, 0.5))],
+	"water_trough": [12, AABB(Vector3(-0.9, 0.0, -0.3), Vector3(1.8, 0.55, 0.6))],
+	"cart": [12, AABB(Vector3(-0.75, 0.0, -1.1), Vector3(1.5, 1.0, 2.0))],
+	"sack_pile": [12, AABB(Vector3(-0.6, 0.0, -0.375), Vector3(1.2, 0.7, 0.75))],
+	"torch_post": [28, AABB(Vector3(-0.12, 0.0, -0.12), Vector3(0.24, 2.3, 0.24))],
+	"woodpile_shelter": [60, AABB(Vector3(-0.8, 0.0, -2.1), Vector3(1.6, 2.5, 4.2))],
+}
 ## Landscape models (Stage 12): only the lake collides.
 const SCENERY: Array[String] = ["lake", "mountain_a", "mountain_b", "mountain_c"]
 const SCENERY_JSON: String = "res://assets/models/scenery/scenery.json"
@@ -271,6 +287,29 @@ func test_forest_plant_budget() -> void:
 				else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 		var budget: int = TREE_TRIANGLE_BUDGET if prop in FOREST_TREES else UNDERGROWTH_TRIANGLE_BUDGET
 		check(triangles <= budget, "%s: %d triangles (budget %d)" % [prop, triangles, budget])
+		root.free()
+
+
+## Stage 52: redrawn village props: bounded triangles, Stage 18 colliders untouched.
+func test_village_prop_budget_and_colliders() -> void:
+	for prop: String in VILLAGE_PROP_COLLIDERS:
+		var root: Node = _instantiate("res://assets/models/props/%s.glb" % prop)
+		if root == null:
+			continue
+		var triangles: int = _triangle_count((root.find_child(prop, true, false) as MeshInstance3D).mesh)
+		var budget: int = CART_TRIANGLE_BUDGET if prop == "cart" else VILLAGE_PROP_TRIANGLE_BUDGET
+		check(triangles <= budget, "%s: %d triangles (budget %d)" % [prop, triangles, budget])
+		var expected: Array = VILLAGE_PROP_COLLIDERS[prop]
+		check_eq(_collision_triangles(root, prop + "_col"), expected[0], "%s: collider triangles" % prop)
+		var faces: PackedVector3Array = PackedVector3Array()
+		for node: Node in root.find_child(prop + "_col", true, false).find_children("*", "CollisionShape3D", true, false):
+			faces.append_array(((node as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces())
+		var box: AABB = AABB(faces[0], Vector3.ZERO)
+		for face: Vector3 in faces:
+			box = box.expand(face)
+		var want: AABB = expected[1]
+		check(box.position.is_equal_approx(want.position) and box.size.is_equal_approx(want.size),
+			"%s: collider unchanged (%s)" % [prop, box])
 		root.free()
 
 

@@ -2,24 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ceqiw2ctqwmxm"
-path="res://.godot/imported/torch_post_bark_normal.jpg-1fefbd1d7f33ee102e2bf77510b62512.ctex"
+uid="uid://bpvamghd81xq6"
+path="res://.godot/imported/torch_post_iron_strap_albedo.jpg-9d8004ee95d8db81c878c541f7da5e1d.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "85627ca6948067e2a41dd31c054d847e"
+"md5": "43468108b7fc1623f1b5ff7adb680610"
 }
 
 [deps]
 
-source_file="res://assets/models/props/torch_post_bark_normal.jpg"
-dest_files=["res://.godot/imported/torch_post_bark_normal.jpg-1fefbd1d7f33ee102e2bf77510b62512.ctex"]
+source_file="res://assets/models/props/torch_post_iron_strap_albedo.jpg"
+dest_files=["res://.godot/imported/torch_post_iron_strap_albedo.jpg-9d8004ee95d8db81c878c541f7da5e1d.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -28,6 +29,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

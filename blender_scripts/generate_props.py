@@ -21,9 +21,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import common  # noqa: E402
 from common import MeshBuilder  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 OUTPUT_DIR = common.MODELS_DIR / "props"
 
@@ -202,7 +204,8 @@ WOODPILE_DECK_HEIGHT = 0.32
 
 
 def woodpile_shelter(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    """Raised plank deck on sleeper logs, four posts and a lean-to thatch roof."""
+    """Raised plank deck on sleeper logs; round log posts with knee braces carry log plates,
+    rafters and purlins under a lean-to thatch roof."""
     depth, length, deck = 1.6, 4.2, WOODPILE_DECK_HEIGHT
     for y in (-length / 2 + 0.3, 0.0, length / 2 - 0.3):
         m.cylinder((-depth / 2, y, 0.11), 0.11, depth, "bark", segments=8, axis="x")
@@ -210,9 +213,6 @@ def woodpile_shelter(m: MeshBuilder, col: MeshBuilder | None) -> None:
         y = -length / 2 + (i + 0.5) * length / 7
         m.box((0.0, y, deck - 0.05), (depth, length / 7 - 0.03, 0.08), "floor_wood")
     high, low = 2.5, 2.1
-    for x, top in ((-depth / 2 + 0.08, high), (depth / 2 - 0.08, low)):
-        for y in (-length / 2 + 0.08, length / 2 - 0.08):
-            m.box((x, y, top / 2), (0.12, 0.12, top), "fence")
     # Lean-to roof sloping away from the wall (rotated thin box built as a polyhedron).
     overhang = 0.25
     x0, x1 = -depth / 2 - 0.05, depth / 2 + overhang
@@ -225,6 +225,26 @@ def woodpile_shelter(m: MeshBuilder, col: MeshBuilder | None) -> None:
     ]
     faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     m.polyhedron(verts, faces, "roof_thatch")
+
+    def under_roof(x: float) -> float:
+        return z0 + (x - x0) * (z1 - z0) / (x1 - x0)
+
+    purlin_r, rafter_h, plate_r, post_r = 0.045, 0.07, 0.065, 0.068
+    for x in (x0 + 0.12, -0.25, 0.35, x1 - 0.12):  # purlins right under the thatch
+        m.cylinder((0.0, y0 + 0.06, under_roof(x) - purlin_r), purlin_r, y1 - y0 - 0.12, "bark",
+                   segments=8, axis="y")
+    drop = 2 * purlin_r + rafter_h / 2
+    for y in (-length / 2 + 0.08, 0.0, length / 2 - 0.08):  # rafters down the slope
+        m.beam((x0 + 0.04, y, under_roof(x0 + 0.04) - drop), (x1 - 0.06, y, under_roof(x1 - 0.06) - drop),
+               0.07, rafter_h, "bark")
+    for x in (-depth / 2 + 0.08, depth / 2 - 0.08):
+        plate_z = under_roof(x) - 2 * purlin_r - rafter_h - plate_r
+        m.cylinder((x, -length / 2 - 0.1, plate_z), plate_r, length + 0.2, "bark", segments=8, axis="y")
+        for y in (-length / 2 + 0.08, length / 2 - 0.08):
+            m.cylinder((x, y, 0.0), post_r, plate_z, "bark", segments=10)
+            inward = -1.0 if y > 0 else 1.0
+            m.beam((x, y + inward * 0.03, plate_z - 0.55), (x, y + inward * 0.5, plate_z - 0.03),
+                   0.06, 0.06, "fence", up=(1.0, 0.0, 0.0))
     col.box((0.0, 0.0, deck / 2), (depth, length, deck), "floor_wood")
     for x, top in ((-depth / 2 + 0.08, high), (depth / 2 - 0.08, low)):
         for y in (-length / 2 + 0.08, length / 2 - 0.08):
@@ -308,118 +328,495 @@ def door_panel(m: MeshBuilder, col: MeshBuilder | None) -> None:
     m.box((hw - 0.2, latch_y - 0.05, ring_z - 0.14), (0.018, 0.012, 0.06), "metal")
 
 
-# --- village clutter (Stage 18): static, with simple box/cylinder colliders -------------
+# --- village clutter (Stage 18, redrawn in Stage 52) ----------------------------------
+# Static, with the same simple box/cylinder colliders as Stage 18 (navmesh unchanged);
+# every visible piece is a closed solid.
 
 
-def _barrel(m: MeshBuilder, x: float, y: float, z: float = 0.0, lying: bool = False) -> None:
-    """A 0.9 m barrel with a bulging middle and three iron hoops; base centre at (x, y, z).
-    Lying barrels point along X, resting on z."""
-    r, h = 0.3, 0.9
-    axis = "x" if lying else "z"
-    if lying:
-        base = lambda t: (x - h / 2 + t, y, z + r)  # noqa: E731
-    else:
-        base = lambda t: (x, y, z + t)  # noqa: E731
-    m.cylinder(base(0.0), r * 0.88, 0.2, "firewood", radius_top=r, axis=axis)
-    m.cylinder(base(0.2), r, 0.5, "firewood", axis=axis)
-    m.cylinder(base(0.7), r, 0.2, "firewood", radius_top=r * 0.88, axis=axis)
-    for t, hr in ((0.08, 0.9), (0.42, 1.0), (0.8, 0.9)):
-        m.cylinder(base(t), r * hr + 0.012, 0.05, "metal", axis=axis)
-    m.cylinder(base(h), r * 0.8, 0.01, "furniture", axis=axis)
+def _transformed(m: MeshBuilder, build, matrix: Matrix) -> None:
+    """Runs `build()` and applies the 4x4 `matrix` to the vertices it added."""
+    before = set(m.bm.verts)
+    build()
+    bmesh.ops.transform(m.bm, matrix=matrix, verts=[v for v in m.bm.verts if v not in before])
+
+
+def _place(x: float, y: float, z: float, yaw: float = 0.0, pitch_y: float = 0.0) -> Matrix:
+    """Translation to (x, y, z) after a yaw about z and a tilt about y (radians)."""
+    return (Matrix.Translation((x, y, z)) @ Matrix.Rotation(yaw, 4, "Z")
+            @ Matrix.Rotation(pitch_y, 4, "Y"))
+
+
+def _lathe(m: MeshBuilder, profile, mat: str, segments: int = 12, loop: bool = False,
+           jitter=None, phase: float = 0.0, smooth: bool = False) -> None:
+    """Solid of revolution about z: `profile` [(radius, z)], capped at both ends; with
+    `loop` the profile is itself a closed section (a hoop, a bowl wall). `jitter(ring,
+    segment)` may return a radius offset per vertex."""
+    rings = []
+    for i, (r, z) in enumerate(profile):
+        ring = []
+        for s in range(segments):
+            a = phase + s * math.tau / segments
+            rr = r + (jitter(i, s) if jitter else 0.0)
+            ring.append(m.bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)))
+        rings.append(ring)
+    pairs = list(zip(rings, rings[1:]))
+    if loop:
+        pairs.append((rings[-1], rings[0]))
+    sides = []
+    for r0, r1 in pairs:
+        for s in range(segments):
+            k = (s + 1) % segments
+            sides.append(m.bm.faces.new((r0[s], r0[k], r1[k], r1[s])))
+    caps = [] if loop else [m.bm.faces.new(list(reversed(rings[0]))), m.bm.faces.new(rings[-1])]
+    m._assign(sides + caps, mat)
+    if smooth:
+        m._smooth(sides, True)
+
+
+def _hoop(m: MeshBuilder, radius: float, z: float, width: float, thick: float, mat: str,
+          segments: int = 12, phase: float = 0.0) -> None:
+    """Flat band round z: inner `radius`, `width` tall, `thick` proud."""
+    _lathe(m, [(radius, z - width / 2), (radius + thick, z - width / 2),
+               (radius + thick, z + width / 2), (radius, z + width / 2)], mat, segments, loop=True,
+           phase=phase)
+
+
+def _ring_solid(m: MeshBuilder, rings, mat: str, smooth: bool = False) -> None:
+    """Closed solid through rings of vertices (same count each), capped at both ends."""
+    verts = [p for ring in rings for p in ring]
+    n = len(rings[0])
+    faces = []
+    for j in range(len(rings) - 1):
+        for s in range(n):
+            k = (s + 1) % n
+            faces.append((j * n + s, j * n + k, (j + 1) * n + k, (j + 1) * n + s))
+    faces.append(tuple(reversed(range(n))))
+    faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
+    new = m.polyhedron(verts, faces, mat)
+    if smooth:
+        m._smooth(new[:-2], True)
+
+
+def _nail(m: MeshBuilder, p, normal, mat: str = "iron_strap") -> None:
+    """Round nail head (4-sided stud) on a surface at `p` facing `normal`."""
+    p, n = Vector(p), Vector(normal).normalized()
+    m.limb(p - n * 0.002, p + n * 0.005, 0.008, mat, radius_end=0.006, segments=4)
+
+
+# Barrels: staves round a bellied profile, grooves between them (a darker core shows
+# through), iron hoops with rivets and a plank lid sunk below the stave rims.
+BARREL_R, BARREL_END_R, BARREL_H = 0.3, 0.255, 0.9
+
+
+def _barrel_radius(t: float) -> float:
+    return BARREL_END_R + (BARREL_R - BARREL_END_R) * math.sin(math.pi * min(max(t, 0.0), BARREL_H) / BARREL_H)
+
+
+def _stave_barrel(m: MeshBuilder, seed: int, staves: int = 14, rings: int = 6,
+                  hoops=(0.07, 0.3, 0.6, 0.83), rivets: int = 6) -> None:
+    """Standing barrel, base centre at the origin."""
+    rng = random.Random(seed)
+    thick, gap = 0.024, 0.007
+    zs = [BARREL_H * i / (rings - 1) for i in range(rings)]
+    _lathe(m, [(_barrel_radius(z) - thick * 0.7, max(0.01, min(z, BARREL_H - 0.06))) for z in zs],
+           "floor_wood", staves)
+    for i in range(staves):
+        a0 = math.tau * i / staves
+        a1 = math.tau * (i + 1) / staves
+        out = rng.uniform(-0.002, 0.003)
+        top = BARREL_H + rng.uniform(-0.006, 0.004)
+        ring_verts = []
+        for j, z in enumerate(zs):
+            zz = top if j == rings - 1 else z
+            r = _barrel_radius(z) + out
+            g = gap / (2.0 * r)
+            ring = []
+            for rr, aa in ((r, a0 + g), (r, a1 - g), (r - thick, a1 - g), (r - thick, a0 + g)):
+                ring.append(Vector((rr * math.cos(aa), rr * math.sin(aa), zz)))
+            ring_verts.append(ring)
+        _ring_solid(m, ring_verts, "firewood")
+    for k, t in enumerate(hoops):
+        width = 0.045
+        # Vertices on the stave edges, so each hoop facet lies just over its stave's face.
+        r = max(_barrel_radius(t - width / 2), _barrel_radius(t + width / 2)) + 0.003
+        _hoop(m, r, t, width, 0.01, "iron_strap", staves)
+        for s in range(rivets):
+            a = math.tau * (s + 0.5 * (k % 2)) / rivets
+            d = Vector((math.cos(a), math.sin(a), 0.0))
+            _nail(m, d * (_barrel_radius(t) + 0.008) + Vector((0.0, 0.0, t)), d)
+    # Lid: three planks with thin gaps, inside the chime (the stave tops stand above).
+    rl, z0 = _barrel_radius(BARREL_H - 0.06) - thick + 0.004, BARREL_H - 0.06
+    edges = (-rl, -rl / 3.0, rl / 3.0, rl)
+    for p in range(3):
+        x0, x1 = edges[p] + 0.003, edges[p + 1] - 0.003
+        xs = [x0 + (x1 - x0) * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        low = [(x, -math.sqrt(max(rl * rl - x * x, 0.0004)), z0) for x in xs]
+        high = [(x, math.sqrt(max(rl * rl - x * x, 0.0004)), z0) for x in reversed(xs)]
+        m.extrude(low + high, (0.0, 0.0, 0.025 + rng.uniform(-0.003, 0.002)), "furniture")
 
 
 def barrel(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    _barrel(m, 0.0, 0.0)
+    _stave_barrel(m, 52)
     col.cylinder((0.0, 0.0, 0.0), 0.3, 0.9, "firewood", segments=8)
 
 
+def _chock(m: MeshBuilder, x: float, y: float, z: float, side: float) -> None:
+    """Wooden wedge along x on a barrel rim, its slope facing the lying barrel (-side y)."""
+    hl, w, h = 0.07, 0.11, 0.09
+    y_in, y_out = y - side * w / 2, y + side * w / 2
+    verts = [(x - hl, y_in, z), (x - hl, y_out, z), (x - hl, y_out, z + h),
+             (x + hl, y_in, z), (x + hl, y_out, z), (x + hl, y_out, z + h)]
+    faces = [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
+    m.polyhedron(verts, faces, "furniture")
+
+
 def barrel_stack(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    light = dict(staves=11, rings=5, hoops=(0.08, 0.45, 0.82), rivets=2)
+    for i, x in enumerate((-0.32, 0.32)):
+        _transformed(m, lambda i=i: _stave_barrel(m, 60 + i, **light), _place(x, 0.0, 0.0, yaw=0.3 * i))
+    # The lying barrel rests across both rims, held by a chock on each side of each rim.
+    _transformed(m, lambda: _stave_barrel(m, 62, **light),
+                 _place(-BARREL_H / 2, 0.0, BARREL_H + BARREL_R, pitch_y=math.pi / 2))
     for x in (-0.32, 0.32):
-        _barrel(m, x, 0.0)
-    _barrel(m, 0.0, 0.0, 0.9, lying=True)
+        for side in (-1.0, 1.0):
+            _chock(m, x, side * 0.25, BARREL_H, side)
     col.box((0.0, 0.0, 0.75), (1.3, 0.62, 1.5), "firewood")
 
 
-def _crate(m: MeshBuilder, x: float, y: float, z: float, size: float, yaw_mat: str = "furniture") -> None:
-    m.box((x, y, z + size / 2), (size, size, size), yaw_mat)
-    # Darker corner battens.
+# Crates: corner posts, side planks with gaps over a dark core, top and bottom battens,
+# a diagonal brace per face, nail heads; a gapped plank lid.
+
+
+def _crate_face(m: MeshBuilder, s: float, brace_up: bool) -> None:
+    """One side of a crate of size `s`, built facing +y (the crate centred on the origin)."""
+    h = s / 2
+    post, plank_t, gap = 0.055, 0.02, 0.014
+    rows = 3
+    plank_h = (s - (rows + 1) * gap) / rows
+    for r in range(rows):
+        z = gap + r * (plank_h + gap) + plank_h / 2
+        m.box((0.0, h - 0.012 - plank_t / 2, z), (s - 2 * post + 0.01, plank_t, plank_h), "furniture")
+    bat_h, bat_t = 0.07, 0.022
+    y = h + bat_t / 2 - 0.004
+    for z in (bat_h / 2, s - bat_h / 2):
+        m.box((0.0, y, z), (s - 2 * post + 0.004, bat_t, bat_h), "fence")
+        for x in (-h + post + 0.04, h - post - 0.04):
+            _nail(m, (x, y + bat_t / 2, z), (0.0, 1.0, 0.0))
+    x0, x1 = (-h + post, h - post) if brace_up else (h - post, -h + post)
+    m.beam((x0, y, bat_h), (x1, y, s - bat_h), 0.06, bat_t * 0.9, "fence", up=(0.0, 1.0, 0.0))
+    for x, z in ((x0 * 0.72, bat_h + 0.07), (x1 * 0.72, s - bat_h - 0.07)):
+        _nail(m, (x, y + bat_t / 2, z), (0.0, 1.0, 0.0))
+
+
+def _crate(m: MeshBuilder, s: float, seed: int) -> None:
+    """Crate of size `s`, base centre at the origin."""
+    rng = random.Random(seed)
+    h, post = s / 2, 0.055
+    m.box((0.0, 0.0, s / 2 - 0.01), (s - 0.05, s - 0.05, s - 0.04), "floor_wood")
     for dx in (-1, 1):
         for dy in (-1, 1):
-            m.box((x + dx * size / 2, y + dy * size / 2, z + size / 2), (0.06, 0.06, size + 0.01), "fence")
+            m.box((dx * (h - post / 2), dy * (h - post / 2), s / 2), (post, post, s), "fence")
+    for k in range(4):
+        _transformed(m, lambda k=k: _crate_face(m, s, k % 2 == 0), Matrix.Rotation(k * math.pi / 2, 4, "Z"))
+    lid = 3
+    width = (s - 0.01 * (lid + 1)) / lid
+    for i in range(lid):
+        x = -h + 0.01 + width / 2 + i * (width + 0.01)
+        top = s + rng.uniform(-0.004, 0.003)
+        m.box((x, 0.0, top - 0.012), (width, s - 0.004, 0.024), "furniture")
+        for y in (-h + 0.04, h - 0.04):
+            _nail(m, (x, y, top), (0.0, 0.0, 1.0))
 
 
 def crate(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    _crate(m, 0.0, 0.0, 0.0, 0.7)
+    _crate(m, 0.7, 52)
     col.box((0.0, 0.0, 0.35), (0.76, 0.76, 0.7), "furniture")
 
 
 def crate_stack(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    _crate(m, -0.38, 0.0, 0.0, 0.7)
-    _crate(m, 0.38, 0.05, 0.0, 0.7)
-    _crate(m, -0.1, 0.0, 0.7, 0.6)
+    _transformed(m, lambda: _crate(m, 0.7, 53), _place(-0.38, 0.0, 0.0, yaw=math.radians(-3)))
+    _transformed(m, lambda: _crate(m, 0.7, 54), _place(0.38, 0.04, 0.0, yaw=math.radians(5)))
+    _transformed(m, lambda: _crate(m, 0.6, 55), _place(-0.12, 0.02, 0.7, yaw=math.radians(11)))
     col.box((0.0, 0.0, 0.65), (1.5, 0.8, 1.3), "furniture")
 
 
+# Hay bale: a block with rounded edges, ragged straw tufts at the cut ends, two twine loops.
+
+
+def _rounded_section(a: float, b: float, rc: float, steps: int = 3):
+    """Rounded rectangle (half sizes a, b; corner radius rc) in the y-z plane, round 0."""
+    pts = []
+    for cy, cz, start in ((a - rc, b - rc, 0.0), (-(a - rc), b - rc, 0.5 * math.pi),
+                          (-(a - rc), -(b - rc), math.pi), (a - rc, -(b - rc), 1.5 * math.pi)):
+        for k in range(steps + 1):
+            t = start + 0.5 * math.pi * k / steps
+            pts.append((cy + rc * math.cos(t), cz + rc * math.sin(t)))
+    return pts
+
+
 def hay_bale(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    m.box((0.0, 0.0, 0.25), (1.0, 0.5, 0.5), "straw")
+    rng = random.Random(52)
+    a, b, zc = 0.25, 0.25, 0.25
+    section = _rounded_section(a, b, 0.09)
+    rings = []
+    for x, scale in ((-0.5, 0.86), (-0.488, 0.95), (-0.46, 0.99), (-0.25, 1.01), (0.0, 1.02),
+                     (0.25, 1.01), (0.46, 0.99), (0.488, 0.95), (0.5, 0.86)):
+        ring = []
+        for y, z in section:
+            s = scale * (1.0 + rng.uniform(-0.012, 0.012))
+            ring.append(Vector((x + rng.uniform(-0.006, 0.006), y * s, zc + z * s)))
+        rings.append(ring)
+    _ring_solid(m, rings, "straw")
+    # Ragged tufts out of both cut ends, and a few around their edges.
+    for side in (-1.0, 1.0):
+        for _ in range(34):
+            y, z = rng.uniform(-0.21, 0.21), rng.uniform(-0.21, 0.21)
+            start = Vector((side * 0.47, y, zc + z))
+            spread = Vector((side, rng.uniform(-0.7, 0.7) + y, rng.uniform(-0.5, 0.5) + z)).normalized()
+            m.limb(start, start + spread * rng.uniform(0.06, 0.13), 0.011, "straw",
+                   radius_end=0.003, segments=3)
+    for _ in range(10):  # stray straws lying on top
+        x, y = rng.uniform(-0.4, 0.4), rng.uniform(-0.15, 0.15)
+        a0 = rng.uniform(0.0, math.tau)
+        d = Vector((math.cos(a0), math.sin(a0), 0.0)) * rng.uniform(0.08, 0.16)
+        p = Vector((x, y, zc + b * 1.02 - 0.004))
+        m.limb(p - d / 2, p + d / 2, 0.004, "straw", segments=3)
+    # Two twine loops round the bale.
     for x in (-0.25, 0.25):
-        m.box((x, 0.0, 0.25), (0.03, 0.52, 0.52), "leather")  # twine
+        loop = []
+        for y, z in section:
+            r = math.hypot(y, z)
+            k = (r * 1.015 + 0.002) / r
+            loop.append((y * k, z * k))
+        rings = []
+        verts = []
+        n = len(loop)
+        for y, z in loop:
+            r = math.hypot(y, z)
+            dy, dz = y / r * 0.007, z / r * 0.007
+            verts += [(x - 0.011, y, zc + z), (x + 0.011, y, zc + z),
+                      (x + 0.011, y + dy, zc + z + dz), (x - 0.011, y + dy, zc + z + dz)]
+        faces = []
+        for i in range(n):
+            j = (i + 1) % n
+            for c in range(4):
+                d = (c + 1) % 4
+                faces.append((4 * i + c, 4 * j + c, 4 * j + d, 4 * i + d))
+        m.polyhedron(verts, faces, "leather")
     col.box((0.0, 0.0, 0.25), (1.0, 0.5, 0.5), "straw")
 
 
-def water_trough(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    length, width, height, wall = 1.8, 0.6, 0.55, 0.06
-    m.box((0.0, 0.0, 0.05), (length, width, 0.1), "wall_log")
-    for y in (-1, 1):
-        m.box((0.0, y * (width - wall) / 2, height / 2), (length, wall, height), "wall_log")
-    for x in (-1, 1):
-        m.box((x * (length - wall) / 2, 0.0, height / 2), (wall, width, height), "wall_log")
-    m.box((0.0, 0.0, height - 0.1), (length - 2 * wall, width - 2 * wall, 0.02), "water")
-    col.box((0.0, 0.0, height / 2), (length, width, height), "wall_log")
+# Sack pile: lumpy sacks with gathered necks tied by a cord, a little spilled grain.
 
 
-def cart(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    # Bed and side boards; wheels on the X axle; shafts forward (+Y).
-    m.box((0.0, 0.0, 0.62), (1.2, 1.6, 0.08), "furniture")
-    for x in (-1, 1):
-        m.box((x * 0.57, 0.0, 0.8), (0.06, 1.6, 0.3), "furniture")
-    for y in (-1, 1):
-        m.box((0.0, y * 0.77, 0.8), (1.2, 0.06, 0.3), "furniture")
-    m.cylinder((-0.75, -0.1, 0.4), 0.04, 1.5, "metal", axis="x", segments=6)
-    for x in (-0.7, 0.66):
-        m.cylinder((x, -0.1, 0.4), 0.4, 0.06, "fence", axis="x", segments=12)
-        m.cylinder((x - 0.01, -0.1, 0.4), 0.1, 0.08, "metal", axis="x", segments=8)
-    for x in (-0.35, 0.35):
-        m.limb((x, 0.7, 0.6), (x * 0.8, 1.9, 0.25), 0.04, "fence", segments=6)
-    # A few sacks in the bed.
-    m.sphere((-0.2, 0.2, 0.82), 0.22, "sack", scale=(1.3, 1.0, 0.7))
-    m.sphere((0.25, -0.3, 0.82), 0.22, "sack", scale=(1.0, 1.3, 0.7))
-    col.box((0.0, 0.1, 0.5), (1.5, 2.0, 1.0), "furniture")
+def _sack(m: MeshBuilder, x: float, y: float, z: float, sx: float, sy: float, seed: int,
+          lean: float = 0.0, lean_yaw: float = 0.0) -> None:
+    rng = random.Random(seed)
+    r = 0.26
+    m.blob((x, y, z), r, "sack", scale=(sx, sy, 0.8), roughness=0.16, seed=seed, subdivisions=2)
+    top = z + r * 0.8 - 0.04
+
+    def neck() -> None:
+        profile = [(0.1, 0.0), (0.075, 0.05), (0.04, 0.095), (0.036, 0.115), (0.06, 0.15), (0.075, 0.18)]
+        _lathe(m, profile, "sack", 10, jitter=lambda i, s: rng.uniform(-0.012, 0.012) * (i >= 4),
+               smooth=True)
+        _hoop(m, 0.034, 0.105, 0.022, 0.009, "leather", 10)
+        m.limb((0.04, 0.0, 0.1), (0.07, 0.02, 0.02), 0.006, "leather", segments=4)  # loose cord end
+
+    _transformed(m, neck, Matrix.Translation((x, y, top)) @ Matrix.Rotation(lean_yaw, 4, "Z")
+                 @ Matrix.Rotation(lean, 4, "Y"))
 
 
 def sack_pile(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    for (x, y, z, sx, sy) in ((-0.3, 0.0, 0.2, 1.0, 1.4), (0.3, 0.05, 0.2, 1.4, 1.0),
-                              (0.0, -0.05, 0.52, 1.2, 1.2)):
-        m.sphere((x, y, z), 0.26, "sack", scale=(sx, sy, 0.8), subdivisions=2)
-        m.cylinder((x, y, z + 0.18), 0.05, 0.08, "leather", segments=6)
+    _sack(m, -0.3, 0.0, 0.2, 1.0, 1.4, 1, lean=0.35, lean_yaw=math.pi)
+    _sack(m, 0.3, 0.05, 0.2, 1.4, 1.0, 2, lean=0.25)
+    _sack(m, 0.0, -0.05, 0.52, 1.2, 1.2, 3, lean=0.15, lean_yaw=1.0)
+    rng = random.Random(52)
+    m.blob((0.42, -0.42, 0.0), 0.09, "bread", scale=(1.4, 1.0, 0.3), roughness=0.2, seed=4, subdivisions=1)
+    for _ in range(30):
+        a, d = rng.uniform(-0.6, 1.2), rng.uniform(0.05, 0.3)
+        p = (0.42 + math.cos(a) * d, -0.42 - abs(math.sin(a)) * d * 0.7, 0.0)
+        m.cylinder(p, 0.011, 0.008, "bread", segments=4)
     col.box((0.0, 0.0, 0.35), (1.2, 0.75, 0.7), "sack")
+
+
+# Water trough: a plank trough on two trestles, iron straps at the ends, water inside with
+# a darker wet band above it, a damp patch of mud below.
+
+
+def water_trough(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(52)
+    length, width, height = 1.8, 0.6, 0.55
+    zb, wall, bottom = 0.2, 0.05, 0.05
+    hl, hw = length / 2, width / 2
+    m.box((0.0, 0.0, zb + bottom / 2), (length - 0.04, width - 0.02, bottom), "wall_log")
+    plank = (height - zb) / 2
+    for side in (-1, 1):
+        for k in range(2):
+            z = zb + plank * (k + 0.5)
+            m.box((rng.uniform(-0.01, 0.01), side * (hw - wall / 2), z),
+                  (length - 0.12 + rng.uniform(-0.02, 0.0), wall, plank - 0.008), "wall_log")
+    for side in (-1, 1):
+        m.box((side * (hl - 0.04), 0.0, (zb + height) / 2), (0.06, width + 0.04, height - zb), "wall_log")
+        # Iron strap round the end: both sides and under the bottom.
+        x = side * (hl - 0.13)
+        for y in (-1, 1):
+            m.box((x, y * (hw + 0.004), (zb + height) / 2 - 0.01), (0.05, 0.008, height - zb - 0.02), "iron_strap")
+            _nail(m, (x, y * (hw + 0.008), height - 0.06), (0.0, y, 0.0))
+            _nail(m, (x, y * (hw + 0.008), zb + 0.05), (0.0, y, 0.0))
+        m.box((x, 0.0, zb - 0.004), (0.05, width + 0.016, 0.008), "iron_strap")
+    # Trestles: two splayed legs and a crossbar under each end.
+    for x in (-0.55, 0.55):
+        m.box((x, 0.0, zb - 0.04), (0.08, width + 0.1, 0.07), "fence")
+        for y in (-1, 1):
+            m.beam((x, y * 0.38, 0.0), (x, y * 0.24, zb - 0.05), 0.07, 0.06, "fence", up=(0.0, 1.0, 0.0))
+        m.box((x, 0.0, 0.07), (0.05, 0.6, 0.04), "fence")
+    water_z = height - 0.08
+    m.box((0.0, 0.0, water_z - 0.01), (length - 0.15, width - 2 * wall - 0.004, 0.02), "water")
+    for y in (-1, 1):  # wet, darker wood just above the waterline
+        m.box((0.0, y * (hw - wall - 0.004), water_z + 0.012), (length - 0.15, 0.008, 0.03), "bark")
+    for x in (-1, 1):
+        m.box((x * (hl - 0.074), 0.0, water_z + 0.012), (0.008, width - 2 * wall, 0.03), "bark")
+    m.blob((0.5, 0.15, 0.0), 0.45, "mud", scale=(1.3, 0.9, 0.012), roughness=0.25, seed=5, subdivisions=2)
+    col.box((0.0, 0.0, height / 2), (length, width, height), "wall_log")
+
+
+# Cart: spoked wheels with an iron tyre and hub, plank bed on two beams, slatted side
+# rails, shafts with a crossbar resting on a prop stick; sacks and a coil of rope aboard.
+
+
+def _wheel(m: MeshBuilder) -> None:
+    """Wheel of radius ~0.4 in the x-y plane round the origin (axle along z)."""
+    _lathe(m, [(0.33, -0.03), (0.388, -0.03), (0.388, 0.03), (0.33, 0.03)], "fence", 16, loop=True)
+    _lathe(m, [(0.386, -0.033), (0.404, -0.033), (0.404, 0.033), (0.386, 0.033)], "iron_strap", 16, loop=True)
+    _lathe(m, [(0.045, -0.085), (0.08, -0.07), (0.09, -0.03), (0.09, 0.03), (0.08, 0.07), (0.045, 0.085)],
+           "fence", 10)
+    _hoop(m, 0.083, 0.055, 0.02, 0.008, "iron_strap", 10)
+    _hoop(m, 0.083, -0.055, 0.02, 0.008, "iron_strap", 10)
+    for k in range(10):
+        a = math.tau * k / 10
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        m.beam(d * 0.08, d * 0.345, 0.04, 0.03, "fence", up=(0.0, 0.0, 1.0))
+
+
+def cart(m: MeshBuilder, col: MeshBuilder | None) -> None:
+    rng = random.Random(52)
+    # Under-frame: two beams along the bed, bolsters onto the axle.
+    for x in (-0.48, 0.48):
+        m.box((x, 0.0, 0.56), (0.08, 1.7, 0.08), "fence")
+        m.box((x, -0.1, 0.47), (0.1, 0.12, 0.1), "fence")
+    m.cylinder((-0.78, -0.1, 0.4), 0.035, 1.56, "iron_strap", axis="x", segments=8)
+    # Bed planks along y with gaps.
+    for i in range(6):
+        x = -0.6 + 0.1 + i * 0.2
+        m.box((x, rng.uniform(-0.01, 0.01), 0.625), (0.19, 1.6, 0.05), "furniture")
+    # Slatted side rails and the end boards.
+    for side in (-1, 1):
+        x = side * 0.57
+        for y in (-0.77, 0.77):
+            m.box((x, y, 0.79), (0.06, 0.06, 0.38), "fence")  # corner stakes
+        for z in (0.69, 0.95):
+            m.box((x, 0.0, z), (0.05, 1.5, 0.05), "fence")
+        for k in range(7):
+            y = -0.6 + k * 0.2
+            m.box((x, y, 0.82), (0.03, 0.04, 0.22), "furniture")
+    for y in (-0.77, 0.77):
+        for z in (0.72, 0.9):
+            m.box((0.0, y, z), (1.08, 0.04, 0.13), "furniture")
+    # Wheels on the x axle.
+    for x in (-0.7, 0.66):
+        _transformed(m, lambda: _wheel(m), _place(x, -0.1, 0.4, pitch_y=math.pi / 2))
+    # Shafts forward (+y) with a crossbar resting on a prop stick.
+    for x in (-0.35, 0.35):
+        m.beam((x, 0.6, 0.57), (x * 0.8, 1.95, 0.27), 0.06, 0.07, "fence", up=(0.0, 0.0, 1.0))
+    bar_y = 1.62
+    bar_z = 0.57 + (0.27 - 0.57) * (bar_y - 0.6) / 1.35
+    m.box((0.0, bar_y, bar_z), (0.68, 0.06, 0.06), "fence")
+    m.limb((0.06, bar_y + 0.12, 0.0), (0.0, bar_y, bar_z - 0.03), 0.025, "bark", radius_end=0.02, segments=6)
+    m.limb((0.0, bar_y + 0.01, bar_z - 0.07), (0.05, bar_y, bar_z + 0.0), 0.012, "bark", segments=4)  # fork
+    # Load: two sacks and a coil of rope.
+    _sack(m, -0.2, 0.2, 0.82, 1.3, 1.0, 6, lean=1.2, lean_yaw=math.pi / 2)
+    _sack(m, 0.25, -0.3, 0.82, 1.0, 1.3, 7, lean=1.1, lean_yaw=-0.4)
+    coil = []
+    for k in range(3 * 12 + 1):
+        t = k / 12.0
+        a = t * math.tau
+        r = 0.13 - 0.012 * t
+        coil.append((0.22 + r * math.cos(a), 0.45 + r * math.sin(a), 0.67 + 0.018 * t))
+    m.branch(coil, [0.017] * len(coil), "sack", segments=6)
+    col.box((0.0, 0.1, 0.5), (1.5, 2.0, 1.0), "furniture")
 
 
 ## Height of the torch bowl's rim: Godot's Torch flame sits here (tools/build_main_world.gd).
 TORCH_FLAME_HEIGHT = 2.3
 
 
+def _hewn_post(m: MeshBuilder, height: float, r0: float, r1: float, rng: random.Random,
+               sides: int = 8, rings: int = 8) -> None:
+    """Adze-hewn post: flat, uneven facets, slightly bent and tapering upwards."""
+    lean = Vector((rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), 0.0))
+    radii = [[rng.uniform(0.94, 1.06) for _ in range(sides)] for _ in range(rings)]
+    rows = []
+    for j in range(rings):
+        t = j / (rings - 1)
+        r = r0 + (r1 - r0) * t
+        c = lean * math.sin(math.pi * t) + Vector((0.0, 0.0, height * t))
+        rows.append([c + Vector((math.cos(a), math.sin(a), 0.0)) * r * radii[j][s]
+                     for s, a in enumerate(math.tau * (s + 0.5) / sides for s in range(sides))])
+    _ring_solid(m, rows, "fence")
+
+
+def _twisted_bar(m: MeshBuilder, points, size: float, turns: float, mat: str) -> None:
+    """Square bar along `points`, its section turning `turns` times: forged twisted iron."""
+    pts = [Vector(p) for p in points]
+    rows = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        n = t.orthogonal().normalized()
+        b = t.cross(n)
+        twist = turns * math.tau * i / (len(pts) - 1)
+        rows.append([p + (n * math.cos(twist + k * math.pi / 2) + b * math.sin(twist + k * math.pi / 2)) * size
+                     for k in range(4)])
+    _ring_solid(m, rows, mat)
+
+
 def torch_post(m: MeshBuilder, col: MeshBuilder | None) -> None:
-    """Wooden post with an iron bowl on top: the flame and its light are added in Godot."""
-    m.cylinder((0.0, 0.0, 0.0), 0.12, 0.25, "stone", radius_top=0.1, segments=8)
-    m.cylinder((0.0, 0.0, 0.0), 0.07, 2.1, "fence", radius_top=0.055, segments=8)
-    m.cylinder((0.0, 0.0, 2.1), 0.03, 0.08, "metal", segments=6)
-    m.cylinder((0.0, 0.0, 2.15), 0.06, 0.15, "metal", radius_top=0.16, segments=10)
-    m.cylinder((0.0, 0.0, TORCH_FLAME_HEIGHT - 0.04), 0.13, 0.03, "bark", segments=10)  # charcoal
-    for i in range(4):
-        a = i * math.tau / 4 + math.pi / 4
-        m.limb((math.cos(a) * 0.05, math.sin(a) * 0.05, 1.9),
-               (math.cos(a) * 0.15, math.sin(a) * 0.15, 2.2), 0.012, "metal", segments=4)
+    """Hewn post on a stone footing, iron bands, a forged bowl on twisted supports holding
+    charcoal: the flame and its light are added in Godot."""
+    rng = random.Random(52)
+    for k in range(7):  # stone footing round the foot
+        a = math.tau * k / 7 + rng.uniform(-0.2, 0.2)
+        d = rng.uniform(0.09, 0.12)
+        m.blob((math.cos(a) * d, math.sin(a) * d, 0.03), rng.uniform(0.06, 0.075), "stone",
+               scale=(1.2, 1.0, 0.75), roughness=0.3, seed=k, subdivisions=1)
+    m.blob((0.0, 0.0, 0.1), 0.07, "stone", scale=(1.1, 1.0, 0.8), roughness=0.3, seed=9, subdivisions=1)
+    _hewn_post(m, 2.12, 0.075, 0.058, rng)
+    for z, r in ((0.32, 0.077), (1.55, 0.066), (1.98, 0.062)):
+        _hoop(m, r, z, 0.04, 0.008, "iron_strap", 8, phase=math.pi / 8)
+        _nail(m, (r + 0.008, 0.0, z), (1.0, 0.0, 0.0))
+    m.cylinder((0.0, 0.0, 2.1), 0.03, 0.06, "iron_strap", segments=8)  # stem
+    # Forged bowl (thin wall, rim at TORCH_FLAME_HEIGHT), its foot ring and a centre boss.
+    rim = TORCH_FLAME_HEIGHT
+    _lathe(m, [(0.02, rim - 0.17), (0.07, rim - 0.17), (0.13, rim - 0.1), (0.168, rim - 0.02),
+               (0.172, rim), (0.155, rim), (0.12, rim - 0.085), (0.065, rim - 0.14), (0.02, rim - 0.14)],
+           "iron_strap", 14, loop=True)
+    m.cylinder((0.0, 0.0, rim - 0.175), 0.04, 0.04, "iron_strap", segments=8)
+    _hoop(m, 0.064, rim - 0.165, 0.02, 0.01, "iron_strap", 14)
+    for k in range(4):  # twisted supports from the post up under the bowl
+        a = math.tau * k / 4 + math.pi / 4
+        pts = []
+        for i in range(9):
+            t = i / 8
+            r = 0.062 + 0.075 * t * t
+            aa = a + 0.5 * t
+            pts.append((math.cos(aa) * r, math.sin(aa) * r, 1.86 + (rim - 0.1 - 1.86) * t))
+        _twisted_bar(m, pts, 0.009, 2.0, "iron_strap")
+    m.cylinder((0.0, 0.0, rim - 0.06), 0.15, 0.012, "rock_dark", segments=12)  # ash bed
+    for k in range(8):  # charcoal lumps
+        a = math.tau * k / 8 + rng.uniform(-0.3, 0.3)
+        d = rng.uniform(0.02, 0.1)
+        m.blob((math.cos(a) * d, math.sin(a) * d, rim - 0.045), rng.uniform(0.025, 0.035), "rock_dark",
+               scale=(1.3, 1.0, 0.7), roughness=0.35, seed=20 + k, subdivisions=1)
     col.cylinder((0.0, 0.0, 0.0), 0.12, 2.3, "fence", segments=8)
 
 
